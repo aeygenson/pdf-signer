@@ -13,6 +13,8 @@ STRINGS = {
     "fit_width": "Fit width",
     "fit_page": "Fit page",
     "thumbnails": "Thumbnails",
+    "larger_thumbnails": "Larger thumbnails",
+    "smaller_thumbnails": "Smaller thumbnails",
     "find": "Find…",
     "find_next": "Next match",
     "find_previous": "Previous match",

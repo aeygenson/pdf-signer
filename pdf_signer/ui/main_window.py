@@ -6,13 +6,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QCloseEvent, QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QLabel, QMainWindow, QMessageBox, QSizePolicy,
-    QToolBar, QVBoxLayout, QWidget,
+    QSplitter, QToolBar, QVBoxLayout, QWidget,
 )
 
 from ..core.document import PdfDocument, PdfOpenError
 from ..core.search import SearchHit
 from ..i18n import set_language, tr, translator
-from ..settings import Settings
+from ..settings import Settings, THUMBNAIL_MAX, THUMBNAIL_MIN
 from ..themes import apply_theme
 from .page_view import PageView
 from .recent import populate_recent
@@ -40,11 +40,16 @@ class MainWindow(QMainWindow):
         layout.setSpacing(0)
         layout.addWidget(self.search_bar)
         layout.addWidget(self.pages)
-        self.setCentralWidget(container)
         self.thumbnails = Thumbnails()
-        self.thumbnails.setFeatures(self.thumbnails.DockWidgetFeature.NoDockWidgetFeatures)
-        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.thumbnails)
-        self.resizeDocks([self.thumbnails], [self.thumbnails.default_width], Qt.Orientation.Horizontal)
+        self.splitter = QSplitter()
+        self.splitter.addWidget(self.thumbnails)
+        self.splitter.addWidget(container)
+        self.splitter.setCollapsible(1, False)
+        self.splitter.setStretchFactor(1, 1)
+        self.setCentralWidget(self.splitter)
+        self._set_thumbnail_width(self._preferred_thumbnail_width() if settings.thumbnails_visible else 0)
+        self.splitter.splitterMoved.connect(self._thumbnail_divider_moved)
+        self.thumbnails.size_requested.connect(self.resize_thumbnails)
         self.thumbnails.page_selected.connect(self.pages.go_to)
         self.pages.page_changed.connect(self.update_page)
         self.pages.zoom_changed.connect(self.update_zoom)
@@ -77,8 +82,9 @@ class MainWindow(QMainWindow):
         self._action("zoom_out", lambda: self.pages.zoom_by(1 / 1.2), ("Ctrl+-",))
         self._action("fit_width", lambda: self.pages.fit("fit_width"))
         self._action("fit_page", lambda: self.pages.fit("fit_page"))
-        thumbnails = self._action("thumbnails", self.thumbnails.setVisible, checked=True)
-        self.thumbnails.visibilityChanged.connect(thumbnails.setChecked)
+        self._action("thumbnails", self.toggle_thumbnails, ("F4",), self.settings.thumbnails_visible)
+        self._action("larger_thumbnails", lambda: self.resize_thumbnails(20))
+        self._action("smaller_thumbnails", lambda: self.resize_thumbnails(-20))
         self._action("dark_pages", self.toggle_dark_pages, checked=self.settings.dark_pages)
         self._action("find", self.search_bar.activate, ("Ctrl+F",))
         self._action("find_next", lambda: self.search_bar.move(1), ("F3",))
@@ -95,7 +101,8 @@ class MainWindow(QMainWindow):
         self.view_menu = self.menuBar().addMenu("")
         for key in ("find", "find_next", "find_previous"):
             self.edit_menu.addAction(self.actions[key])
-        for key in ("zoom_in", "zoom_out", "fit_width", "fit_page", "thumbnails", "dark_pages"):
+        for key in ("zoom_in", "zoom_out", "fit_width", "fit_page", "thumbnails",
+                    "larger_thumbnails", "smaller_thumbnails", "dark_pages"):
             self.view_menu.addAction(self.actions[key])
         self.menuBar().addAction(self.actions["settings"])
 
@@ -107,7 +114,7 @@ class MainWindow(QMainWindow):
         self.toolbar.addSeparator()
         self.toolbar.addAction(self.actions["zoom_out"])
         self.toolbar.addWidget(self.zoom_status)
-        for key in ("zoom_in", "fit_width", "fit_page"):
+        for key in ("zoom_in", "fit_width", "fit_page", "thumbnails"):
             self.toolbar.addAction(self.actions[key])
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -194,6 +201,31 @@ class MainWindow(QMainWindow):
     def toggle_dark_pages(self, enabled: bool) -> None:
         self.settings.dark_pages = enabled
         self.pages.set_dark(enabled)
+        self.save_settings()
+
+    def _preferred_thumbnail_width(self) -> int:
+        return self.settings.thumbnail_width or self.thumbnails.width_for_edge(self.settings.thumbnail_size)
+
+    def _set_thumbnail_width(self, width: int) -> None:
+        self.splitter.setSizes([width, max(1, self.splitter.width() - width)])
+
+    def _thumbnail_divider_moved(self) -> None:
+        width = self.splitter.sizes()[0]
+        self.settings.thumbnails_visible = width > 0
+        self.actions["thumbnails"].setChecked(width > 0)
+        if width:
+            self.settings.thumbnail_width = width
+            self.settings.thumbnail_size = self.thumbnails.view.iconSize().width()
+
+    def toggle_thumbnails(self, enabled: bool) -> None:
+        self._set_thumbnail_width(self._preferred_thumbnail_width() if enabled else 0)
+        self._thumbnail_divider_moved()
+        self.save_settings()
+
+    def resize_thumbnails(self, delta: int) -> None:
+        size = max(THUMBNAIL_MIN, min(THUMBNAIL_MAX, self.settings.thumbnail_size + delta))
+        self._set_thumbnail_width(self.thumbnails.width_for_edge(size))
+        self._thumbnail_divider_moved()
         self.save_settings()
 
     def open_settings(self) -> None:

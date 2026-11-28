@@ -45,7 +45,7 @@ pdf_signer/
     main_window.py          menus, toolbar (with free slot), status bar, dock layout
     page_view.py            continuous strip: QGraphicsView + lazy PageItem
     page_links.py           page link hit testing and desktop URL handoff
-    thumbnails.py           thumbnails dock
+    thumbnails.py           collapsible thumbnails panel
     search_bar.py           Ctrl+F bar
     settings_dialog.py      language, theme, dark-page option
     recent.py               recent-files menu helper
@@ -160,7 +160,9 @@ placeholder and schedules a render. After zoom change: layout scales instantly u
 old pixmaps (fast blurry preview), then sharp renders replace them (debounced 100 ms).
 Scene has fixed z-layers for later tasks: 0 page, 10 form widgets, 20 overlay items,
 30 search highlights, 40 selection handles. Zoom modes: `Custom(float)`, `FitWidth`,
-`FitPage`; the mode is remembered and re-applied on window resize. Range 10%–800%.
+`FitPage`; fit modes are re-applied on viewport resize, including divider movement
+and panel toggling. The viewport keeps its document position on resize, subject to
+the scroll bounds. Custom zoom retains its scale. Range 10%–800%.
 Ctrl+wheel zooms around the cursor. Search highlights are drawn from canonical rects
 via `PageGeometry`.
 
@@ -177,11 +179,15 @@ Dark page mode: `render(..., dark=True)` inverts the pixmap in the QImage
 It is never used by any save path (tasks 2+ bake from the PDF, never from screen
 pixmaps).
 
-`ui/thumbnails.py`: `QListView` in a dock, icon mode, with a default dock width of
-224 logical pixels. Drag the divider to resize the dock and its thumbnails together.
+`ui/thumbnails.py`: single-column `QListView` in a horizontal splitter. The
+thumbnail longest edge defaults to 200 logical pixels and can range from 100–400.
+The divider, Ctrl+wheel over the list, and the View menu size actions resize the
+panel and thumbnails together. Dragging the divider to the left edge collapses
+the panel. The View menu, F4, and the toolbar share the visibility action.
 Visible thumbnails render one per tick at the current icon size and device pixel
-ratio. A size or pixel ratio change invalidates the thumbnail cache. Clicking a
-thumbnail scrolls the page strip, and scrolling the strip updates the current thumbnail.
+ratio. A size or pixel ratio change invalidates the thumbnail cache. Page numbers
+appear below the images. Clicking a thumbnail scrolls the strip, and scrolling the
+strip highlights the current thumbnail.
 
 ## 5. Settings and data locations
 
@@ -203,7 +209,8 @@ HOME):
 ```json
 {"version": 1, "language": "ru"|"en"|null, "theme": "system"|"light"|"dark",
  "dark_pages": false, "recent_files": ["/abs/path.pdf", ...], "date_format": "iso",
- "zoom_mode": "fit_width", "window": {"w":1100,"h":800}}
+ "zoom_mode": "fit_width", "window": {"w":1100,"h":800},
+ "thumbnail_size": 200, "thumbnail_width": null, "thumbnails_visible": true}
 ```
 
 `Settings.load(path)` never raises: missing file, empty file, invalid JSON, wrong top
@@ -216,6 +223,9 @@ max 10, absolute, deduplicated, most recent first; entries whose file no longer 
 are hidden in the menu and dropped on next save. `Settings.save()` is atomic (§8
 helper `atomic_write_bytes` lives in `paths.py`/`core/fsutil.py` and is reused by task
 2 and 4). Later fields get defaults; `version` is bumped only for incompatible changes.
+Thumbnail size is clamped to 100–400 for integer values. A null panel width
+derives the width from the thumbnail size and widget margins. A collapsed panel
+retains its last usable width.
 
 ## 6. Translations
 

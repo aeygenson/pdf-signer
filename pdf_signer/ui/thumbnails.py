@@ -3,15 +3,19 @@ from collections import OrderedDict
 
 from PySide6.QtCore import QAbstractListModel, QEvent, QModelIndex, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import QDockWidget, QListView
+from PySide6.QtWidgets import QListView, QVBoxLayout, QWidget
 
 from ..core.document import PdfDocument
 from ..i18n import tr, translator
+from ..settings import THUMBNAIL_MAX, THUMBNAIL_MIN
 
 log = logging.getLogger(__name__)
+MARGIN = 24
 
 
 class ThumbnailModel(QAbstractListModel):
+    size_requested = Signal(int)
+
     def __init__(self, view: QListView) -> None:
         super().__init__(view)
         self.view = view
@@ -25,16 +29,27 @@ class ThumbnailModel(QAbstractListModel):
     def eventFilter(self, watched, event: QEvent) -> bool:
         if event.type() == QEvent.Type.Resize:
             width = self.view.viewport().width()
-            edge = max(1, width - 24)
-            if edge != self.view.iconSize().width():
-                self.view.setIconSize(QSize(edge, edge))
-                self.view.setGridSize(QSize(width, edge + 32))
-                self.icons.clear()
+            if width >= MARGIN + THUMBNAIL_MIN:
+                self.resize_icons(width)
+        elif event.type() == QEvent.Type.Show:
             self.schedule()
+        elif event.type() == QEvent.Type.Wheel and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            delta = event.angleDelta().y() or event.pixelDelta().y()
+            if delta:
+                self.size_requested.emit(20 if delta > 0 else -20)
+            return True
         elif event.type() == QEvent.Type.DevicePixelRatioChange:
             self.icons.clear()
             self.schedule()
         return super().eventFilter(watched, event)
+
+    def resize_icons(self, width: int) -> None:
+        edge = min(THUMBNAIL_MAX, width - MARGIN)
+        if edge != self.view.iconSize().width():
+            self.view.setIconSize(QSize(edge, edge))
+            self.icons.clear()
+        self.view.setGridSize(QSize(width, edge + 32))
+        self.schedule()
 
     def set_document(self, document: PdfDocument) -> None:
         self.beginResetModel()
@@ -93,9 +108,9 @@ class ThumbnailModel(QAbstractListModel):
             break
 
 
-class Thumbnails(QDockWidget):
+class Thumbnails(QWidget):
     page_selected = Signal(int)
-    default_width = 224
+    size_requested = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
@@ -105,25 +120,32 @@ class Thumbnails(QDockWidget):
         self.view.setWrapping(False)
         self.view.setFlow(QListView.Flow.TopToBottom)
         self.view.setUniformItemSizes(True)
-        self.view.setGridSize(QSize(200, 208))
-        self.view.setIconSize(QSize(176, 176))
-        self.view.setMinimumWidth(150)
-        self.view.setMaximumWidth(360)
         self.view.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         self.view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.model = ThumbnailModel(self.view)
+        self.model.size_requested.connect(self.size_requested)
         self.view.setModel(self.model)
         self.view.clicked.connect(lambda index: self.page_selected.emit(index.row()))
         self.view.activated.connect(lambda index: self.page_selected.emit(index.row()))
-        self.setWidget(self.view)
-        self.visibilityChanged.connect(self.model.schedule)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.view)
+        self.setMinimumWidth(self.width_for_edge(THUMBNAIL_MIN))
+        self.setMaximumWidth(self.width_for_edge(THUMBNAIL_MAX))
+        self.model.resize_icons(200 + MARGIN)
         translator.changed.connect(self.retranslate)
         self.retranslate()
 
     def retranslate(self) -> None:
-        self.setWindowTitle(tr("thumbnails"))
         self.view.setAccessibleName(tr("thumbnails"))
+        if self.model.rowCount():
+            self.model.dataChanged.emit(self.model.index(0), self.model.index(self.model.rowCount() - 1),
+                                        [Qt.ItemDataRole.DisplayRole])
+
+    def width_for_edge(self, edge: int) -> int:
+        scrollbar = self.view.verticalScrollBar().sizeHint().width()
+        return edge + MARGIN + scrollbar + 2 * self.view.frameWidth()
 
     def select_page(self, index: int) -> None:
         item = self.model.index(index)

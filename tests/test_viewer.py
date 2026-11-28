@@ -39,7 +39,8 @@ def test_long_strip_and_search(qtbot, pdf_factory, monkeypatch, tmp_path: Path) 
     render = PdfDocument.render
 
     def tracked(self: PdfDocument, index: int, scale: float, dark: bool = False, **options):
-        if self.path == path and scale >= 0.5:
+        # The strip supplies a clip argument even when it renders a full page.
+        if self.path == path and "clip" in options:
             calls.append((index, scale))
         return render(self, index, scale, dark, **options)
 
@@ -74,20 +75,24 @@ def test_long_strip_and_search(qtbot, pdf_factory, monkeypatch, tmp_path: Path) 
     assert not window.pages.highlights
 
 
-def test_thumbnail_size_follows_dock_width(qtbot, pdf_factory, monkeypatch, tmp_path: Path) -> None:
+def test_thumbnail_size_follows_divider(qtbot, pdf_factory, monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     window = MainWindow(Settings(language="en"))
     qtbot.addWidget(window)
     window.show()
     assert window.open_pdf(pdf_factory())
-    dock = window.thumbnails
-    view = dock.view
-    model = dock.model
+    panel = window.thumbnails
+    view = panel.view
+    model = panel.model
     initial_size = view.iconSize().width()
     assert initial_size >= 180
 
-    for dock_width, direction in ((300, 1), (164, -1)):
-        window.resizeDocks([dock], [dock_width], Qt.Orientation.Horizontal)
+    handle = window.splitter.handle(1)
+    for panel_width, direction in ((300, 1), (164, -1)):
+        start = handle.rect().center()
+        qtbot.mousePress(handle, Qt.MouseButton.LeftButton, pos=start)
+        qtbot.mouseMove(handle, pos=start + QPoint(panel_width - panel.width(), 0))
+        qtbot.mouseRelease(handle, Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: direction * (view.iconSize().width() - initial_size) > 0)
         size = view.iconSize().width()
         qtbot.waitUntil(lambda: 0 in model.icons and model.icons[0].availableSizes()[0].height()

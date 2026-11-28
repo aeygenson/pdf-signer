@@ -13,6 +13,8 @@ STRINGS = {
     "fit_width": "По ширине",
     "fit_page": "Целая страница",
     "thumbnails": "Миниатюры",
+    "larger_thumbnails": "Увеличить миниатюры",
+    "smaller_thumbnails": "Уменьшить миниатюры",
     "find": "Найти…",
     "find_next": "Следующее совпадение",
     "find_previous": "Предыдущее совпадение",

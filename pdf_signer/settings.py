@@ -10,6 +10,8 @@ from .core.fsutil import atomic_write_bytes
 from .paths import config_dir
 
 log = logging.getLogger(__name__)
+THUMBNAIL_MIN = 100
+THUMBNAIL_MAX = 400
 
 
 @dataclass
@@ -21,6 +23,9 @@ class Settings:
     recent_files: list[str] = field(default_factory=list)
     date_format: str = "iso"
     zoom_mode: str = "fit_width"
+    thumbnail_size: int = 200
+    thumbnail_width: int | None = None
+    thumbnails_visible: bool = True
     window: dict[str, int] = field(default_factory=lambda: {"w": 1100, "h": 800})
     _extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -38,6 +43,9 @@ class Settings:
             ),
             "date_format": lambda v: isinstance(v, str) and bool(v),
             "zoom_mode": lambda v: v in ("fit_width", "fit_page", "custom"),
+            "thumbnail_size": lambda v: type(v) is int,
+            "thumbnail_width": lambda v: v is None or (type(v) is int and 0 < v <= 16777215),
+            "thumbnails_visible": lambda v: type(v) is bool,
         }
         broken = False
         try:
@@ -73,6 +81,7 @@ class Settings:
             except OSError:
                 log.warning("Could not back up settings")
         settings.recent_files = list(dict.fromkeys(settings.recent_files))[:10]
+        settings.thumbnail_size = max(THUMBNAIL_MIN, min(THUMBNAIL_MAX, settings.thumbnail_size))
         return settings
 
     def add_recent(self, path: Path) -> None:

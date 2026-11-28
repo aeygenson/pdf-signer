@@ -1,7 +1,7 @@
 from bisect import bisect_right
 
 from PySide6.QtCore import QEvent, QPoint, QRectF, QTimer, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPalette, QPen, QResizeEvent, QWheelEvent
+from PySide6.QtGui import QColor, QPainter, QPalette, QPen, QResizeEvent, QTransform, QWheelEvent
 from PySide6.QtWidgets import QGraphicsScene, QGraphicsView
 
 from ..core.document import PdfDocument
@@ -108,7 +108,10 @@ class PageView(QGraphicsView):
                 bar.setValue(bar.value() + top - 8)
             self.viewport_changed()
 
-    def fit(self, mode: str) -> None:
+    def page_at_top(self) -> int:
+        return min(bisect_right(self.bottoms, self.mapToScene(QPoint()).y()), len(self.pages) - 1)
+
+    def fit(self, mode: str, anchor: QPoint | None = None) -> None:
         self.mode = mode
         if not self.document or mode == "custom":
             return
@@ -119,7 +122,7 @@ class PageView(QGraphicsView):
             width, height = self.document.geometry(self.current_page).display_size
             factor = min((view_width - 2) / (width + 24),
                          (self.viewport().height() - 2) / (height + 24))
-        self._set_zoom(factor, self.viewport().rect().center())
+        self._set_zoom(factor, anchor if anchor is not None else self.viewport().rect().center())
 
     def zoom_by(self, factor: float, cursor: QPoint | None = None) -> None:
         if self.document:
@@ -129,11 +132,15 @@ class PageView(QGraphicsView):
 
     def _set_zoom(self, factor: float, cursor: QPoint) -> None:
         old = self.mapToScene(cursor)
-        self.zoom = min(8.0, max(0.1, factor))
+        zoom = min(8.0, max(0.1, factor))
+        if 8.0 - zoom < 1e-9:
+            zoom = 8.0
+        if abs(zoom - self.zoom) < 1e-9:
+            return
+        self.zoom = zoom
         self.zoom_delay.start()
         self.renders.failed.clear()
-        self.resetTransform()
-        self.scale(self.zoom, self.zoom)
+        self.setTransform(QTransform.fromScale(zoom, zoom))
         delta = self.mapFromScene(old) - cursor
         for bar, amount in ((self.horizontalScrollBar(), delta.x()),
                             (self.verticalScrollBar(), delta.y())):
@@ -142,8 +149,17 @@ class PageView(QGraphicsView):
         self.viewport_changed()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
+        if not self.document:
+            super().resizeEvent(event)
+            return
+        anchor = self.mapToScene(QPoint())
         super().resizeEvent(event)
-        self.fit(self.mode)
+        self.fit(self.mode, QPoint())
+        bar = self.verticalScrollBar()
+        bar.setValue(bar.value() + self.mapFromScene(anchor).y())
+        if self.mode == "custom":
+            bar = self.horizontalScrollBar()
+            bar.setValue(bar.value() + self.mapFromScene(anchor).x())
         self.viewport_changed()
 
     def wheelEvent(self, event: QWheelEvent) -> None:
