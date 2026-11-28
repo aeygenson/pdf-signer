@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-004",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "User decision on round-01/05: accept both recommendations, plus a standing rule.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
