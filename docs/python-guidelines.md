@@ -1,0 +1,203 @@
+# Python guidelines (PDF Signer)
+
+Short, checkable rules for all Python in `pdf_signer/` and `tests/`. Target: CPython 3.14.
+Goal (design.md 8a, 10 item 4): small, readable, conventional, typed, checked by tools.
+
+**Provenance note (read this).** The architect had no web access when writing this
+document. The rules follow the named sources as the architect knows them; the links point to
+the documents, not to section anchors, and no quotations are used. Before the final review
+someone with web access should skim the four sources once and correct any rule whose
+"Source" is wrong (a wrong source is a doc bug, not a code bug). Ruff codes are the part
+that matters in practice and are verified by running ruff in step 2.
+
+## Sources
+
+| Tag | Source |
+|---|---|
+| PEP8 | https://peps.python.org/pep-0008/ |
+| PEP257 | https://peps.python.org/pep-0257/ |
+| PEP484 | https://peps.python.org/pep-0484/ and https://typing.python.org/ (typing docs) |
+| AZ | Azure SDK for Python guidelines: https://azure.github.io/azure-sdk/python_design.html and https://azure.github.io/azure-sdk/python_implementation.html (general rules only) |
+| MS | Microsoft Engineering Playbook, Python code review recipe: https://microsoft.github.io/code-with-engineering-playbook/ (Python section) |
+| GG | Google Python Style Guide: https://google.github.io/styleguide/pyguide.html |
+| PRJ | This project (design.md 8a, architecture.md 11, task decisions) |
+
+## Where sources disagree (decisions)
+
+| Topic | Choice | Why |
+|---|---|---|
+| Line length | 88 (ruff format default). PEP8 says 79, GG 80, Black 88 | A formatter decides; fewer wrapped lines in Qt code; one number, no debate. |
+| Formatter | `ruff format` (Black style); MS recommends a formatter, GG has its own style | Automatic, deterministic, same tool as the linter. |
+| Docstring style | PEP257 shape, Google sections (`Args:`, `Returns:`, `Raises:`) as in GG | PEP257 gives no section format; GG's is readable and ruff `D` supports it (`convention = "google"`). |
+| Imports | `from module import name` allowed, sorted by isort rules. GG wants modules only | PEP8 allows both; modules-only makes Qt code very verbose. |
+| Quotes | Double quotes (formatter default). PEP8 has no preference | Formatter decides. |
+| Type hints | Annotate every function (GG and AZ: public API; MS: run a type checker). We go further: also private ones and tests | `mypy --strict` is simpler than "public only" and catches more. |
+| Typing syntax | Built-in generics and `X \| None`, no `typing.List/Optional` | Python 3.14 only; newer PEP 585/604 style. |
+| Logging format | `logger.info("x %s", v)` lazy `%` args (GG, stdlib docs), not f-strings | Avoids building strings when disabled; ruff `G`. |
+| Exceptions | Built-ins for bad arguments (AZ), project exceptions only for domain errors | Callers can catch narrowly. |
+
+## Which rules are enforced by tools
+
+- Enforced automatically (ruff, mypy, run by `tests/test_code_quality.py`): groups NAME, STYLE,
+  IMP, DOC (shape only), TYPE, DEF, ERR (bare/blind except, raise from), LOG (format, print),
+  SEC (bandit subset), and the size limit (`tests/test_file_size.py`).
+- Enforced by a project test: PY-PRJ-1 (size), PY-PRJ-3 (i18n key parity, existing
+  `tests/test_i18n.py`).
+- **Review only** (no tool can decide): PY-NAME-5, PY-FUNC-4, PY-DOC-4, PY-ERR-6, PY-ERR-7,
+  PY-LOG-3, PY-LOG-4, PY-PRJ-2, PY-PRJ-4, PY-PRJ-5, PY-PRJ-6, PY-DES-*. Reviewers (architect,
+  security) check these and name the rule ID in an issue.
+
+"Check" column: a ruff code means the rule set is on in `[tool.ruff.lint] select`; `mypy` means
+`strict = true`; `test` names the test; `review` means a human decides.
+
+## NAME: naming
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-NAME-1 | Modules and packages: `lower_snake_case`, short, no dashes. | Importable, conventional. | PEP8, GG | ruff N999 |
+| PY-NAME-2 | Functions, methods, variables, arguments: `snake_case`. Classes: `PascalCase`. Constants: `UPPER_SNAKE_CASE` at module level. | One look tells what a name is. | PEP8, GG | ruff N801, N802, N803, N806, N816 |
+| PY-NAME-3 | Exceptions end with `Error` and derive from `Exception` (never `BaseException`). | Standard convention. | PEP8, AZ | ruff N818 |
+| PY-NAME-4 | Do not shadow built-ins (`id`, `type`, `input`, `format`, `file`, `dict`, `list`). | Silent bugs, confusing code. | GG | ruff A001, A002, A003 |
+| PY-NAME-5 | Names say what a thing is or does; no one-letter names except loop indices, `x`/`y`/`w`/`h` in geometry, `e` in a short `except`; no abbreviations a stranger cannot read. | Readability is the goal of the whole document. | PEP8, GG | review |
+| PY-NAME-6 | A leading underscore marks non-public names; Qt overrides keep Qt's camelCase (`paintEvent`) and carry `# noqa: N802 - Qt override`. | Qt API is fixed. | PEP8 | ruff N802 |
+
+## STYLE: layout and formatting
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-STYLE-1 | Code is formatted by `ruff format`; nobody formats by hand. Line length 88. | No style debates in review. | MS, PEP8 | `ruff format --check` |
+| PY-STYLE-2 | Indent 4 spaces, no tabs, no trailing whitespace, file ends with one newline. | PEP8 basics. | PEP8 | ruff W, E1 (formatter) |
+| PY-STYLE-3 | No unused imports, variables or arguments; no wildcard imports. | Dead code hides bugs. | PEP8, GG | ruff F401, F841, F403, ARG |
+| PY-STYLE-4 | Compare to `None` with `is`; test emptiness by truthiness; no `== True`. | Correct semantics. | PEP8, GG | ruff E711, E712, SIM |
+| PY-STYLE-5 | No commented-out code. | Git has history. | MS | ruff ERA001 |
+| PY-STYLE-6 | Comments explain why, not what; keep them current. Block comments are full sentences. | Noise comments rot. | PEP8, GG | review (see PY-DOC-4) |
+| PY-STYLE-7 | Use f-strings for text building; no `%` or `.format()` except in logging calls. | Readable, fast. | GG, PEP8 | ruff UP031, UP032 |
+| PY-STYLE-8 | Use `pathlib.Path`, not string path joins or `os.path`. | Cross-platform (also PY-PRJ-2). | AZ, PRJ | ruff PTH |
+| PY-STYLE-9 | Use `with` for files, locks and temporary resources. | No leaks. | GG | ruff SIM115 |
+
+## IMP: imports
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-IMP-1 | Imports at the top, one per line, grouped: standard library, third party, project; sorted. | Predictable. | PEP8, GG | ruff I001, E402 |
+| PY-IMP-2 | Absolute imports (`from pdf_signer.core import x`); relative only inside one package if shorter. | No ambiguity. | PEP8, GG | ruff TID252 (ban relative-parent) |
+| PY-IMP-3 | No `from __future__ import annotations` (annotations are lazily evaluated by default on 3.14). | Redundant noise. | PEP484 | ruff FA102 / UP |
+| PY-IMP-4 | No import cycles; `core/` does not import `ui/`. | Core is testable without Qt. | GG, PRJ | ruff PLR0401 / review |
+| PY-IMP-5 | Heavy or optional imports inside a function only with a reason in a comment. | Startup time, clear dependencies. | GG | ruff PLC0415 |
+
+## DOC: docstrings and comments
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-DOC-1 | Every module, public class and public function has a docstring: `"""One-line summary ending with a period."""`. | Reader knows the purpose without reading the body. | PEP257, GG | ruff D100, D101, D102, D103, D104, D200, D400/D415 |
+| PY-DOC-2 | Summary line in the imperative ("Return the path"), one blank line, then details. Triple double quotes. | Convention. | PEP257 | ruff D205, D300, D401, D403 |
+| PY-DOC-3 | Google sections `Args:` / `Returns:` / `Raises:` only where the name and type hints do not already say it; never repeat types in them. | Types live in hints (PY-TYPE-1). | GG | ruff D417 (convention google) |
+| PY-DOC-4 | A docstring or comment states a non-obvious fact: units (pt vs px), coordinate space (page vs view), ownership, thread. | These are the real bug sources here. | GG, PRJ | review |
+| PY-DOC-5 | Tests: a docstring is not required (`D` is off in `tests/`), but the test name states the behaviour. | Keep tests light. | PRJ | per-file-ignores |
+| PY-DOC-6 | `TODO` needs an owner or task id: `# TODO(task-9): ...`. | Findable. | GG | ruff TD, FIX |
+
+## TYPE: type hints
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-TYPE-1 | All function arguments and return values are annotated (including `-> None`), also in tests. | Strict typing catches whole classes of bugs. | PEP484, GG, AZ | ruff ANN; mypy `disallow_untyped_defs` |
+| PY-TYPE-2 | Use built-in generics and `X \| None`; do not import `List`, `Dict`, `Optional`, `Union`. | Modern syntax on 3.14. | PEP484 (typing docs) | ruff UP006, UP007, UP045 |
+| PY-TYPE-3 | `Any` only at a boundary where the library has no types; narrow it at once. | `Any` switches the checker off. | PEP484, MS | mypy `disallow_any_explicit` off, `warn_return_any` on; ruff ANN401 |
+| PY-TYPE-4 | No `# type: ignore` without an error code and a reason on the same line: `# type: ignore[arg-type]  # PyMuPDF stub is wrong`. | Suppressions stay auditable. | MS | mypy `enable_error_code = ignore-without-code`; `warn_unused_ignores` |
+| PY-TYPE-5 | Run mypy in strict mode (`strict = true`). Exceptions for PySide6/PyMuPDF are listed in `[tool.mypy]` overrides, per module, with a comment. | Typed by default, exceptions visible. | MS, PEP484 | mypy |
+| PY-TYPE-6 | Use `dataclass(frozen=True, slots=True)` or `NamedTuple` for plain records; `Protocol` instead of loose duck typing; `Final` for constants that must not change. | Clear, immutable data. | GG, PEP484 | mypy; review |
+| PY-TYPE-7 | Use `collections.abc` types for parameters (`Sequence`, `Iterable`, `Mapping`), concrete types for returns. | Flexible inputs, precise outputs. | GG, AZ | review |
+
+## DEF: functions, classes, defaults
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-DEF-1 | No mutable default arguments (`[]`, `{}`, `set()`); use `None` and create inside, or `field(default_factory=...)`. | Shared state between calls. | GG, AZ, PEP8 | ruff B006, B008 |
+| PY-DEF-2 | A function does one thing, about 40 lines at most, at most 5 positional parameters; more parameters become a dataclass or keyword-only (`*`). | Short functions are the project rule. | GG, PRJ | ruff PLR0913 (max-args 6), PLR0915 (max-statements 50), C901 (complexity 12) |
+| PY-DEF-3 | Boolean flags are keyword-only. | `f(x, True)` is unreadable. | AZ, GG | ruff FBT001, FBT002 |
+| PY-DEF-4 | Keep `__init__` simple: no I/O, no heavy work; put that in a function or a `load()` constructor. | Testability. | GG | review |
+| PY-DEF-5 | No lambdas longer than one expression; no assigned lambdas. | Named functions read better and show in tracebacks. | GG, PEP8 | ruff E731 |
+| PY-DEF-6 | `return` consistently: either every path returns a value or none; no `else` after `return`/`raise`. | Simple flow. | GG | ruff RET |
+| PY-DEF-7 | No global mutable state except the translator and settings instance passed explicitly (architecture.md 11). | Predictable, testable. | GG, PRJ | ruff PLW0603 (global statement) |
+| PY-DEF-8 | Use comprehensions and built-ins where they are clearer; no more than one nested level. | Readability. | GG, PEP8 | ruff C4, SIM, PERF |
+| PY-DEF-9 | Properties only for cheap, side-effect-free access. | Surprise-free API. | GG, AZ | review |
+
+## ERR: errors and exceptions
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-ERR-1 | No bare `except:`. | Hides `KeyboardInterrupt` and bugs. | PEP8, GG | ruff E722 |
+| PY-ERR-2 | No `except Exception:` unless it is the last line of defence (UI event boundary, worker thread top) and it logs with `logger.exception` and tells the user. A suppression needs an ID and reason: `# noqa: BLE001  - <reason>`. | The project's "no unwrap-like silent failure" rule. | GG, AZ, PRJ | ruff BLE001 |
+| PY-ERR-3 | Never swallow silently: no `except X: pass`; at least log at `debug`, or return a defined fallback and say why in a comment. `contextlib.suppress` only for one named, harmless exception. | Silent failures are the worst bugs. | GG, AZ, PRJ | ruff S110, S112, SIM105 |
+| PY-ERR-4 | Raise built-ins (`ValueError`, `TypeError`, `FileNotFoundError`, `OSError`) for bad input; domain failures use a project exception derived from one base `PdfSignerError`. | Callers can catch narrowly. | AZ, GG | ruff TRY004; review |
+| PY-ERR-5 | Re-raise with `raise NewError(...) from err` (or `from None` on purpose); keep the traceback. | Root cause stays visible. | AZ, GG | ruff B904, TRY200/B904 |
+| PY-ERR-6 | Error messages say what failed and what to do, with no secrets and no document contents; user-facing text goes through `tr()`. | Safe and helpful. | AZ, PRJ | review |
+| PY-ERR-7 | Operations that write files are atomic (temp file then replace) and a failure leaves the original untouched. | design.md 9 item 8. | PRJ | review; existing bake/save tests |
+| PY-ERR-8 | Keep `try` blocks small: only the line that can raise; success code goes in `else`. | Do not catch unrelated errors. | GG | ruff TRY300, TRY301 |
+| PY-ERR-9 | `assert` is for tests and invariants only, never for validating input or security checks. | Removed under `-O`. | GG | ruff S101 (off in `tests/`) |
+
+## LOG: logging
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-LOG-1 | Use `logging`; one `logger = logging.getLogger(__name__)` per module. No `print` in `pdf_signer/`. | Levels, handlers, one pattern. | AZ, GG | ruff T201, T203, LOG |
+| PY-LOG-2 | Lazy arguments: `logger.warning("failed: %s", err)`; no f-strings or `.format()` in log calls. | No wasted work. | GG | ruff G001, G002, G004 |
+| PY-LOG-3 | Never log signature images, image bytes, document text, passwords, or full library paths. Log a file name or an id at most. | Privacy (architecture.md 11, design.md). | AZ, PRJ | review; security test on log output |
+| PY-LOG-4 | Levels: `debug` for flow details, `info` for user actions, `warning` for a recovered problem, `error`/`exception` for a failure the user sees. Do not log and re-raise the same error at several layers. | Useful logs, no duplicates. | AZ | review |
+| PY-LOG-5 | The library never calls `logging.basicConfig`; only `app.py` configures handlers. | Applications configure, modules emit. | AZ, GG | ruff LOG015 / review |
+
+## SEC: safety of code
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-SEC-1 | No `eval`, `exec`, `pickle` on files, `shell=True`, `os.system`. | Code injection. | GG, AZ | ruff S102, S301, S602, S605 |
+| PY-SEC-2 | Subprocess with a list of arguments and a timeout; paths are passed as arguments, never built into a command string. | No injection, no hang. | GG | ruff S603, S607, PLW1510 |
+| PY-SEC-3 | Temporary files through `tempfile` (`NamedTemporaryFile`, `TemporaryDirectory`), not fixed names in `/tmp`. | Races. | GG | ruff S108 |
+| PY-SEC-4 | Secrets (passwords) are not stored in module globals, logs or exception text. | Leaks. | AZ, PRJ | review (see PY-LOG-3) |
+
+## PRJ: project rules (in force before this task)
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-PRJ-1 | No `.py` file in `pdf_signer/` or `tests/` over 300 lines; split by responsibility, never raise the limit. | design.md 8a, architecture.md 11. | PRJ | test `tests/test_file_size.py` |
+| PY-PRJ-2 | No Linux-only code outside `paths.py`, `core/platform.py` and `packaging/`: no `~/.config` strings, no string path joins, no shell commands, no POSIX-only call without a fallback. | Windows/macOS in task 8. | PRJ | ruff PTH, S605; review |
+| PY-PRJ-3 | Every UI string goes through `tr()`, with the key in both `strings/ru.py` and `strings/en.py`. No literal user text in widgets. | Full ru/en interface. | PRJ | test `tests/test_i18n.py`; review for literals |
+| PY-PRJ-4 | Never log or save signature images or full library paths outside the library itself. | Privacy. | PRJ | review |
+| PY-PRJ-5 | No unwrap-like shortcuts: no unchecked `[0]`, `next(it)`, `dict[key]` on outside data where a missing value is possible; check, or catch the specific error (see PY-ERR-2, PY-ERR-3). | Silent failures. | PRJ | review; ruff B (partly) |
+| PY-PRJ-6 | Do not edit the bundled fonts or licence files (`THIRD_PARTY.md`, font folder). | Legal. | PRJ | review |
+| PY-PRJ-7 | Dev tools are dev-only (`[project.optional-dependencies] dev`), pinned; no new runtime dependency without the user. | Small install. | PRJ | review |
+
+## DES: design in the small
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-DES-1 | Prefer composition to inheritance, except for Qt classes that must subclass Qt. | Simpler. | GG | review |
+| PY-DES-2 | Logic that needs no widgets lives in `core/` or `library/` and is tested without Qt; `ui/` only wires. | Testability, architecture.md 10. | PRJ | review |
+| PY-DES-3 | Use `enum.Enum` or `StrEnum` or `Literal` instead of magic strings and numbers. | Typo-safe. | GG | ruff PLR2004 (magic value) is off; review |
+| PY-DES-4 | Public API of a module is small; use `__all__` only in package `__init__` re-exports. | Clear surface. | AZ, GG | ruff PLE0604 / review |
+| PY-DES-5 | Write tests with pytest, plain `assert`, `tmp_path`, `monkeypatch`; no test depends on another or on the real HOME. | Isolation. | MS, PRJ | ruff PT; review |
+
+## TOOLS: the toolchain (MS code review recipe)
+
+| ID | Rule | Reason | Source | Check |
+|---|---|---|---|---|
+| PY-TOOL-1 | Three commands must report nothing: `ruff check pdf_signer tests`, `ruff format --check pdf_signer tests`, `mypy pdf_signer tests`. | Formatter, linter, type checker. | MS | test `tests/test_code_quality.py` |
+| PY-TOOL-2 | Suppressions (`# noqa`, `# type: ignore`) need a rule ID and a reason on the same line; the final report lists them. Blanket `# noqa` is forbidden. | Auditable. | MS, GG | ruff PGH003, PGH004, RUF100, mypy `ignore-without-code` |
+| PY-TOOL-3 | Tool versions are pinned in `pyproject.toml`; configuration lives only in `pyproject.toml`. | Same result on every machine. | MS | review |
+| PY-TOOL-4 | A pre-commit config is optional for this project (one developer); the quality test is the gate instead. Add `.pre-commit-config.yaml` only if the user asks. | Avoids a new moving part; MS recommends pre-commit, we choose a test. | MS | review |
+
+## Rule count
+
+About 70 rules in 11 groups (NAME 6, STYLE 9, IMP 5, DOC 6, TYPE 7, DEF 9, ERR 9, LOG 5,
+SEC 4, PRJ 7, DES 5, TOOL 4).
+
+## Notes for the developer
+
+- Enable ruff sets: `E, W, F, I, N, D, UP, ANN, B, A, C4, C90, SIM, RET, PTH, T20, G, LOG,
+  BLE, S, TRY, PL (selected), ARG, ERA, RUF, PGH, PT, TD, FIX, FBT, TID`. If a code above is
+  renamed or missing in the pinned ruff, ruff's own message wins; fix the table here.
+- If a rule produces a flood of findings with no value for this app (for example `FBT`,
+  `TRY003`, `D` in `tests/`, `S101` in `tests/`, `PLR2004`), turn it off in `[tool.ruff.lint]`
+  `ignore` or `per-file-ignores` **with a comment**, and update the "Check" cell here so the
+  document stays true. Do not leave a rule written here but disabled silently.
+- Rules marked "review" are not satisfied by tools being clean; the developer still applies them.
