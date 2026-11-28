@@ -287,6 +287,12 @@ Real-display checks (Wayland) are manual and written into notes.
 
 ## 11. Conventions
 
+**File size limit (user requirement, design.md 8а): no `.py` file in `pdf_signer/` or
+`tests/` longer than 300 lines.** Enforced by `tests/test_file_size.py`, which fails
+and names the offending files. When a module grows, split it by responsibility (for
+example `ui/page_view.py` → `page_view.py` + `page_item.py` + `render_queue.py`);
+never raise the limit. Small, readable functions.
+
 Type hints everywhere; `ruff`-style formatting optional; no global mutable state except
 the translator and settings instance passed explicitly into `MainWindow`. Logging with
 `logging` (no print). Never log document contents or full paths of the library.
