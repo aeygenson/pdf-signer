@@ -1,0 +1,88 @@
+# Settings of the AI harness for this project.
+
+# The kind of project: it decides which roles work. Only "software" for now
+# (architect, developer, tester, security).
+scenario = "software"
+
+max_rounds = 5
+agent_timeout_minutes = 30
+
+# Which agent works as each role: "claude" (Claude Code), "codex" (Codex CLI),
+# "antigravity" (Antigravity CLI), "dsh" (DeepSeek Harness, DeepSeek's own
+# agent; the Agents tab («Sign in») saves the API key) or "dsh+nvidia" (the
+# same agent with NVIDIA's free models from build.nvidia.com, with an NVIDIA key)
+# or "cursor" (Cursor CLI; sign in on the Agents tab) or "acp" (any agent that
+# speaks the Agent Client Protocol, such as OpenCode, signed in with its own
+# command; it uses its own model; its command is set once, also on the Roles tab:
+#   [acp]
+#   command = "opencode"
+#   args = ["acp"]
+# ).
+# Add `model = "..."` to pick a model, for example "opus" for claude,
+# "deepseek-v4-pro" for dsh (default "deepseek-flash") or "z-ai/glm-5.3" for
+# dsh+nvidia (default "moonshotai/kimi-k2.6"), and (except with dsh+nvidia)
+# `effort = "..."` for how hard it thinks, for example "high". `harness models`
+# lists what each agent offers.
+#
+# MCP servers: describe each once, then list it in the roles that need it.
+#   [mcp.context7]
+#   command = "npx"
+#   args = ["-y", "@upstash/context7-mcp"]
+#   env = { CONTEXT7_API_KEY = "secret:context7" }  # `harness secret set context7`
+#   [roles.developer]
+#   mcp = ["context7"]
+#
+# Plugins (Claude Code and Codex): a plugin folder is kept in the project,
+# by default in .harness/plugins/<name>/, and listed in the roles that need it.
+# `agent` says whose plugin it is: "claude" (.claude-plugin/plugin.json) or
+# "codex" (.codex-plugin/plugin.json).
+#   [plugins.rust-review]
+#   agent = "claude"
+#   [roles.security]
+#   plugins = ["rust-review"]
+# `harness plugin add <name>` copies one from a catalog (`harness marketplace
+# add owner/repo`) and writes `source` and `commit` here for later updates.
+# A plugin with hooks or its own MCP servers is refused unless its settings
+# say `allow_hooks = true` or `allow_mcp = true`. Codex plugins with apps
+# (ChatGPT connectors) are refused.
+#
+# Skills are files in .harness/skills/<name>.md that start with
+#   ---
+#   description: one line about the skill
+#   ---
+# Each role picks its own: `skills = ["rust-errors"]` are listed in the prompt and
+# the agent reads them when needed; `always_skills = ["style"]` go into the prompt
+# in full.
+#
+# `harness retro <task> --suggest` asks the [retro] agent to read the history
+# and propose skill changes; nothing changes until `harness retro apply`.
+#
+# The security role runs only checks (git diff, cargo audit, npm audit, ...).
+# `harness retro` lists the commands it was refused; to allow one more, write
+#   [roles.security]
+#   extra_commands = ["trivy fs"]
+# or run `harness allow-command security trivy fs`. The role may then run every
+# command that starts with these words. Shells, interpreters, package managers,
+# build tools, git and commands that change files are refused, but that list
+# cannot be complete: allow only scanners you know.
+#
+# A project on GitHub: every new task then works on its own branch,
+# harness/<task>, made from the branch checked out when the task is created.
+#   [github]
+#   repo = "owner/name"
+#   base = "main"   # the branch pull requests go into
+
+[retro]
+agent = "claude"
+
+[roles.architect]
+agent = "claude"
+
+[roles.developer]
+agent = "claude"
+
+[roles.tester]
+agent = "claude"
+
+[roles.security]
+agent = "claude"
