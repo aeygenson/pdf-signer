@@ -1,0 +1,7 @@
+User decision (replaces the full-removal guarantee): NARROW THE PROMISE. Whiteout removes the text and images under it (page content, shared Form XObjects and images, page previews and the other places already handled stay handled; keep the verifier and the page-image fallback for the cases they already cover). Do NOT chase further PDF object types in this task.
+Documented limitation (accepted by the user): in rare PDFs traces can remain - vector outlines (text converted to paths) that cross the whiteout edge, document metadata strings that contain the covered word inside a longer value, and accessibility replacement text inside page streams.
+Do:
+1. Update docs/design.md 3.3 and docs/design/task-002.md (Risks) with exactly this promise and limitation.
+2. Make every user-facing text honest and consistent with it (ru/en): the whiteout tooltip/status text and the Save confirmation say that text and images under the whiteout are removed, and that in rare PDFs traces may remain; never claim complete removal.
+3. No behaviour regressions: all existing tests stay green; adjust only tests that asserted the old absolute claim wording.
+Security: review against this narrowed promise; the three items in round-02/16 are accepted limitations, not findings, unless the user-facing text overstates them.
