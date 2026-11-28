@@ -2,23 +2,92 @@ import logging
 import os
 import stat
 from collections.abc import Callable
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import BinaryIO, Iterator
 
 log = logging.getLogger(__name__)
 
 
-def tighten_permissions(path: Path, mode: int) -> None:
-    if os.name == "posix":
+def ensure_safe_parent(path: Path, *, create: bool) -> None:
+    if os.name != "posix":
+        if create:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        return
+    parents = list(reversed(path.parents))
+    if not parents:
+        raise PermissionError("Filesystem root is not private storage")
+    # A user namespace may report the system owner as the owner of the filesystem root.
+    trusted = {0, os.geteuid(), parents[0].stat().st_uid}
+    for parent in parents:
         try:
-            path.chmod(mode)
-        except OSError as error:
-            log.warning("Could not tighten permissions (%s)", type(error).__name__)
+            info = parent.lstat()
+        except FileNotFoundError:
+            if not create:
+                return
+            parent.mkdir(mode=0o700)
+            info = parent.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid not in trusted
+                or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX)):
+            raise PermissionError("Unsafe private storage parent")
 
 
-def ensure_private_dir(path: Path) -> None:
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    tighten_permissions(path, 0o700)
+def _check_private_entry(info: os.stat_result, *, directory: bool) -> None:
+    expected = stat.S_ISDIR if directory else stat.S_ISREG
+    if (not expected(info.st_mode)
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or (os.name == "posix" and (info.st_uid != os.geteuid()
+                                        or (not directory and info.st_nlink != 1)))):
+        raise PermissionError("Unsafe private storage entry")
+
+
+def _secure_fd(fd: int, *, directory: bool, mode: int) -> None:
+    info = os.fstat(fd)
+    _check_private_entry(info, directory=directory)
+    if os.name == "posix" and stat.S_IMODE(info.st_mode) != mode:
+        os.fchmod(fd, mode)
+        if stat.S_IMODE(os.fstat(fd).st_mode) != mode:
+            raise PermissionError("Could not enforce private storage permissions")
+
+
+def ensure_private_dir(path: Path, *, create: bool = True) -> None:
+    if create:
+        path.mkdir(mode=0o700, exist_ok=True)
+    _check_private_entry(path.lstat(), directory=True)
+    if os.name == "posix":
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            _secure_fd(fd, directory=True, mode=0o700)
+        finally:
+            os.close(fd)
+
+
+@contextmanager
+def open_private_file(path: Path) -> Iterator[BinaryIO]:
+    _check_private_entry(path.lstat(), directory=False)
+    if os.name == "posix":
+        # A type check before open alone cannot prevent a swapped-in FIFO from blocking.
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        stream = os.fdopen(fd, "rb")
+    else:
+        stream = path.open("rb")
+    with stream:
+        _secure_fd(stream.fileno(), directory=False, mode=0o600)
+        yield stream
+
+
+def read_private_bytes(path: Path, limit: int) -> bytes:
+    with open_private_file(path) as stream:
+        return stream.read(limit + 1)
+
+
+def validate_private_file(path: Path) -> None:
+    try:
+        with open_private_file(path):
+            pass
+    except FileNotFoundError:
+        pass
 
 
 def atomic_write_bytes(target: Path, data: bytes, *, mode: int | None = None,

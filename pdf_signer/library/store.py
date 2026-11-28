@@ -8,7 +8,10 @@ from secrets import token_hex
 
 from PySide6.QtCore import QObject, Signal
 
-from ..core.fsutil import atomic_write_bytes, ensure_private_dir, tighten_permissions
+from ..core.fsutil import (
+    atomic_write_bytes, ensure_private_dir, ensure_safe_parent, read_private_bytes,
+    validate_private_file,
+)
 from ..i18n import tr
 from ..paths import library_dir, library_index, signature_dir
 from .imaging import png_info
@@ -34,19 +37,12 @@ def _created() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def _read(path: Path, limit: int) -> bytes:
-    with path.open("rb") as stream:
-        return stream.read(limit + 1)
-
-
 class Library(QObject):
     changed = Signal()
 
     def __init__(self, root: Path | None = None) -> None:
         super().__init__()
         self._root = library_dir() if root is None else root
-        self._index = library_index(self._root)
-        self._directory = signature_dir(self._root)
         self._people = defaults()
         self._items: list[LibraryItem] = []
         self._extra: dict = {}
@@ -58,16 +54,21 @@ class Library(QObject):
 
     def _load(self) -> None:
         try:
-            for directory in (self._root, self._directory):
-                if directory.is_dir():
-                    ensure_private_dir(directory)
-            for path in (self._index, self._index.with_suffix(".json.bad")):
-                if path.is_file():
-                    tighten_permissions(path, 0o600)
-            if self._directory.is_dir():
+            root = self._root.absolute()
+            self._root = root.parent.resolve() / root.name
+            self._index = library_index(self._root)
+            self._directory = signature_dir(self._root)
+            ensure_safe_parent(self._root, create=False)
+            ensure_private_dir(self._root, create=False)
+            try:
+                ensure_private_dir(self._directory, create=False)
+            except FileNotFoundError:
+                pass
+            else:
                 for path in self._directory.glob("*.png"):
-                    tighten_permissions(path, 0o600)
-            data = _read(self._index, _INDEX_LIMIT)
+                    validate_private_file(path)
+            validate_private_file(self._index.with_suffix(".json.bad"))
+            data = read_private_bytes(self._index, _INDEX_LIMIT)
             if not data:
                 return
             if len(data) > _INDEX_LIMIT:
@@ -99,7 +100,7 @@ class Library(QObject):
             if not valid_id(path.stem):
                 continue
             try:
-                w, h = _size(_read(path, MAX_BYTES))
+                w, h = _size(read_private_bytes(path, MAX_BYTES))
             except (LibraryError, OSError):
                 continue
             items.append(LibraryItem(path.stem, self._people[0].id, SIGNATURE,
@@ -114,8 +115,10 @@ class Library(QObject):
     def _prepare(self) -> None:
         if self._readonly:
             raise LibraryError("library.save_failed")
+        ensure_safe_parent(self._root, create=True)
         ensure_private_dir(self._root)
         ensure_private_dir(self._directory)
+        validate_private_file(self._index)
 
     def _write(self, people: list[Person], items: list[LibraryItem]) -> None:
         payload = dict(self._extra, version=1, people=[asdict(p) for p in people],
@@ -286,7 +289,10 @@ class Library(QObject):
     def png_bytes(self, item_id: str) -> bytes:
         item = self.get(item_id)
         try:
-            png = _read(self._png(item_id), MAX_BYTES)
+            ensure_safe_parent(self._root, create=False)
+            ensure_private_dir(self._root, create=False)
+            ensure_private_dir(self._directory, create=False)
+            png = read_private_bytes(self._png(item_id), MAX_BYTES)
             if _size(png) == (item.width, item.height):
                 return png
         except (OSError, LibraryError):

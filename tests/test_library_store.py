@@ -157,7 +157,7 @@ def test_empty_and_unreadable_index(library, monkeypatch):
     lib = Library()
     assert len(lib.people()) == 2 and not lib.items()
     assert index.read_bytes() == b"" and not index.with_suffix(".json.bad").exists()
-    original_open = Path.open
+    opener, original_open = (os, os.open) if os.name == "posix" else (Path, Path.open)
 
     def deny_index(path, *args, **kwargs):
         if path == index:
@@ -165,7 +165,7 @@ def test_empty_and_unreadable_index(library, monkeypatch):
         return original_open(path, *args, **kwargs)
 
     with monkeypatch.context() as patch:
-        patch.setattr(Path, "open", deny_index)
+        patch.setattr(opener, "open", deny_index)
         lib = Library()
         assert len(lib.people()) == 2 and not lib.items()
         with pytest.raises(LibraryError, match="save_failed"):
