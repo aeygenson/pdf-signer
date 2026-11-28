@@ -1,0 +1,1 @@
+Accepted by the user after the live check on KDE/Wayland: side panel, zoom, links and fit modes are good. Known defect moved to task-002 as its first item: thumbnail images are painted tiny (a ~20 px mark at the left edge) although iconSize is 380 and the panel is 420 px wide.
