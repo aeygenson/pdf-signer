@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "126 tests pass; new wording test covers Whiteout tooltip and overwrite prompt in en/ru and fails when mutated.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "tests/test_whiteout_wording.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}
