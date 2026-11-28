@@ -1,0 +1,1 @@
+User live check on KDE/Wayland: thumbnails are good now. Continue with step 2 and onward, one careful step at a time, as designed (with the user's amendments: real whiteout removal, multi-line text, native font subsetting check).
