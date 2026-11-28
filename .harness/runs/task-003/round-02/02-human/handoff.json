@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 2,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "User addition for the scan cut-out (step 8): the signature must be cut out of all common image formats and from PDFs - \"sometimes there is just a PDF with the signature in it, and it must be cut out of that\".",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
