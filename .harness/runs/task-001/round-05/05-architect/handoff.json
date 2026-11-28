@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-001",
+  "round": 5,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Result matches the design; the user live check on Wayland/KDE is still required before the task is done.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-001.md",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-001/round-05/03-tester/notes.md",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-001/round-05/04-security/notes.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
