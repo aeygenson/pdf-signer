@@ -1,6 +1,7 @@
 import pymupdf
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QFileDialog, QPushButton
 
 from pdf_signer.i18n import tr
@@ -95,3 +96,35 @@ def test_scan_page_change_and_failed_open_keeps_sheet(tmp_path, monkeypatch, qtb
     dialog.open_sheet()
     assert errors == ["scan.unreadable"]
     assert dialog.page.value() == 2 and dialog.view.sheet.width() == first.height()
+
+
+def test_cut_signature_from_pdf_page_content(tmp_path, monkeypatch, qtbot):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    pdf = tmp_path / "signed.PDF"
+    with pymupdf.open() as document:
+        document.new_page(width=320, height=200)
+        page = document.new_page(width=320, height=200)
+        page.draw_polyline([(55, 100), (90, 60), (105, 107), (145, 75), (190, 88)],
+                           color=(0.05, 0.12, 0.35), width=3)
+        document.save(pdf)
+    library = Library()
+    dialog = ScanDialog(library, library.people()[0].id)
+    qtbot.addWidget(dialog)
+
+    def select_file(parent, title, directory, filters, **options):
+        sources, images, documents, all_files = filters.split(";;")
+        assert all(f"*.{ext}" in images for ext in ("bmp", "gif", "webp"))
+        assert "*.pdf" in sources and "*.pdf" in documents and "*.pdf" not in images
+        assert "(*)" in all_files
+        return str(pdf), ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", select_file)
+    dialog.open_sheet()
+    dialog.page.setValue(2)
+    dialog.view.set_selection(QRectF(125, 130, 440, 220))
+    qtbot.waitUntil(dialog.add_button.isEnabled)
+    dialog.add_item()
+    item, = library.items()
+    image = QImage.fromData(library.png_bytes(item.id))
+    assert image.width() >= 600 and image.hasAlphaChannel()
+    assert image.pixelColor(0, 0).alpha() == 0

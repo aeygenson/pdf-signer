@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QImage
 from pdf_signer.library.scan_source import ScanError, load_sheet, pdf_page_count
 
 
-@pytest.mark.parametrize("extension", ["png", "jpg", "tiff"])
+@pytest.mark.parametrize("extension", ["png", "jpg", "tiff", "bmp", "webp"])
 def test_load_images(tmp_path, extension):
     path = tmp_path / f"sheet.{extension}"
     image = QImage(80, 60, QImage.Format.Format_RGB32)
@@ -18,6 +18,15 @@ def test_load_images(tmp_path, extension):
     assert loaded.size() == image.size() and not loaded.hasAlphaChannel()
     got = loaded.pixelColor(10, 10)
     assert all(abs(x - y) <= 2 for x, y in zip(got.getRgb(), (220, 210, 205, 255)))
+
+
+def test_load_gif(tmp_path):
+    path = tmp_path / "sheet.gif"
+    # A one-pixel GIF with a black first frame.
+    path.write_bytes(bytes.fromhex(
+        "47494638396101000100800000000000ffffff2c00000000010001000002024401003b"
+    ))
+    assert load_sheet(path).pixelColor(0, 0) == QColor("black")
 
 
 def test_transparency_and_exif(tmp_path):

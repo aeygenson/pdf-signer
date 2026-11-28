@@ -143,7 +143,7 @@ STRINGS = {
     "scan.unreadable": "The signature sheet could not be read.",
     "scan.title": "From image…",
     "scan.open": "Open image…",
-    "scan.filter": "Signature sheets (*.png *.jpg *.jpeg *.tif *.tiff *.pdf);;Images (*.png *.jpg *.jpeg *.tif *.tiff);;PDF scans (*.pdf)",
+    "scan.filter": "Signature sources ({images} *.pdf);;Images ({images});;PDF documents (*.pdf);;All files (*)",
     "scan.page": "Page",
     "scan.zoom_out": "Zoom out",
     "scan.zoom_in": "Zoom in",

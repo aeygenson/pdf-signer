@@ -6,7 +6,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QImageReader, QPainter
 
 _PIXEL_LIMIT = 80_000_000
-_IMAGE_FORMATS = {b"png", b"jpeg", b"jpg", b"tiff", b"tif"}
+
+
+def image_file_patterns() -> str:
+    formats = sorted({bytes(fmt).decode("ascii") for fmt in QImageReader.supportedImageFormats()} - {"pdf"})
+    return " ".join(f"*.{fmt}" for fmt in formats)
 
 
 class ScanError(Exception):
@@ -53,12 +57,16 @@ def load_sheet(path: Path, page: int = 0) -> QImage:
         raise ScanError("scan.bad_image")
     reader = QImageReader(str(path))
     reader.setAutoTransform(True)
-    reader.setDecideFormatFromContent(True)
+    # Let Qt use both the suffix and file contents. Some formats (e.g. TGA)
+    # lack a reliable header signature.
+    detected_format = bytes(reader.format())
+    if detected_format == b"pdf":
+        raise ScanError("scan.bad_image")
     size = reader.size()
     if reader.error() in (QImageReader.ImageReaderError.FileNotFoundError,
                           QImageReader.ImageReaderError.DeviceError):
         raise ScanError("scan.unreadable")
-    if not size.isValid() or bytes(reader.format()) not in _IMAGE_FORMATS:
+    if not size.isValid():
         raise ScanError("scan.bad_image")
     if size.width() * size.height() > _PIXEL_LIMIT:
         raise ScanError("scan.too_large")

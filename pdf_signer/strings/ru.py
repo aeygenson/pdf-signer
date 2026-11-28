@@ -143,7 +143,7 @@ STRINGS = {
     "scan.unreadable": "Не удалось прочитать лист с подписями.",
     "scan.title": "Из изображения…",
     "scan.open": "Открыть изображение…",
-    "scan.filter": "Листы с подписями (*.png *.jpg *.jpeg *.tif *.tiff *.pdf);;Изображения (*.png *.jpg *.jpeg *.tif *.tiff);;Сканы PDF (*.pdf)",
+    "scan.filter": "Источники подписей ({images} *.pdf);;Изображения ({images});;Документы PDF (*.pdf);;Все файлы (*)",
     "scan.page": "Страница",
     "scan.zoom_out": "Уменьшить",
     "scan.zoom_in": "Увеличить",

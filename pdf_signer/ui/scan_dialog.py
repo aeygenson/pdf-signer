@@ -11,7 +11,7 @@ from ..i18n import tr, translator
 from ..library.from_scan import Cutout, cut_png
 from ..library.imaging import ink_image
 from ..library.model import INITIALS, SIGNATURE, LibraryError, clean_name
-from ..library.scan_source import ScanError, load_sheet, pdf_page_count
+from ..library.scan_source import ScanError, image_file_patterns, load_sheet, pdf_page_count
 from ..library.store import Library
 from .scan_preview import ScanPreview
 from .scan_view import ScanView
@@ -160,7 +160,8 @@ class ScanDialog(QDialog):
 
     def open_sheet(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(
-            self, tr("scan.open"), "", tr("scan.filter"), options=QFileDialog.Option.DontUseNativeDialog)
+            self, tr("scan.open"), "", tr("scan.filter", images=image_file_patterns()),
+            options=QFileDialog.Option.DontUseNativeDialog)
         if not filename:
             return
         path = Path(filename)
