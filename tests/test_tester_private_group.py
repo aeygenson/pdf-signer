@@ -1,6 +1,4 @@
 import os
-import grp
-import pwd
 
 import pytest
 
@@ -10,6 +8,9 @@ pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX modes")
 
 
 def _fake(monkeypatch, tmp_path, *, pw_gid, gname, members=()):
+    import grp
+    import pwd
+
     gid = tmp_path.stat().st_gid
     uid = os.geteuid()
     acc = pwd.struct_passwd(("signer", "", uid, pw_gid, "", "/", ""))
@@ -60,6 +61,8 @@ def test_symlink_ancestor_rejected(monkeypatch, tmp_path):
 
 
 def test_user_missing_from_passwd_rejected(monkeypatch, tmp_path):
+    import pwd
+
     _fake(monkeypatch, tmp_path, pw_gid=tmp_path.stat().st_gid, gname="signer")
     def boom(_):
         raise KeyError
