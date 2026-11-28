@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "task-001",
+  "round": 3,
+  "role": "human",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "User live check, second item: links in the PDF are not clickable. Add clickable links in this task (keep the thumbnail work from this round).",
+  "skills_used": [],
+  "files": [],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": null,
+      "description": "User live check, second item: links in the PDF are not clickable. Add clickable links in this task (keep the thumbnail work from this round)."
+    }
+  ]
+}
