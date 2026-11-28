@@ -1,0 +1,1 @@
+User live check passed: app opens, signatures present, signing/saving and language switch work as before. User: 'Yes, accept'.

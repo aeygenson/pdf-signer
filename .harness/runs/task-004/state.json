@@ -3,8 +3,5 @@
   "workflow": "task",
   "round": 1,
   "max_rounds": 5,
-  "stage": {
-    "waiting_for_human": "accept_result"
-  },
-  "architect_job": "final_review"
+  "stage": "done"
 }
