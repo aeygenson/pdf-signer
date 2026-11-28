@@ -86,3 +86,7 @@ agent = "claude"
 
 [roles.security]
 agent = "codex"
+
+[github]
+repo = "aeygenson/pdf-signer"
+base = "main"
