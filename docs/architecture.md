@@ -172,7 +172,7 @@ scroll.
 ## 5. Settings and data locations
 
 Locations resolved at call time from `$HOME` (so tests and install checks use a temp
-HOME): 
+HOME):
 
 | What | Path | Perms |
 |---|---|---|
