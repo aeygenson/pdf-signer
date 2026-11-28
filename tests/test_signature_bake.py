@@ -7,9 +7,11 @@ from pdf_signer.core.bake import bake
 from pdf_signer.core.document import PdfDocument
 from pdf_signer.core.overlay import Kind, OverlayItem
 from pdf_signer.core.save import SaveError, save_pdf
+from pdf_signer.library.from_scan import cut_png
 from pdf_signer.library.hand_fonts import FONTS
 from pdf_signer.library.imaging import make_png
 from pdf_signer.library.render_typed import render_typed
+from scan_factory import RECTS, scanned_sheet
 
 
 def _item(doc, page, image, item_id=1):
@@ -50,7 +52,8 @@ def _compare_ink(page, original, image):
     return mae
 
 
-def test_bake_displayed_rect_alpha_and_image_reuse(pdf_factory, tmp_path):
+@pytest.mark.parametrize("source_kind", ["typed", "scan"])
+def test_bake_displayed_rect_alpha_and_image_reuse(pdf_factory, tmp_path, source_kind):
     path = pdf_factory()
     with pymupdf.open(path) as source:
         for page in source:
@@ -61,8 +64,12 @@ def test_bake_displayed_rect_alpha_and_image_reuse(pdf_factory, tmp_path):
         source.saveIncr()
     original = path.read_bytes()
     doc = PdfDocument.open(path)
-    names = ("Alex Eygenson", "А.Э.")
-    images = {f"s_{i}": render_typed(name, FONTS[0], "blue") for i, name in enumerate(names)}
+    if source_kind == "scan":
+        sheet, _ = scanned_sheet()
+        images = {f"s_{i}": cut_png(sheet, rect, -4, 0, "keep") for i, rect in enumerate(RECTS[:2])}
+    else:
+        names = ("Alex Eygenson", "А.Э.")
+        images = {f"s_{i}": render_typed(name, FONTS[0], "blue") for i, name in enumerate(names)}
     items = [_item(doc, row, f"s_{row % 2}", row + 1) for row in range(doc.page_count)]
     output = tmp_path / "signed.pdf"
     signed = bake(doc, items, images=images)

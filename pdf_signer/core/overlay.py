@@ -76,7 +76,7 @@ class OverlayModel(QObject):
         self.images: dict[str, bytes] = {}
 
     def register_image(self, image_id: str, png: bytes) -> None:
-        if not re.fullmatch(r"[0-9a-z_]{1,40}", image_id) or not png:
+        if not re.fullmatch(r"[0-9a-z_]{1,42}", image_id) or not png:
             raise ValueError("Invalid signature image")
         self.images.setdefault(image_id, png)
 
@@ -127,6 +127,6 @@ class OverlayModel(QObject):
                 or sanitize_text(item.text) != (item.text, False)
                 or (item.kind not in TEXT_KINDS and item.text)
                 or (item.kind is Kind.SIGNATURE and (
-                    not re.fullmatch(r"[0-9a-z_]{1,40}", item.image) or item.image not in self.images))
+                    not re.fullmatch(r"[0-9a-z_]{1,42}", item.image) or item.image not in self.images))
                 or (item.kind is not Kind.SIGNATURE and item.image)):
             raise ValueError("Invalid overlay item")

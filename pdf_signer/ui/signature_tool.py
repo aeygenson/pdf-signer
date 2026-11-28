@@ -23,8 +23,6 @@ class SignatureTool:
         overlay = self.overlay
         try:
             item = self.library.get(item_id)
-            if len(item.id) > 40:
-                raise LibraryError("library.bad_id")
             self.library.png_bytes(item_id)
         except LibraryError as error:
             overlay.tools.clear_tool()
@@ -61,6 +59,8 @@ class SignatureTool:
         mw, mh = (60, 40) if item.kind == INITIALS else (150, 70)
         scale = min(mw / item.width, mh / item.height, .9 * pw / item.width, .9 * ph / item.height)
         w, h = item.width * scale, item.height * scale
+        if item.kind == INITIALS and w < 12:
+            w, h = 12, 12 * item.height / item.width
         box = bounded(QRectF(point.x() - w / 2, point.y() - h / 2, w, h), pw, ph)
         if w < 12 or box is None:
             overlay.message("item.no_room")

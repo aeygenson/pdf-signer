@@ -2,10 +2,14 @@ from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QImage
 
 
-def make_png(alpha: bytes, w: int, h: int, rgb: tuple[int, int, int]) -> bytes:
+def ink_image(alpha: bytes, w: int, h: int, rgb: tuple[int, int, int]) -> QImage:
     rgba = bytearray(bytes((*rgb, 0)) * (w * h))
     rgba[3::4] = alpha
-    image = QImage(rgba, w, h, 4 * w, QImage.Format.Format_RGBA8888)
+    return QImage(rgba, w, h, 4 * w, QImage.Format.Format_RGBA8888)
+
+
+def make_png(alpha: bytes, w: int, h: int, rgb: tuple[int, int, int]) -> bytes:
+    image = ink_image(alpha, w, h, rgb)
     buffer = QBuffer()
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     if not image.save(buffer, "PNG"):
@@ -30,10 +34,15 @@ def crop_alpha(alpha: bytes, w: int, h: int, margin: int = 4) -> tuple[bytes, in
     if box is None:
         return None
     x0, y0, x1, y1 = box
-    # Pad beyond the ink bounds even when they touch the source edge.
-    w_out, h_out = x1 - x0 + 2 * margin, y1 - y0 + 2 * margin
+    width, height = x1 - x0, y1 - y0
+    cropped = b"".join(alpha[y * w + x0:y * w + x1] for y in range(y0, y1))
+    return pad_alpha(cropped, width, height, margin) if margin else (cropped, width, height)
+
+
+def pad_alpha(alpha: bytes, w: int, h: int, margin: int = 4) -> tuple[bytes, int, int]:
+    w_out, h_out = w + 2 * margin, h + 2 * margin
     edge = bytes(margin)
-    rows = (edge + alpha[y * w + x0:y * w + x1] + edge for y in range(y0, y1))
+    rows = (edge + alpha[y * w:(y + 1) * w] + edge for y in range(h))
     top = bytes(w_out * margin)
     return top + b"".join(rows) + top, w_out, h_out
 

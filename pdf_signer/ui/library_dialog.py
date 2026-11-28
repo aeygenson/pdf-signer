@@ -10,6 +10,7 @@ from ..i18n import tr, translator
 from ..library.model import HOTKEYS, INITIALS, KINDS, LibraryError
 from ..library.store import Library
 from .library_people import LibraryPeople, confirm_delete, request_name
+from .scan_dialog import ScanDialog
 from .signature_paint import THUMB_ROLE, ThumbCache, ThumbnailDelegate
 from .typed_dialog import TypedDialog
 
@@ -40,7 +41,7 @@ class LibraryDialog(QDialog):
             ("library.up", lambda: self.people_ops.move(-1)), ("library.down", lambda: self.people_ops.move(1))))
         items_layout.addWidget(self.items_label)
         items_layout.addWidget(self.items)
-        items_layout.addLayout(self._row(("typed.open", self.create_typed)))
+        items_layout.addLayout(self._row(("typed.open", self.create_typed), ("scan.title", self.create_scan)))
         items_layout.addLayout(self._row(
             ("library.rename", self.rename_item), ("library.delete", self.delete_item),
             ("library.up", lambda: self.move_item(-1)), ("library.down", lambda: self.move_item(1))))
@@ -158,6 +159,12 @@ class LibraryDialog(QDialog):
             label = request_name(self, "library.rename", self.library.get(selected).label)
             if label is not None:
                 self.library.rename_item(selected, label)
+
+    def create_scan(self) -> None:
+        if selected := self.person_id():
+            dialog = ScanDialog(self.library, selected, self)
+            dialog.exec()
+            dialog.deleteLater()
 
     def delete_item(self) -> None:
         if (selected := self._selected(self.items)) and confirm_delete(self, tr("library.delete_item")):

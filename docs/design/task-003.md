@@ -235,11 +235,11 @@ def cut_png(sheet: QImage, rect: QRectF, angle: float, sensitivity: int, ink: st
   when width*height > 80 MP (`scan.too_large`); PDF through PyMuPDF `get_pixmap` at 200 dpi, long edge capped at 5000
   px (page index checked); password-protected PDF -> `scan.pdf_protected` (no password prompt in this task). The
   decoded sheet is returned as RGB32 without alpha (alpha flattened over white). The path is never logged.
-- `rect` is in sheet pixels, `angle` in degrees (-15.0..+15.0, positive = the sheet content is rotated clockwise
-  and is turned back counter-clockwise; the UI slider labels it "straighten"). Out of range values are clamped.
+- `rect` is in sheet pixels, `angle` is the signed correction in degrees (-15.0..+15.0). Use -4° to straighten a
+  sheet rotated +4° clockwise. The UI slider labels it "straighten". Out of range values are clamped.
 - Cutout steps (recommended method; the **tests below are the contract**, any C-speed method meeting them is fine, and
   no per-pixel Python loops over the whole crop in the preview path):
-  1. Take the rect expanded so that after rotating by `-angle` about its centre nothing outside the selection is
+  1. Take the rect expanded so that after rotating by `angle` about its centre nothing outside the selection is
      needed, render it through `QPainter` (smooth transform) into a white-filled RGB image; limit width to
      `max_width` for preview (`None` = full resolution, capped at 3000 px).
   2. Grey image; paper estimate = grey downscaled to about 1/8, grey closing (max then min filter, 3x3, on the small

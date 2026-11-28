@@ -135,7 +135,9 @@ def test_menu_thumbnail_is_painted(signing_window, qtbot, qapp, theme):
         entry = next(action.defaultWidget() for action in menu.menu.actions() if isinstance(action, QWidgetAction))
         thumb = next(label for label in entry.findChildren(QLabel) if not label.pixmap().isNull())
         shot = menu.menu.grab().toImage()
-        box = QRect(thumb.mapTo(menu.menu, QPoint()), thumb.size()).adjusted(4, 4, -4, -4)
+        dpr = shot.devicePixelRatio()
+        box = QRect(thumb.mapTo(menu.menu, QPoint()) * dpr, thumb.size() * dpr)
+        box = box.adjusted(4, 4, -4, -4)
         box = box.intersected(shot.rect())
         colors = [shot.pixelColor(x, y) for x in range(box.left(), box.right())
                   for y in range(box.top(), box.bottom())]
@@ -175,3 +177,52 @@ def test_signature_hotkey_focus_and_resize(signing_window, qtbot):
     assert large.right() == pytest.approx(frame.display_size[0])
     for result in (small, large):
         assert result.width() / result.height() == pytest.approx(item.width / item.height, rel=0.001)
+
+
+def test_menu_row_geometry_and_keyboard(signing_window, qtbot):
+    menu = signing_window.editing.signature_menu.menu
+    item = _create(signing_window, qtbot, "Алекс")
+    other = _create(signing_window, qtbot, "А.Э.", initials=True)
+    long_name = "Александра Константиновна " * 2
+    signing_window.editing.library.rename_item(other.id, long_name)
+    menu.popup(signing_window.mapToGlobal(QPoint(20, 20)))
+    qtbot.waitUntil(menu.isVisible)
+    shot = menu.grab().toImage()
+    dpr = shot.devicePixelRatio()
+    entries = [action.defaultWidget() for action in menu.actions() if isinstance(action, QWidgetAction)]
+    for row in entries:
+        thumb = next(label for label in row.findChildren(QLabel) if not label.pixmap().isNull())
+        assert row.height() >= thumb.pixmap().deviceIndependentSize().height() + 8
+        assert thumb.pixmap().devicePixelRatio() == dpr
+        for label in (row.title, row.kind):
+            assert label.height() >= label.sizeHint().height()
+            top = label.mapTo(menu, QPoint())
+            x0, y0 = round(top.x() * dpr), round(top.y() * dpr)
+            x1, y1 = x0 + int(label.width() * dpr), y0 + int(label.height() * dpr)
+            bg = shot.pixel(x1 - 1, y0)
+            assert sum(shot.pixel(x, y) != bg for x in range(x0, x1) for y in range(y0, y1)) > 12
+    assert entries[0].title.text() == item.label
+    assert entries[1].title.text().endswith("…")
+    assert entries[1].title.toolTip() == signing_window.editing.library.get(other.id).label
+    for key in (Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Up, Qt.Key.Key_Return):
+        qtbot.keyClick(menu, key)
+    assert signing_window.editing.tools.signature_id == item.id
+
+
+def test_place_tall_initials_with_maximum_library_id(signing_window, qtbot, monkeypatch):
+    from pdf_signer.library.imaging import make_png
+
+    window = signing_window
+    library = window.editing.library
+    item_id = "s_" + "a" * 40
+    monkeypatch.setattr("pdf_signer.library.store.token_hex", lambda _: "a" * 40)
+    png = make_png(bytes([255]) * (600 * 4000), 600, 4000, (0, 0, 0))
+    item = library.add_item(library.people()[0].id, INITIALS, png, label="A", source="scan")
+    assert item.id == item_id
+    window.editing.signature_menu.tool.arm(item_id)
+    view = window.pages
+    point = view.mapFromScene(view.pages[0].mapToScene(QPointF(100, 100)))
+    qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    placed, = view.overlay.model.items()
+    box = frame_box(placed, window.document.geometry(0))
+    assert (box.width(), box.height()) == pytest.approx((12, 80))
