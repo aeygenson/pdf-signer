@@ -57,7 +57,7 @@ Added by later tasks (new files only):
 
 | Task | New modules | Hooks used from task 1 |
 |---|---|---|
-| 2 overlay + save + page ops | `core/overlay.py` (item models), `ui/overlay_items.py` (QGraphicsItems), `core/bake.py`, `core/save.py`, `core/undo.py` (QUndoStack), `core/pageops.py`, `ui/tools.py`, date formats in `core/datefmt.py` | `PageView` scene layers, `geometry`, toolbar slot, `MainWindow.set_document()` |
+| 2 overlay + save + page ops + passwords | Full list and interfaces in `docs/design/task-002.md`: `core/{overlay,undo,pageops,bake,save,datefmt,fonts}.py`, `ui/{overlay_items,text_editor,tools,save_actions,page_actions,password_dialog,thumbnail_delegate,date_settings}.py`; overlay font DejaVu Sans (Bitstream Vera licence, not OFL) in `resources/fonts/` | `PageView` scene layers, `geometry`, toolbar slot, `MainWindow.set_document()` |
 | 3 signature library | `library/store.py`, `library/render_typed.py`, `library/from_scan.py`, `ui/library_dialog.py`, `ui/signature_menu.py`, fonts | `paths.library_dir()`, `settings` (hotkeys), i18n, overlay items |
 | 4 forms | `core/forms.py`, `ui/form_widgets.py` | `PageView` overlay layer, `bake` pipeline stages |
 | 5 Word/LibreOffice | `core/convert.py`, `ui/conversion_dialog.py` | Open the temporary conversion result as a pathless `PdfDocument` via `MainWindow.set_document()`. Retain the original path in the conversion workflow for the proposed save name. |
@@ -184,6 +184,8 @@ thumbnail longest edge defaults to 200 logical pixels and can range from 100–4
 The divider, Ctrl+wheel over the list, and the View menu size actions resize the
 panel and thumbnails together. Dragging the divider to the left edge collapses
 the panel. The View menu, F4, and the toolbar share the visibility action.
+Thumbnails are painted by a custom delegate from a `QPixmap` role in a `ListMode`
+view (task 2 replaced QIcon/IconMode painting; see `docs/design/task-002.md` Part 0).
 Visible thumbnails render one per tick at the current icon size and device pixel
 ratio. A size or pixel ratio change invalidates the thumbnail cache. Page numbers
 appear below the images. Clicking a thumbnail scrolls the strip, and scrolling the

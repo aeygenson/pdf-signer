@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Fixed retained PDF previews, expanded the serialized Whiteout audit, and verified the page-image fallback with 116 passing tests.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-002.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/whiteout_payloads.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_whiteout_side_channels.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

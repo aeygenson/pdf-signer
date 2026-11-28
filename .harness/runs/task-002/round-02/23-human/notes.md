@@ -1,0 +1,1 @@
+Accepted by the user after the live check on KDE/Wayland.

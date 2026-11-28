@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "User decision on the whiteout finding (round-02/04-security): keep the \"really removes\" guarantee, fix the whole class, and use a page-image fallback.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

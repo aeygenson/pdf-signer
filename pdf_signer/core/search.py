@@ -12,7 +12,7 @@ class SearchHit:
     rects: list[Rect]
 
 
-def find_text(document: pymupdf.Document, text: str) -> list[SearchHit]:
+def find_text(document: pymupdf.Document, text: str, order: tuple[int, ...] | None = None) -> list[SearchHit]:
     if not text.strip():
         return []
     hits = []
@@ -22,7 +22,8 @@ def find_text(document: pymupdf.Document, text: str) -> list[SearchHit]:
     pattern = None if text.isascii() else re.compile(
         r"\s+".join(re.escape(word) for word in text.split()), re.IGNORECASE
     )
-    for index, page in enumerate(document):
+    for index, source in enumerate(range(document.page_count) if order is None else order):
+        page = document[source]
         if pattern is None:
             rects = [tuple(rect) for rect in page.search_for(text)[:remaining]]
         else:

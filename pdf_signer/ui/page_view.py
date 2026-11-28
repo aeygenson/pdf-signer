@@ -1,8 +1,8 @@
 from bisect import bisect_right
 
 from PySide6.QtCore import QEvent, QPoint, QRectF, QTimer, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPalette, QPen, QResizeEvent, QTransform, QWheelEvent
-from PySide6.QtWidgets import QGraphicsScene, QGraphicsView
+from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPalette, QPen, QResizeEvent, QTransform, QWheelEvent
+from PySide6.QtWidgets import QGraphicsRectItem, QGraphicsScene, QGraphicsView
 
 from ..core.document import PdfDocument
 from ..core.search import SearchHit
@@ -28,6 +28,7 @@ class PageView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.document = None
+        self.overlay = None
         self.pages = []
         self.bottoms = []
         self.highlights = []
@@ -56,7 +57,7 @@ class PageView(QGraphicsView):
             self.renders.schedule()
         return super().viewportEvent(event)
 
-    def set_document(self, document: PdfDocument) -> None:
+    def set_document(self, document: PdfDocument, index: int = 0) -> None:
         self.document = None
         self.renders.reset()
         self.scene().clear()
@@ -66,8 +67,8 @@ class PageView(QGraphicsView):
         sizes = [document.geometry(index).display_size for index in range(document.page_count)]
         width = max(w for w, _ in sizes)
         top = 12.0
-        for index, (w, h) in enumerate(sizes):
-            item = PageItem(self, index, w, h)
+        for row, (w, h) in enumerate(sizes):
+            item = PageItem(self, row, w, h)
             item.setPos(12 + (width - w) / 2, top)
             self.scene().addItem(item)
             self.pages.append(item)
@@ -75,10 +76,50 @@ class PageView(QGraphicsView):
             top += h + 12
         self.scene().setSceneRect(0, 0, width + 24, top)
         self.document = document
-        self.current_page = 0
+        self.current_page = min(index, document.page_count - 1)
+        if self.overlay:
+            self.overlay.rebuild()
         self.fit(self.mode)
-        self.verticalScrollBar().setValue(0)
-        self.viewport_changed()
+        self.go_to(min(index, document.page_count - 1))
+
+    def reload_layout(self, index: int | None = None) -> None:
+        self.set_document(self.document, self.current_page if index is None else index)
+
+    def event(self, event: QEvent) -> bool:
+        if (event.type() == QEvent.Type.ShortcutOverride and getattr(self, "overlay", None)
+                and self.overlay.shortcut_override(event)):
+            return True
+        return super().event(event)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if self.overlay and self.overlay.press(event):
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self.overlay and self.overlay.move(event):
+            event.accept()
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self.overlay and self.overlay.release(event):
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if self.overlay and self.overlay.double_click(event):
+            event.accept()
+        else:
+            super().mouseDoubleClickEvent(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if self.overlay and self.overlay.key(event):
+            event.accept()
+        else:
+            super().keyPressEvent(event)
 
     def nearby_pages(self) -> list[int]:
         bounds = self.mapToScene(self.viewport().rect()).boundingRect()
@@ -186,8 +227,9 @@ class PageView(QGraphicsView):
             for rect in hit.rects:
                 x0, y0, x1, y1 = self.document.geometry(hit.page).rect_to_display(rect)
                 local = QRectF(x0, y0, x1 - x0, y1 - y0)
-                item = self.scene().addRect(page.mapRectToScene(local), QPen(Qt.PenStyle.NoPen),
-                                            QColor(255, 190, 0, 120))
+                item = QGraphicsRectItem(local, page)
+                item.setPen(QPen(Qt.PenStyle.NoPen))
+                item.setBrush(QColor(255, 190, 0, 120))
                 item.setZValue(SEARCH_LAYER)
                 self.highlights.append(item)
                 locations.append((hit.page, local))

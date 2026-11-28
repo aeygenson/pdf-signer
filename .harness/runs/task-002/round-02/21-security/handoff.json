@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The narrowed Whiteout wording matches the user decision, no high or critical issues remain in scope, and all 126 tests passed.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": ".harness/runs/task-002/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

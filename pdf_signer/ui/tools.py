@@ -1,0 +1,114 @@
+from dataclasses import replace
+from datetime import date
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QSignalBlocker
+from PySide6.QtGui import QActionGroup
+from PySide6.QtWidgets import QComboBox, QDoubleSpinBox
+
+from ..core.datefmt import format_date
+from ..core.overlay import DEFAULT_SIZE, TEXT_KINDS, Kind
+from ..core.undo import ChangeItem
+from ..i18n import tr
+from .overlay_geometry import reflow
+
+if TYPE_CHECKING:
+    from .main_window import MainWindow
+
+
+class Tools:
+    def __init__(self, window: "MainWindow") -> None:
+        self.window = window
+        self.kind: Kind | None = None
+        self.default_size = DEFAULT_SIZE
+        self.default_color = "black"
+        self.size = QDoubleSpinBox()
+        self.size.setRange(4, 200)
+        self.size.setDecimals(2)
+        self.size.setValue(self.default_size)
+        self.color = QComboBox()
+        self.group = QActionGroup(window)
+        self.group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
+        self.actions = {}
+        for kind in Kind:
+            action = window._action(f"tool.{kind}", lambda checked, k=kind: self.activate(k, checked),
+                                    checked=False)
+            self.group.addAction(action)
+            self.actions[kind] = action
+            window.toolbar.insertAction(window.tool_slot, action)
+        window.toolbar.insertWidget(window.tool_slot, self.size)
+        window.toolbar.insertWidget(window.tool_slot, self.color)
+        self.size.valueChanged.connect(lambda value: self.apply_style("size", value))
+        self.color.currentIndexChanged.connect(lambda _: self.apply_style("color", self.color.currentData()))
+
+    def activate(self, kind: Kind, checked: bool) -> None:
+        if checked and not self.window.pages.overlay.finish_text(True):
+            self.clear_tool()
+            return
+        self.kind = kind if checked else None
+
+    def clear_tool(self) -> None:
+        if action := self.group.checkedAction():
+            action.setChecked(False)
+        self.kind = None
+
+    def today(self) -> str:
+        settings = self.window.settings
+        return format_date(date.today(), settings.date_format, settings.language)
+
+    def apply_style(self, name: str, value: float | str) -> None:
+        overlay = self.window.pages.overlay
+        if not overlay.finish_text(True):
+            self.sync_selection()
+            return
+        selected = [graphic for graphic in overlay.selected() if graphic.item.kind in TEXT_KINDS]
+        if not selected:
+            setattr(self, f"default_{name}", value)
+            return
+        changes = []
+        for graphic in selected:
+            item = graphic.item
+            new = replace(item, **{name: value})
+            if name == "size":
+                new = reflow(new, item.frame(graphic.geometry))
+                if new is None:
+                    overlay.message("item.no_room")
+                    self.sync_selection()
+                    return
+            if item != new:
+                changes.append((item, new))
+        if not changes:
+            return
+        stack = self.window.undo_stack
+        if len(changes) > 1:
+            stack.beginMacro(tr("item.change"))
+        for item, new in changes:
+            stack.push(ChangeItem(overlay.model, item, new))
+        if len(changes) > 1:
+            stack.endMacro()
+
+    def sync_selection(self) -> None:
+        selected = [g.item for g in self.window.pages.overlay.selected() if g.item.kind in TEXT_KINDS]
+        size, color = (selected[0].size, selected[0].color) if selected else (self.default_size, self.default_color)
+        with QSignalBlocker(self.size), QSignalBlocker(self.color):
+            self.size.setValue(size)
+            self.color.setCurrentIndex(self.color.findData(color))
+
+    def retranslate(self) -> None:
+        whiteout = self.actions[Kind.WHITEOUT]
+        description = tr("whiteout.description")
+        whiteout.setToolTip(description)
+        whiteout.setStatusTip(description)
+        self.size.setToolTip(tr("tool.size"))
+        self.size.setAccessibleName(tr("tool.size"))
+        self.color.setAccessibleName(tr("tool.color"))
+        self.color.setToolTip(tr("tool.color"))
+        with QSignalBlocker(self.color):
+            self.color.clear()
+            self.color.addItem(tr("tool.black"), "black")
+            self.color.addItem(tr("tool.blue"), "blue")
+        enabled = self.window.document is not None
+        self.group.setEnabled(enabled)
+        self.size.setEnabled(enabled)
+        self.color.setEnabled(enabled)
+        self.sync_selection()

@@ -16,5 +16,5 @@ def test_thumbnail_size_limits(qtbot, pdf_factory, monkeypatch, tmp_path):
         window.actions["smaller_thumbnails"].trigger()
     assert view.iconSize().width() == 100
     window.pages.go_to(3)
-    qtbot.waitUntil(lambda: view.currentIndex().row() == 3)
+    qtbot.waitUntil(lambda: window.thumbnails.model.current_row == 3)
     assert window.thumbnails.model.index(3).data() == "4"

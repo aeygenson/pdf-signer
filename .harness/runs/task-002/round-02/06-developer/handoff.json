@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Decide whether Whiteout must preserve or remove identical searchable text visible on another page.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/resources/fonts/DejaVu-LICENSE.txt",
+      "action": "modified"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/bake.py:38",
+      "description": "Whiteout removes page-visible text but a shared Form XObject referenced by another page retains the original encoded text in a decoded stream. The page-image fallback needs a rule for a second page that visibly and legitimately contains the same text."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The decision determines how the final-file verifier handles legitimate occurrences on unaffected pages."
+  }
+}

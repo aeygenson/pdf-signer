@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "security",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Whiteout still permits retained covered vector paths and metadata, so the removal guarantee needs a release decision.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-002.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout_payloads.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/password_dialog.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_password_pdf.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/bake.py:127",
+      "description": "New in task 2, found by inspection. A drawn identifier on a vector path crossing a Whiteout boundary can survive beneath the fill because redaction removes only fully covered paths and the verifier checks text and images. A recipient can recover the covered geometry. Remove covered geometry or use the approved fallback and verify removal."
+    },
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/whiteout_payloads.py:158",
+      "description": "New in task 2, found by inspection. An Info or XMP field containing the exact covered identifier adjacent to another letter misses the word-boundary regex, so the recipient can read the identifier from retained metadata. Audit the covered data independently of adjacent characters or fail closed."
+    },
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/whiteout_payloads.py:179",
+      "description": "New in task 2, found by inspection. A retained interpreted stream can carry a literal marked-content accessibility string for a vector path. The stream exemption skips its bytes and glyph tracing sees no text, so the recipient can recover the covered string. Audit inline marked-content properties or fail closed."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "Keeping the approved guarantee requires a fail-closed save path when retained content cannot be verified."
+  }
+}

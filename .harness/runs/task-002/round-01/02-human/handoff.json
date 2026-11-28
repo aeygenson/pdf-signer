@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Design approved by the user, with two user decisions that change it (apply them, and update docs/design/task-002.md accordingly in your first step):",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

@@ -80,10 +80,10 @@ def test_thumbnail_size_controls(qtbot, pdf_factory, monkeypatch, tmp_path):
     window.actions["smaller_thumbnails"].trigger()
     assert view.iconSize().width() < 200
     model = window.thumbnails.model
-    qtbot.waitUntil(lambda: 0 in model.icons)
-    assert abs(model.icons[0].availableSizes()[0].height() -
+    qtbot.waitUntil(lambda: 0 in model.pixmaps)
+    assert abs(model.pixmaps[0].height() -
                view.iconSize().width() * view.viewport().devicePixelRatioF()) <= 1
-    assert view.currentIndex().row() == window.pages.current_page
+    assert model.current_row == window.pages.current_page
     assert model.index(0).data() == "1"
     window.close()
     settings = Settings.load()
@@ -99,3 +99,16 @@ def test_thumbnail_settings(tmp_path):
     Settings(thumbnail_size=250, thumbnails_visible=False, thumbnail_width=280).save(path)
     loaded = Settings.load(path)
     assert (loaded.thumbnail_size, loaded.thumbnails_visible, loaded.thumbnail_width) == (250, False, 280)
+
+
+def test_current_page_highlight_keeps_thumbnail_selection(qtbot, pdf_factory, monkeypatch, tmp_path):
+    window = open_window(qtbot, pdf_factory, monkeypatch, tmp_path)
+    panel = window.thumbnails
+    viewport = panel.view.viewport()
+    for row, modifiers in ((0, Qt.KeyboardModifier.NoModifier), (1, Qt.KeyboardModifier.ControlModifier)):
+        pos = panel.view.visualRect(panel.model.index(row)).center()
+        qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, modifiers, pos=pos)
+    assert window.pages.current_page == 1
+    panel.select_page(2)
+    assert panel.model.current_row == 2
+    assert {index.row() for index in panel.view.selectedIndexes()} == {0, 1}

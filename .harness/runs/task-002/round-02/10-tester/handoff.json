@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Suite passes (107) incl. 5 new adversarial whiteout tests; no defects found; mutation checks not run.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "tests/test_whiteout_adversarial2.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_whiteout_verification.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

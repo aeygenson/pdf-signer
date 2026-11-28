@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
 
 from ..i18n import tr, translator
 from ..settings import Settings
+from .date_settings import DateSettings
 
 
 class SettingsDialog(QDialog):
@@ -18,11 +19,14 @@ class SettingsDialog(QDialog):
         self.language = QComboBox()
         self.theme = QComboBox()
         self.dark_pages = QCheckBox()
+        self.date_label = QLabel()
+        self.date_settings = DateSettings(settings)
         self.dismiss = QPushButton()
         layout = QFormLayout(self)
         layout.addRow(self.language_label, self.language)
         layout.addRow(self.theme_label, self.theme)
         layout.addRow(self.dark_pages)
+        layout.addRow(self.date_label, self.date_settings)
         layout.addRow(self.dismiss)
         self.language_label.setBuddy(self.language)
         self.theme_label.setBuddy(self.theme)
@@ -30,6 +34,8 @@ class SettingsDialog(QDialog):
         self.theme.currentIndexChanged.connect(self.update_settings)
         self.dark_pages.toggled.connect(self.update_settings)
         self.dismiss.clicked.connect(self.accept)
+        self.date_settings.formats.currentIndexChanged.connect(self.update_date)
+        self.date_settings.pattern.textChanged.connect(self.update_date)
         translator.changed.connect(self.retranslate)
         self.retranslate()
 
@@ -39,6 +45,8 @@ class SettingsDialog(QDialog):
         self.theme_label.setText(tr("theme"))
         self.dismiss.setText(tr("close"))
         self.dark_pages.setText(tr("dark_pages"))
+        self.date_label.setText(tr("date.format"))
+        self.date_settings.retranslate()
         self.dark_pages.blockSignals(True)
         self.dark_pages.setChecked(self.settings.dark_pages)
         self.dark_pages.blockSignals(False)
@@ -59,3 +67,9 @@ class SettingsDialog(QDialog):
         self.settings.theme = self.theme.currentData()
         self.settings.dark_pages = self.dark_pages.isChecked()
         self.changed.emit()
+
+    def update_date(self) -> None:
+        value = self.date_settings.value()
+        if value is not None:
+            self.settings.date_format = value
+            self.changed.emit()

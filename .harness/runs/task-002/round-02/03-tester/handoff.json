@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Full suite passes (91); round 2 fixes probed, only a documented refusal for images shared across pages remains.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_password_pdf.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_adversarial_bake.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
