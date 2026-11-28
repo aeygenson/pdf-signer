@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 3,
+  "role": "architect",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "The work matches the design except that one test file breaks pytest collection on Windows.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-003.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_tester_private_group.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_private_group.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "tests/test_tester_private_group.py:2",
+      "description": "`import grp` and `import pwd` are at module top, so pytest collection fails on Windows before the skipif at line 9 applies. Move both imports into the POSIX-only helper or use pytest.importorskip, as tests/test_library_private_group.py:20 does. The project must stay cross-platform (architecture 11)."
+    }
+  ]
+}
