@@ -230,13 +230,32 @@ def test_phone_uses_only_reachable_valid_device_ids(
     ]
 
 
-def test_file_manager_and_whatsapp_commands(desktop: Desktop, tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("target_id", "url", "hint"),
+    [
+        (TargetId.WHATSAPP_WEB, "https://web.whatsapp.com/", "share.hint.whatsapp"),
+        (
+            TargetId.EVERNOTE_WEB,
+            "https://www.evernote.com/client/web",
+            "share.hint.evernote",
+        ),
+    ],
+)
+def test_file_manager_and_web_commands(
+    desktop: Desktop, tmp_path: Path, target_id: TargetId, url: str, hint: str
+) -> None:
     path = tmp_path / "-Резюме 'a', \"b\" ; $(x).pdf"
     path.touch()
-    assert TargetId.WHATSAPP_WEB not in desktop.ids()
+    assert target_id not in desktop.ids()
     desktop.programs.update(
         {"xdg-open": "/usr/bin/xdg-open", "gdbus": "/usr/bin/gdbus"}
     )
+    targets = desktop.service.targets(refresh=True)
+    assert [target.id for target in targets[:2]] == [
+        TargetId.WHATSAPP_WEB,
+        TargetId.EVERNOTE_WEB,
+    ]
+    assert any(target.id == target_id and target.hint_key == hint for target in targets)
     assert desktop.service.share(TargetId.SHOW_IN_FOLDER, path).ok
     assert desktop.calls[-1] == (
         [
@@ -257,17 +276,25 @@ def test_file_manager_and_whatsapp_commands(desktop: Desktop, tmp_path: Path) ->
         4,
     )
     assert not desktop.launches
+    *_, reveal_call = desktop.calls
     desktop.show = RunResult(None, "")
-    result = desktop.service.share(TargetId.WHATSAPP_WEB, path)
+    result = desktop.service.share(target_id, path)
     assert result.ok
     assert result.copy_file
-    assert result.notice_key == "share.hint.whatsapp"
+    assert result.notice_key == hint
+    assert desktop.calls[-1:] == [reveal_call]
     assert desktop.launches == [
-        ["xdg-open", "https://web.whatsapp.com/"],
+        ["xdg-open", url],
         ["xdg-open", str(path.parent)],
     ]
     desktop.status = LaunchStatus.FAILED
-    assert (
-        desktop.service.share(TargetId.WHATSAPP_WEB, path).error_key
-        == "share.error.failed"
-    )
+    desktop.calls.clear()
+    desktop.launches.clear()
+    result = desktop.service.share(target_id, path)
+    assert result.error_key == "share.error.failed"
+    assert not result.copy_file
+    assert reveal_call not in desktop.calls
+    assert desktop.launches == [["xdg-open", url]]
+    del desktop.programs["xdg-open"]
+    assert desktop.service.share(target_id, path).error_key == "share.error.unavailable"
+    assert desktop.launches == [["xdg-open", url]]
