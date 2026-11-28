@@ -13,6 +13,7 @@ from pdf_signer.library.store import Library
 from .overlay_interaction import OverlayInteraction
 from .page_actions import PageActions
 from .save_actions import SaveActions
+from .share_actions import Sharing
 from .signature_menu import SignatureMenu
 from .tools import Tools
 
@@ -29,6 +30,7 @@ class Editing(QObject):
         self.window = window
         stack = window.undo_stack = QUndoStack(self)
         self.saving = SaveActions(window)
+        self.sharing = Sharing(window)
         self.tools = Tools(window)
         self.pages = PageActions(window)
         self.library = Library()
@@ -84,6 +86,7 @@ class Editing(QObject):
         window.actions["undo"].setEnabled(stack.canUndo())
         window.actions["redo"].setEnabled(stack.canRedo())
         self.saving.refresh()
+        self.sharing.refresh()
 
     def retranslate(self) -> None:
         """Refresh translated editing commands."""

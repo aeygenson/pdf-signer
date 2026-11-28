@@ -12,6 +12,7 @@ from .geometry import PageGeometry, Rect
 from .links import PageLink, read_links
 from .render import render_page
 from .search import SearchHit, find_text
+from .share.saved_file import SavedFile
 
 
 class PdfOpenError(Exception):
@@ -34,6 +35,7 @@ class PdfDocument:
         """Validate the open PDF and record each source page's geometry."""
         self._document = document
         self.path = path
+        self.saved_file: SavedFile | None = None
         if not document.is_pdf:
             raise PdfOpenError("error.invalid")
         if not document.page_count:
@@ -52,6 +54,7 @@ class PdfDocument:
     def open(cls, path: str | Path, password: str | None = None) -> PdfDocument:
         """Open and authenticate a PDF, closing it if initialization fails."""
         path = Path(path).absolute()
+        saved_file = SavedFile.read(path)
         try:
             document = pymupdf.open(path)
         except (FileNotFoundError, pymupdf.FileNotFoundError) as error:
@@ -64,13 +67,16 @@ class PdfDocument:
                     raise PdfPasswordError(wrong=False)  # noqa: TRY301  # PY-ERR-8: Share the open failure cleanup.
                 if not document.authenticate(password):
                     raise PdfPasswordError(wrong=True)  # noqa: TRY301  # PY-ERR-8: Share the open failure cleanup.
-            return cls(document, path)
+            opened = cls(document, path)
         except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase) as error:
             document.close()
             raise PdfOpenError("error.invalid") from error
         except Exception:  # PY-ERR-2: Close the document, then propagate the failure.
             document.close()
             raise
+        if saved_file == SavedFile.read(path):
+            opened.saved_file = saved_file
+        return opened
 
     @property
     def page_count(self) -> int:

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "task-005",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Design for Share written: OS-neutral core/share package with a Linux backend, async worker, one Share action.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-005.md",
+      "action": "created"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

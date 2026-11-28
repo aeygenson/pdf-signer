@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "task_id": "task-005",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Security review passed with one medium mail-routing finding, and the wheel and all 283 tests passed.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".harness/runs/task-005/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-005/inbox/handoff.json",
+      "action": "created"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-005.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_mail.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/saved_file.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/share_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/share_worker.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_e2e.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_saved_file.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/share/linux_mail.py:161",
+      "description": "New Share exposure to existing xdg-email behavior. The KMail and Evolution route sets MAILER, but the installed xdg-email invokes xdg-email-hook.sh from PATH at lines 1030–1036 before consulting MAILER at 1045–1047. On a desktop with such a hook installed, the hook receives the subject and attachment path and can route to another program or return successful status without opening the selected default. This requires a locally installed executable on the trusted PATH, which already runs with the user's privileges. The fake xdg-email in tests/test_share_e2e.py only asserts the environment and does not exercise this precedence. Preserve the detected default's route or offer Show/Copy when it cannot be assured, and add coverage for hook precedence (design §3.9, PY-SEC-2)."
+    }
+  ]
+}
