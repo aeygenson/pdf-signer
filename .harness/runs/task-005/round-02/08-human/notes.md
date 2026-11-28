@@ -1,0 +1,1 @@
+User live check passed on KDE/Wayland: Share works (mail with attachment, Telegram, WhatsApp web, show/copy file, save-first). User: 'Yes, accept'.

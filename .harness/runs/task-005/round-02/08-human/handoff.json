@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-005",
+  "round": 2,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "done",
+  "summary": "User live check passed on KDE/Wayland: Share works (mail with attachment, Telegram, WhatsApp web, show/copy file, save-first). User: 'Yes, accept'.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
