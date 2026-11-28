@@ -40,4 +40,3 @@ def scanned_sheet(angle=4, photo=True):
     painter.end()
     mask.end()
     return image, truth
-

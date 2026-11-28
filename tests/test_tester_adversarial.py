@@ -54,7 +54,7 @@ def test_hostile_index_never_crashes_and_keeps_pngs(lib_env, bad):
     (lib_env / "library.json").write_text(json.dumps(bad))
     again = Library()
     assert len(again.people()) >= 1
-    assert all(len(p.name) < 100 for p in again.people() if p.name) 
+    assert all(len(p.name) < 100 for p in again.people() if p.name)
     assert {p.name: p.read_bytes() for p in lib_env.rglob("*.png")} == pngs
     # app can keep working afterwards
     again.add_item(again.people()[0].id, SIGNATURE, _png(), label="n", source="typed")

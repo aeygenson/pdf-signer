@@ -1,11 +1,14 @@
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
+from stat import S_ISREG
 
 import pymupdf
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QImageReader, QPainter
 
 _PIXEL_LIMIT = 80_000_000
+_INPUT_LIMIT = 64 * 1024 * 1024
 _HEIF_EXTENSIONS = {"heic", "heif"}
 
 
@@ -37,8 +40,20 @@ class ScanError(Exception):
         super().__init__(key)
 
 
+def _check_input_size(path: Path) -> None:
+    try:
+        info = path.stat()
+    except OSError:
+        raise ScanError("scan.unreadable") from None
+    if not S_ISREG(info.st_mode):
+        raise ScanError("scan.unreadable")
+    if info.st_size > _INPUT_LIMIT:
+        raise ScanError("scan.too_large")
+
+
 @contextmanager
 def _pdf(path: Path):
+    _check_input_size(path)
     try:
         with pymupdf.open(path) as document:
             if not document.is_pdf or document.page_count < 1:
@@ -72,6 +87,7 @@ def load_sheet(path: Path, page: int = 0) -> QImage:
     extension = path.suffix.lower()[1:]
     if extension == "pdf":
         return _pdf_sheet(path, page)
+    _check_input_size(path)
     if page != 0:
         raise ScanError("scan.bad_image")
     if extension in _HEIF_EXTENSIONS or extension == "avif":
@@ -89,11 +105,16 @@ def _phone_sheet(path: Path, codec: str) -> QImage:
 
         register_heif_opener()
     try:
-        source = path.open("rb")
-    except OSError:
-        raise ScanError("scan.unreadable") from None
-    try:
-        with source, Image.open(source, formats=[codec]) as image:
+        # A filename lets libheif read lazily. Pillow's AVIF decoder reads
+        # the entire stream, so give it a bounded snapshot.
+        source = path
+        if codec == "AVIF":
+            with path.open("rb") as stream:
+                data = stream.read(_INPUT_LIMIT + 1)
+            if len(data) > _INPUT_LIMIT:
+                raise ScanError("scan.too_large")
+            source = BytesIO(data)
+        with Image.open(source, formats=[codec]) as image:
             if image.width * image.height > _PIXEL_LIMIT:
                 raise ScanError("scan.too_large")
             # libheif applies container orientation. Pillow exposes AVIF orientation as EXIF.
@@ -102,6 +123,8 @@ def _phone_sheet(path: Path, codec: str) -> QImage:
             rgba = image.convert("RGBA")
             return QImage(rgba.tobytes(), rgba.width, rgba.height, rgba.width * 4,
                           QImage.Format.Format_RGBA8888)
+    except (FileNotFoundError, PermissionError):
+        raise ScanError("scan.unreadable") from None
     except (Image.DecompressionBombError, MemoryError):
         raise ScanError("scan.too_large") from None
     except (OSError, ValueError, RuntimeError, SyntaxError, EOFError):

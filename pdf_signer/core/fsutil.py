@@ -11,25 +11,31 @@ log = logging.getLogger(__name__)
 
 
 def ensure_safe_parent(path: Path, *, create: bool) -> None:
-    if os.name != "posix":
-        if create:
-            path.parent.mkdir(parents=True, exist_ok=True)
-        return
+    path = path.absolute()
+    if ".." in path.parts:
+        raise PermissionError("Unsafe private storage path")
     parents = list(reversed(path.parents))
     if not parents:
         raise PermissionError("Filesystem root is not private storage")
     # A user namespace may report the system owner as the owner of the filesystem root.
-    trusted = {0, os.geteuid(), parents[0].stat().st_uid}
+    posix = os.name == "posix"
+    system_owners = {0, parents[0].lstat().st_uid} if posix else set()
+    trusted = system_owners | {os.geteuid()} if posix else set()
     for parent in parents:
         try:
             info = parent.lstat()
         except FileNotFoundError:
             if not create:
                 return
-            parent.mkdir(mode=0o700)
+            parent.mkdir(mode=0o700, exist_ok=True)
             info = parent.lstat()
-        if (not stat.S_ISDIR(info.st_mode) or info.st_uid not in trusted
-                or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX)):
+        # System-owned sticky directories such as /tmp protect each trusted
+        # child from replacement by other users. The child is checked next.
+        protected_shared = info.st_uid in system_owners and info.st_mode & stat.S_ISVTX
+        if (not stat.S_ISDIR(info.st_mode)
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or (posix and (info.st_uid not in trusted
+                               or (info.st_mode & 0o022 and not protected_shared)))):
             raise PermissionError("Unsafe private storage parent")
 
 
@@ -52,6 +58,7 @@ def _secure_fd(fd: int, *, directory: bool, mode: int) -> None:
 
 
 def ensure_private_dir(path: Path, *, create: bool = True) -> None:
+    ensure_safe_parent(path, create=create)
     if create:
         path.mkdir(mode=0o700, exist_ok=True)
     _check_private_entry(path.lstat(), directory=True)

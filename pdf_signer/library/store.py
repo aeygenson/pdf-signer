@@ -9,7 +9,7 @@ from secrets import token_hex
 from PySide6.QtCore import QObject, Signal
 
 from ..core.fsutil import (
-    atomic_write_bytes, ensure_private_dir, ensure_safe_parent, read_private_bytes,
+    atomic_write_bytes, ensure_private_dir, read_private_bytes,
     validate_private_file,
 )
 from ..i18n import tr
@@ -42,7 +42,9 @@ class Library(QObject):
 
     def __init__(self, root: Path | None = None) -> None:
         super().__init__()
-        self._root = library_dir() if root is None else root
+        self._root = (library_dir() if root is None else root).absolute()
+        self._index = library_index(self._root)
+        self._directory = signature_dir(self._root)
         self._people = defaults()
         self._items: list[LibraryItem] = []
         self._extra: dict = {}
@@ -54,11 +56,6 @@ class Library(QObject):
 
     def _load(self) -> None:
         try:
-            root = self._root.absolute()
-            self._root = root.parent.resolve() / root.name
-            self._index = library_index(self._root)
-            self._directory = signature_dir(self._root)
-            ensure_safe_parent(self._root, create=False)
             ensure_private_dir(self._root, create=False)
             try:
                 ensure_private_dir(self._directory, create=False)
@@ -115,10 +112,13 @@ class Library(QObject):
     def _prepare(self) -> None:
         if self._readonly:
             raise LibraryError("library.save_failed")
-        ensure_safe_parent(self._root, create=True)
-        ensure_private_dir(self._root)
-        ensure_private_dir(self._directory)
-        validate_private_file(self._index)
+        try:
+            ensure_private_dir(self._root)
+            ensure_private_dir(self._directory)
+            validate_private_file(self._index)
+        except PermissionError:
+            self._readonly = True
+            raise
 
     def _write(self, people: list[Person], items: list[LibraryItem]) -> None:
         payload = dict(self._extra, version=1, people=[asdict(p) for p in people],
@@ -141,6 +141,7 @@ class Library(QObject):
 
     def _unlink(self, item_id: str) -> None:
         try:
+            ensure_private_dir(self._directory, create=False)
             self._png(item_id).unlink(missing_ok=True)
         except OSError as error:
             log.warning("Could not remove library image (%s)", type(error).__name__)
@@ -289,7 +290,6 @@ class Library(QObject):
     def png_bytes(self, item_id: str) -> bytes:
         item = self.get(item_id)
         try:
-            ensure_safe_parent(self._root, create=False)
             ensure_private_dir(self._root, create=False)
             ensure_private_dir(self._directory, create=False)
             png = read_private_bytes(self._png(item_id), MAX_BYTES)
