@@ -6,11 +6,29 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QImageReader, QPainter
 
 _PIXEL_LIMIT = 80_000_000
+_HEIF_EXTENSIONS = {"heic", "heif"}
+
+
+def _phone_formats() -> dict[str, str]:
+    try:
+        from PIL import features
+    except ImportError:
+        return {}
+    formats = {"avif": "AVIF"} if features.check("avif") else {}
+    try:
+        import pillow_heif
+    except ImportError:
+        return formats
+    if callable(pillow_heif.register_heif_opener):
+        formats.update(dict.fromkeys(_HEIF_EXTENSIONS, "HEIF"))
+    return formats
 
 
 def image_file_patterns() -> str:
-    formats = sorted({bytes(fmt).decode("ascii") for fmt in QImageReader.supportedImageFormats()} - {"pdf"})
-    return " ".join(f"*.{fmt}" for fmt in formats)
+    formats = {bytes(fmt).decode("ascii") for fmt in QImageReader.supportedImageFormats()} - {"pdf"}
+    formats.difference_update(_HEIF_EXTENSIONS)
+    formats.update(_phone_formats())
+    return " ".join(f"*.{fmt}" for fmt in sorted(formats))
 
 
 class ScanError(Exception):
@@ -51,10 +69,46 @@ def _pdf_sheet(path: Path, index: int) -> QImage:
 
 
 def load_sheet(path: Path, page: int = 0) -> QImage:
-    if path.suffix.lower() == ".pdf":
+    extension = path.suffix.lower()[1:]
+    if extension == "pdf":
         return _pdf_sheet(path, page)
     if page != 0:
         raise ScanError("scan.bad_image")
+    if extension in _HEIF_EXTENSIONS or extension == "avif":
+        codec = _phone_formats().get(extension)
+        if codec:
+            return _opaque_sheet(_phone_sheet(path, codec))
+    return _opaque_sheet(_qt_sheet(path))
+
+
+def _phone_sheet(path: Path, codec: str) -> QImage:
+    from PIL import Image, ImageOps
+
+    if codec == "HEIF":
+        from pillow_heif import register_heif_opener
+
+        register_heif_opener()
+    try:
+        source = path.open("rb")
+    except OSError:
+        raise ScanError("scan.unreadable") from None
+    try:
+        with source, Image.open(source, formats=[codec]) as image:
+            if image.width * image.height > _PIXEL_LIMIT:
+                raise ScanError("scan.too_large")
+            # libheif applies container orientation. Pillow exposes AVIF orientation as EXIF.
+            if codec == "AVIF":
+                ImageOps.exif_transpose(image, in_place=True)
+            rgba = image.convert("RGBA")
+            return QImage(rgba.tobytes(), rgba.width, rgba.height, rgba.width * 4,
+                          QImage.Format.Format_RGBA8888)
+    except (Image.DecompressionBombError, MemoryError):
+        raise ScanError("scan.too_large") from None
+    except (OSError, ValueError, RuntimeError, SyntaxError, EOFError):
+        raise ScanError("scan.bad_image") from None
+
+
+def _qt_sheet(path: Path) -> QImage:
     reader = QImageReader(str(path))
     reader.setAutoTransform(True)
     # Let Qt use both the suffix and file contents. Some formats (e.g. TGA)
@@ -79,6 +133,10 @@ def load_sheet(path: Path, page: int = 0) -> QImage:
     finally:
         if 0 < limit < 320:
             QImageReader.setAllocationLimit(limit)
+    return sheet
+
+
+def _opaque_sheet(sheet: QImage) -> QImage:
     if sheet.isNull():
         raise ScanError("scan.bad_image")
     if not sheet.hasAlphaChannel():

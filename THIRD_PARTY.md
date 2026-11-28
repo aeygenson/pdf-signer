@@ -5,10 +5,22 @@
 | Python | 3.14 | Python Software Foundation License |
 | PySide6 Essentials and Shiboken6 | 6.12.0 | LGPL-3.0, GPL-2.0 or GPL-3.0 |
 | PyMuPDF | 2.2 | AGPL-3.0 |
+| [Pillow](https://github.com/python-pillow/Pillow/tree/13.0.0) | 13.0.0 | MIT-CMU |
+| [pillow-heif source](https://github.com/bigcat88/pillow_heif) | 1.9.0 | BSD-3-Clause |
+| [libheif](https://github.com/strukturag/libheif/tree/v1.23.7), bundled in the pillow-heif wheel | 1.23.7 | LGPL-3.0 |
+| [libde265](https://github.com/strukturag/libde265/tree/v1.1.3), bundled in the pillow-heif wheel | 1.1.3 | LGPL-3.0 |
+| [x265](https://github.com/Multicorewareinc/x265/tree/4.3), bundled in the pillow-heif wheel | 4.3 | GPL-2.0-or-later |
+| [libavif](https://github.com/AOMediaCodec/libavif/tree/v1.4.2), bundled in the Pillow manylinux x86-64 wheel | 1.4.2 | BSD-2-Clause |
 | setuptools | 82.0.1 | MIT |
 | pytest | 9.0.2 | MIT |
 | pytest-qt | 4.5.0 | MIT |
 | DejaVu Sans | 2.37 | Bitstream Vera licence, DejaVu changes in the public domain |
+
+The pillow-heif wheel's `LICENSES_bundled.txt` lists x265 as GPLv2. The upstream
+[x265 4.3 source header](https://github.com/Multicorewareinc/x265/blob/4.3/source/x265.h#L6-L9)
+grants GPL version 2 or later. The later-version option permits GPLv3 terms
+alongside this project's AGPLv3 terms. The wheel's notice lists licences for
+platform-specific bundled libraries as well.
 
 Each handwriting font includes its original `OFL.txt`.
 
