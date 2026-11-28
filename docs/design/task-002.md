@@ -439,7 +439,8 @@ bank-style restricted PDF.
 Developer stops with `needs_human` before: adding any dependency (fontTools, pikepdf, ...), adding or changing
 `settings.json` keys, storing the password anywhere, adding toolbar buttons beyond those listed, touching
 install scripts or packaging, starting worker threads, implementing real redaction, changing `PageGeometry` or the
-canonical convention, raising the 300-line limit.
+canonical convention, raising the 300-line limit, or finding that `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` or its licence text is
+missing on the machine (then the font source is the user's decision, e.g. Noto Sans).
 
 ## Steps
 1. **Part 0**: probe test first (must fail), bisect, `ThumbnailDelegate`, ListMode, model `pixmaps`/`PixmapRole`,
