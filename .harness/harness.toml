@@ -5,7 +5,7 @@
 scenario = "software"
 
 max_rounds = 5
-agent_timeout_minutes = 30
+agent_timeout_minutes = 150
 
 # Which agent works as each role: "claude" (Claude Code), "codex" (Codex CLI),
 # "antigravity" (Antigravity CLI), "dsh" (DeepSeek Harness, DeepSeek's own
@@ -79,10 +79,10 @@ agent = "claude"
 agent = "claude"
 
 [roles.developer]
-agent = "claude"
+agent = "codex"
 
 [roles.tester]
 agent = "claude"
 
 [roles.security]
-agent = "claude"
+agent = "codex"
