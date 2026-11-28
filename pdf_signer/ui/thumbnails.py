@@ -23,7 +23,15 @@ class ThumbnailModel(QAbstractListModel):
         view.viewport().installEventFilter(self)
 
     def eventFilter(self, watched, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.DevicePixelRatioChange:
+        if event.type() == QEvent.Type.Resize:
+            width = self.view.viewport().width()
+            edge = max(1, width - 24)
+            if edge != self.view.iconSize().width():
+                self.view.setIconSize(QSize(edge, edge))
+                self.view.setGridSize(QSize(width, edge + 32))
+                self.icons.clear()
+            self.schedule()
+        elif event.type() == QEvent.Type.DevicePixelRatioChange:
             self.icons.clear()
             self.schedule()
         return super().eventFilter(watched, event)
@@ -65,16 +73,19 @@ class ThumbnailModel(QAbstractListModel):
             if row in self.icons:
                 self.icons.move_to_end(row)
                 continue
-            dpr = view.devicePixelRatioF()
+            dpr = view.viewport().devicePixelRatioF()
+            edge = view.iconSize().width() * dpr
             try:
-                pixmap = QPixmap.fromImage(self.document.thumbnail(row, 120 * dpr))
+                pixmap = QPixmap.fromImage(self.document.thumbnail(row, edge))
                 pixmap.setDevicePixelRatio(dpr)
                 icon = QIcon(pixmap)
             except (RuntimeError, ValueError):
                 log.warning("Could not render PDF thumbnail %d", row + 1)
                 icon = QIcon()
             self.icons[row] = icon
-            if len(self.icons) > max(100, stop - start):
+            # Limit the cache using a worst-case square raster at the current DPR.
+            cache_limit = min(100, int((32 * 1024**2) / (4 * (edge + 1)**2)))
+            if len(self.icons) > max(cache_limit, stop - start):
                 self.icons.popitem(last=False)
             index = self.index(row)
             self.dataChanged.emit(index, index, [Qt.ItemDataRole.DecorationRole])
@@ -84,6 +95,7 @@ class ThumbnailModel(QAbstractListModel):
 
 class Thumbnails(QDockWidget):
     page_selected = Signal(int)
+    default_width = 224
 
     def __init__(self) -> None:
         super().__init__()
@@ -93,10 +105,13 @@ class Thumbnails(QDockWidget):
         self.view.setWrapping(False)
         self.view.setFlow(QListView.Flow.TopToBottom)
         self.view.setUniformItemSizes(True)
-        self.view.setGridSize(QSize(146, 148))
-        self.view.setIconSize(QSize(120, 120))
-        self.view.setMinimumWidth(164)
+        self.view.setGridSize(QSize(200, 208))
+        self.view.setIconSize(QSize(176, 176))
+        self.view.setMinimumWidth(150)
+        self.view.setMaximumWidth(360)
         self.view.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+        self.view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.model = ThumbnailModel(self.view)
         self.view.setModel(self.model)
         self.view.clicked.connect(lambda index: self.page_selected.emit(index.row()))

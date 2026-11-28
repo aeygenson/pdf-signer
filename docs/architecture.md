@@ -165,9 +165,11 @@ Dark page mode: `render(..., dark=True)` inverts the pixmap in the QImage
 It is never used by any save path (tasks 2+ bake from the PDF, never from screen
 pixmaps).
 
-`ui/thumbnails.py`: `QListView` in a dock, icon mode, lazily rendered thumbnails
-(same one-per-tick queue, 120 px edge); click scrolls the strip; current page follows
-scroll.
+`ui/thumbnails.py`: `QListView` in a dock, icon mode, with a default dock width of
+224 logical pixels. Drag the divider to resize the dock and its thumbnails together.
+Visible thumbnails render one per tick at the current icon size and device pixel
+ratio. A size or pixel ratio change invalidates the thumbnail cache. Clicking a
+thumbnail scrolls the page strip, and scrolling the strip updates the current thumbnail.
 
 ## 5. Settings and data locations
 

@@ -44,6 +44,7 @@ class MainWindow(QMainWindow):
         self.thumbnails = Thumbnails()
         self.thumbnails.setFeatures(self.thumbnails.DockWidgetFeature.NoDockWidgetFeatures)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.thumbnails)
+        self.resizeDocks([self.thumbnails], [self.thumbnails.default_width], Qt.Orientation.Horizontal)
         self.thumbnails.page_selected.connect(self.pages.go_to)
         self.pages.page_changed.connect(self.update_page)
         self.pages.zoom_changed.connect(self.update_zoom)

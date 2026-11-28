@@ -74,6 +74,32 @@ def test_long_strip_and_search(qtbot, pdf_factory, monkeypatch, tmp_path: Path) 
     assert not window.pages.highlights
 
 
+def test_thumbnail_size_follows_dock_width(qtbot, pdf_factory, monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    window = MainWindow(Settings(language="en"))
+    qtbot.addWidget(window)
+    window.show()
+    assert window.open_pdf(pdf_factory())
+    dock = window.thumbnails
+    view = dock.view
+    model = dock.model
+    initial_size = view.iconSize().width()
+    assert initial_size >= 180
+
+    for dock_width, direction in ((300, 1), (164, -1)):
+        window.resizeDocks([dock], [dock_width], Qt.Orientation.Horizontal)
+        qtbot.waitUntil(lambda: direction * (view.iconSize().width() - initial_size) > 0)
+        size = view.iconSize().width()
+        qtbot.waitUntil(lambda: 0 in model.icons and model.icons[0].availableSizes()[0].height()
+                        >= size * view.viewport().devicePixelRatioF())
+        assert model.icons[0].availableSizes()[0].height() <= size * view.viewport().devicePixelRatioF() + 1
+        assert view.gridSize().width() <= view.viewport().width()
+
+    qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton,
+                     pos=view.visualRect(model.index(1)).center())
+    assert window.pages.current_page == 1
+
+
 def test_drop_recent_and_live_language(qtbot, pdf_factory, monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     window = MainWindow(Settings(language="en"))
