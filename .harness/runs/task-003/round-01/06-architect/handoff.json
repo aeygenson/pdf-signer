@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Code matches the approved design; all steps present, limits respected, no out-of-scope changes.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-003.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
