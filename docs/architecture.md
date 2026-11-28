@@ -338,7 +338,8 @@ example `ui/page_view.py` → `page_view.py` + `page_item.py` + `render_queue.py
 never raise the limit. Small, readable functions.
 
 **Cross-platform from the start (user requirement, design.md 8а; built in task 6).**
-Code outside `paths.py`, `core/platform.py` and `packaging/` must not assume Linux:
+Code outside `paths.py`, `core/platform.py`, `core/share/` (per-OS share backends behind
+one `ShareBackend` interface, task 5) and `packaging/` must not assume Linux:
 no hard-coded `~/.config` / `~/.local` paths, no `/` path joins by string (use
 `pathlib`), no shell commands, no POSIX-only calls without a fallback. Permission
 bits (0700/0600) are applied on POSIX and skipped silently on Windows. Task 6 adds
