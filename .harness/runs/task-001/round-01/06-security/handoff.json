@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "task_id": "task-001",
+  "round": 1,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "The installed launcher can import code from an untrusted working directory before resolving the installed app.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-001.md",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "THIRD_PARTY.md",
+      "action": "read"
+    },
+    {
+      "path": "install.sh",
+      "action": "read"
+    },
+    {
+      "path": "uninstall.sh",
+      "action": "read"
+    },
+    {
+      "path": "packaging/pdf-signer.desktop.in",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/__main__.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/app.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/main_window.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-001/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-001/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "install.sh:28",
+      "description": "The generated launcher runs venv Python with -m pdf_signer and prepends the current working directory to module search. An attacker who supplies files to a shared or extracted directory can supply a same-name module that runs with the user's permissions if the user launches the app from there. A harmless local package was selected in an import-resolution check. Use isolated Python mode or the absolute venv console script and verify the installed package wins from an unrelated directory."
+    },
+    {
+      "severity": "low",
+      "location": "install.sh:24",
+      "description": "A clean temporary HOME retains the pip cache after install and uninstall, as shown by the tester run. Install with --no-cache-dir to meet the clean-HOME acceptance condition without deleting unrelated caches."
+    }
+  ]
+}
