@@ -21,11 +21,12 @@ icon_dir=$data_home/icons/hicolor/scalable/apps
 mkdir -p -- "$app_dir"
 chmod 700 -- "$app_dir"
 python3.14 -m venv "$app_dir/venv"
-"$app_dir/venv/bin/python" -m pip install "$source_dir"
+# The build dependency installer inherits this setting too.
+PIP_NO_CACHE_DIR=1 "$app_dir/venv/bin/python" -m pip install "$source_dir"
 
 mkdir -p -- "$desktop_dir" "$icon_dir" "$(dirname -- "$launcher")"
 install -m 644 -- "$source_dir/packaging/pdf-signer.svg" "$icon_dir/pdf-signer.svg"
-printf '#!/usr/bin/env bash\nexec %q -m pdf_signer "$@"\n' "$app_dir/venv/bin/python" > "$launcher"
+printf '#!/usr/bin/env bash\nexec %q -I -m pdf_signer "$@"\n' "$app_dir/venv/bin/python" > "$launcher"
 chmod 755 -- "$launcher"
 python3.14 - "$source_dir/packaging/pdf-signer.desktop.in" "$desktop_dir/pdf-signer.desktop" "$launcher" <<'PY'
 import sys

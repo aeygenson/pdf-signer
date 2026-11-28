@@ -266,9 +266,10 @@ changes the on-screen pixmap (§4).
 `install.sh` (bash, `set -euo pipefail`, no sudo, refuses to run as root): resolves
 `$HOME`, finds `python3.14` (error with a clear message if absent), creates the venv in
 `~/.local/share/pdf-signer/venv`, installs the project there from the repo checkout
-(`pip install .`; pins from pyproject make it reproducible; offline wheels dir optional
+(`PIP_NO_CACHE_DIR=1 pip install .`; pins from pyproject make it reproducible; offline wheels dir optional
 via `PIP_FIND_LINKS`), writes the launcher `~/.local/bin/pdf-signer` (exec the venv
-python `-m pdf_signer "$@"`), installs icon to
+python `-I -m pdf_signer "$@"` so imports resolve independently of the working
+directory and Python environment variables), installs icon to
 `~/.local/share/icons/hicolor/scalable/apps/pdf-signer.svg`, writes
 `~/.local/share/applications/pdf-signer.desktop` (`Exec=<launcher> %f`,
 `MimeType=application/pdf;`, `Icon=pdf-signer`, `Categories=Office;Viewer;`), runs
