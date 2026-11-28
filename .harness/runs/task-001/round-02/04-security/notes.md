@@ -1,0 +1,26 @@
+# Task 001 security review, round 2
+
+**Verdict: needs_human.** Decide whether to require isolation across all installer Python calls or document and accept the requirement to invoke the installer from a trusted working directory. I recommend isolation across all calls. If accepted for implementation, the developer should update the installer and verify module resolution from outside the checkout.
+
+## Finding and prior round
+
+- **High, introduced in task 1.** The installer inherits the caller's directory and runs Python with ordinary module resolution at `install.sh:23–25` and `install.sh:31`. A person who controls a shared or extracted directory can place Python modules there. If the user invokes a trusted checkout's installer by absolute path while working in that directory, the installer can import those files and execute code with the user's permissions. The absolute checkout and venv paths do not constrain Python's import search. A harmless interpreter probe from an unrelated directory showed `sys.path[0] == ''` in default mode and `'/usr/lib/python314.zip'` with `-I`. I did not execute a substituted module. The expected behavior is to resolve install helpers from the trusted interpreter and environment regardless of the caller's directory.
+- Round 1 security rejected the same working-directory import problem in the generated launcher at then-`install.sh:28`. Round 2 developer isolated the launch command at `install.sh:29` and disabled pip caching at `install.sh:25`. The round 2 architect approved both fixes. The tester's run log confirms launcher startup from an unrelated directory with a same-named package. The remaining variant is on the installer side of the same trust boundary, so this goes to the user under the repeated-root-cause rule.
+
+## Read and checked
+
+- Read the full design, architecture, task contract, user approval, production and test changes in the diff from `6e55dea`, and prior security and round 2 evidence. Reviewed the CLI, file chooser, local drops, recent paths, native parser, raster queue, search, settings, install and removal. The PDF paths only reach file and parser APIs. No application-initiated runtime network requests, PDF-triggered process execution, or application secrets were identified. Password strings in tests are fixtures. Settings use a same-directory temporary file with mode 0600 and atomic replacement. The app data directory is set to 0700. Shell paths are quoted. HOME and absolute XDG roots are caller-controlled.
+- The viewer keeps MuPDF calls on the GUI thread and uses lazy rendering and bounded raster caching. No dependency on Wayland window positioning surfaced. The Qt pin provides the required theme API. The repository and PyMuPDF licence records agree on AGPL. Direct runtime pins match the user's approval. There is no lock file. PyMuPDF's transitive requirements include unpinned packages. Qt's reviewed VectorImage and HTTP advisories concern features outside the viewer's usage. [PyMuPDF changelog](https://pymupdf.readthedocs.io/en/latest/changes.html) · [Qt 6.12.1 release](https://www.qt.io/blog/qt-6.12.1-released) · [Qt security advisories](https://wiki.qt.io/List_of_known_vulnerabilities_in_Qt_products)
+- The flagged line in `pdf_signer/__main__.py` calls the application entry point. It contains no test skip or analyzer suppression.
+
+## Commands and results
+
+- `QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -p no:cacheprovider -q` → `29 passed in 0.91s`.
+- Offscreen `app.main()` smoke check with separate subprocesses, generated PDFs passed as CLI arguments, and `signing` queried after opening. The run exited 0 and printed `long.pdf: 120 pages, 120 search hits, widget grab succeeded` and `rotated.pdf: 1 pages, 1 search hits, widget grab succeeded`. The second case asserted 90° rotation. The developer's run log independently records the same counts through the search bar with visible highlight items.
+- `.venv/bin/python -m pip --disable-pip-version-check wheel --no-deps --no-build-isolation --no-index -w <temp-wheels> <temp-source>` → `Successfully built pdf-signer` and `pdf_signer-0.1.0-py3-none-any.whl`. `.venv/bin/python -m pip --no-cache-dir check` → `No broken requirements found.` Both `bash -n` checks and ShellCheck exited 0. The full task diff check reported trailing whitespace at `docs/architecture.md:175`.
+- Installed from the local wheelhouse in a temporary HOME, validated the desktop entry with `desktop-file-validate`, seeded a two-file signature library and ran `./uninstall.sh </dev/null`. Exit 0. The only files remaining were `.local/share/pdf-signer/library.json` and `.local/share/pdf-signer/signatures/sample.png`. A separate online install/uninstall succeeded, but its empty-HOME assertion failed with an empty `.rustup` directory left over. I did not trace which process created it. Repeating install/uninstall from the local wheelhouse with `PATH=/usr/bin:/bin` and no seeded library exited 0 and printed `Temporary HOME empty after uninstall`.
+
+## Limits and changes
+
+- `pip-audit` was absent from PATH and the local venv. The review did not run a full dependency audit, native Wayland/KDE checks, or interactive uninstall prompts.
+- Only these two harness inbox reports changed.

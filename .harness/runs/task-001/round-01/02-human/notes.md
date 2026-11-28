@@ -1,0 +1,5 @@
+Design approved by the user; build task-001 with these additions.
+1. Pins (from .venv, checked): PySide6-Essentials==6.12.0 (Essentials only, not the full PySide6 meta-package) and PyMuPDF==2.2. The .venv also holds pymupdf4llm, pymupdf_layout, onnxruntime, numpy and others: do NOT add them as dependencies.
+2. New user rule (docs/design.md 8a, docs/architecture.md section 11, task design test 9): no .py file in pdf_signer/ or tests/ longer than 300 lines, enforced by tests/test_file_size.py. Split modules by responsibility; never raise the limit. Keep files small and readable.
+3. The main window must already handle a document without a file path (title "Untitled"/"Без имени", tr keys), because task 5 (docs/design.md 3.8, Word/LibreOffice conversion, added by the user) opens converted PDFs that way. No conversion code in this task.
+4. For later tasks, no work now: choose and bundle a Unicode font for overlay text (DejaVu Sans or Noto Sans, licence in THIRD_PARTY.md) in task 2; PDFs with permission restrictions but no open password must open (only needs_pass documents are refused) - add a test for this in task 1 since opening is in scope.

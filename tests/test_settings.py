@@ -1,0 +1,41 @@
+from pathlib import Path
+
+import pytest
+
+from pdf_signer.settings import Settings
+
+
+@pytest.mark.parametrize("content", ["", "{", "[]", '{"theme":"unknown","dark_pages":3,"language":"ru"}'])
+def test_broken_settings(tmp_path: Path, content: str) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text(content)
+    settings = Settings.load(path)
+    assert settings.theme == "system"
+    assert settings.dark_pages is False
+    assert settings.language == ("ru" if "ru" in content else None)
+    assert not path.exists()
+    assert path.with_suffix(".json.bad").read_text() == content
+
+
+def test_settings_roundtrip(tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+    assert Settings.load(path) == Settings()
+    path.write_text('{"window":{"w":900},"theme":"dark","future":["keep"]}')
+    path.chmod(0o644)
+    settings = Settings.load(path)
+    assert settings.window == {"w": 900, "h": 800}
+    assert settings.theme == "dark"
+    for index in range(12):
+        pdf = tmp_path / f"{index}.pdf"
+        pdf.touch()
+        settings.add_recent(pdf)
+        settings.add_recent(pdf)
+    assert len(settings.recent_files) == 10
+    assert settings.recent_files[0] == str(pdf)
+    pdf.unlink()
+    settings.save(path)
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert Settings.load(path) == settings
+    assert '"future"' in path.read_text()
+    assert not list(tmp_path.glob("*.tmp"))
+    assert len(settings.recent_files) == 9

@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "task_id": "task-001",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Verified installer and launcher import isolation, clean temporary-HOME uninstall, and 29 passing headless tests.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-001.md",
+      "action": "read"
+    },
+    {
+      "path": "install.sh",
+      "action": "read"
+    },
+    {
+      "path": "uninstall.sh",
+      "action": "read"
+    },
+    {
+      "path": "packaging/pdf-signer.desktop.in",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "THIRD_PARTY.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/__main__.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/app.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/render.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/search.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/main_window.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/render_queue.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_viewer.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-001/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-001/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

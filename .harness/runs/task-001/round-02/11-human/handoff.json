@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "task-001",
+  "round": 2,
+  "role": "human",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "User live check on KDE/Wayland: page thumbnails are too small. Make them bigger and adjustable.",
+  "skills_used": [],
+  "files": [],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": null,
+      "description": "User live check on KDE/Wayland: page thumbnails are too small. Make them bigger and adjustable."
+    }
+  ]
+}

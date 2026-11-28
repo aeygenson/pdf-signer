@@ -1,0 +1,41 @@
+import re
+from dataclasses import dataclass
+
+import pymupdf
+
+from .geometry import Rect
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    page: int
+    rects: list[Rect]
+
+
+def find_text(document: pymupdf.Document, text: str) -> list[SearchHit]:
+    if not text.strip():
+        return []
+    hits = []
+    remaining = 1000
+    # MuPDF ignores ASCII case. Extract the original spelling of non-ASCII
+    # matches and let MuPDF determine their rectangles using the same text page.
+    pattern = None if text.isascii() else re.compile(
+        r"\s+".join(re.escape(word) for word in text.split()), re.IGNORECASE
+    )
+    for index, page in enumerate(document):
+        if pattern is None:
+            rects = [tuple(rect) for rect in page.search_for(text)[:remaining]]
+        else:
+            text_page = page.get_textpage(flags=pymupdf.TEXTFLAGS_SEARCH)
+            spellings = dict.fromkeys(pattern.findall(text_page.extractText()))
+            locations = {}
+            for spelling in spellings:
+                for rect in page.search_for(spelling, textpage=text_page):
+                    locations[tuple(rect)] = None
+            rects = sorted(locations, key=lambda rect: (rect[1], rect[0]))[:remaining]
+        if rects:
+            hits.append(SearchHit(index, rects))
+            remaining -= len(rects)
+            if not remaining:
+                break
+    return hits

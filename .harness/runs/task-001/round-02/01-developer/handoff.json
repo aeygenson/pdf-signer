@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "task_id": "task-001",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Isolated the installed launcher and disabled pip caching during installation, with both regressions verified.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "install.sh",
+      "action": "modified"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-001.md",
+      "action": "read"
+    },
+    {
+      "path": "uninstall.sh",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/__main__.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_viewer.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-001/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-001/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}
