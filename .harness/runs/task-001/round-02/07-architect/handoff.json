@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-001",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Installer isolation and uninstall behaviour match the approved design.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-001.md",
+      "action": "read"
+    },
+    {
+      "path": "install.sh",
+      "action": "read"
+    },
+    {
+      "path": "uninstall.sh",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
