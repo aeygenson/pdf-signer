@@ -8,6 +8,7 @@
 | setuptools | 82.0.1 | MIT |
 | pytest | 9.0.2 | MIT |
 | pytest-qt | 4.5.0 | MIT |
+| DejaVu Sans | 2.37 | Bitstream Vera licence, DejaVu changes in the public domain |
 
 Handwriting fonts are scheduled for task 4 under the SIL Open Font License 1.1.
 Each bundled family will carry its original licence file.

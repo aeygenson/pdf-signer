@@ -14,7 +14,9 @@ from ..core.search import SearchHit
 from ..i18n import set_language, tr, translator
 from ..settings import Settings, THUMBNAIL_MAX, THUMBNAIL_MIN
 from ..themes import apply_theme
+from .editing import Editing
 from .page_view import PageView
+from .password_dialog import open_with_password
 from .recent import populate_recent
 from .search_bar import SearchBar
 from .settings_dialog import SettingsDialog
@@ -50,7 +52,6 @@ class MainWindow(QMainWindow):
         self._set_thumbnail_width(self._preferred_thumbnail_width() if settings.thumbnails_visible else 0)
         self.splitter.splitterMoved.connect(self._thumbnail_divider_moved)
         self.thumbnails.size_requested.connect(self.resize_thumbnails)
-        self.thumbnails.page_selected.connect(self.pages.go_to)
         self.pages.page_changed.connect(self.update_page)
         self.pages.zoom_changed.connect(self.update_zoom)
         self.pages.link_message.connect(lambda message: self.statusBar().showMessage(message, 5000))
@@ -61,6 +62,7 @@ class MainWindow(QMainWindow):
         self._build_actions()
         self._build_menus()
         self._build_toolbar()
+        self.editing = Editing(self)
         translator.changed.connect(self.retranslate)
         self.retranslate()
 
@@ -111,7 +113,7 @@ class MainWindow(QMainWindow):
         self.toolbar.setMovable(False)
         self.addToolBar(self.toolbar)
         self.toolbar.addAction(self.actions["open"])
-        self.toolbar.addSeparator()
+        self.file_slot = self.toolbar.addSeparator()
         self.toolbar.addAction(self.actions["zoom_out"])
         self.toolbar.addWidget(self.zoom_status)
         for key in ("zoom_in", "fit_width", "fit_page", "thumbnails"):
@@ -129,11 +131,7 @@ class MainWindow(QMainWindow):
         self.toolbar.setWindowTitle(tr("view").replace("&", ""))
         for key, action in self.actions.items():
             action.setText(tr(key))
-        title = tr("app")
-        if self.document:
-            name = self.document.path.name if self.document.path is not None else tr("untitled")
-            title = tr("title", name=name)
-        self.setWindowTitle(title)
+        self.editing.retranslate()
         self.update_page_status()
         self.update_zoom(self.pages.zoom)
         self.pages.scene().update()
@@ -143,6 +141,7 @@ class MainWindow(QMainWindow):
 
     def update_page(self, index: int) -> None:
         self.thumbnails.select_page(index)
+        self.editing.pages.current_changed(index)
         self.update_page_status()
 
     def update_page_status(self) -> None:
@@ -173,10 +172,14 @@ class MainWindow(QMainWindow):
         box.deleteLater()
 
     def open_pdf(self, path: Path) -> bool:
+        if not self.editing.saving.confirm_discard():
+            return False
         try:
-            document = PdfDocument.open(path)
+            document = open_with_password(self, path)
         except PdfOpenError as error:
             self._open_error(str(error))
+            return False
+        if document is None:
             return False
         self.set_document(document)
         self.settings.add_recent(document.path)
@@ -184,12 +187,13 @@ class MainWindow(QMainWindow):
         self._refresh_recent()
         return True
 
-    def set_document(self, document: PdfDocument) -> None:
+    def set_document(self, document: PdfDocument, *, index: int = 0) -> None:
         previous = self.document
+        self.editing.clear()
         self.search_bar.clear_and_hide()
         self.document = document
         self.thumbnails.model.set_document(document)
-        self.pages.set_document(document)
+        self.pages.set_document(document, index)
         self.update_page(self.pages.current_page)
         if previous is not None and previous is not document:
             previous.close()
@@ -259,12 +263,16 @@ class MainWindow(QMainWindow):
             if url.isLocalFile():
                 path = Path(url.toLocalFile())
                 if path.suffix.lower() == ".pdf":
-                    self.open_pdf(path)
-                    event.acceptProposedAction()
+                    if self.open_pdf(path):
+                        event.acceptProposedAction()
                     return
         self._open_error("error.invalid")
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if not self.editing.saving.confirm_discard():
+            event.ignore()
+            return
+        self.editing.clear()
         self.save_settings()
         self.pages.renders.reset()
         self.thumbnails.model.timer.stop()

@@ -1,0 +1,102 @@
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+from ..core.bake import bake
+from ..core.document import PdfDocument, PdfOpenError
+from ..core.save import SaveError, default_save_name, save_pdf
+from ..i18n import tr
+
+if TYPE_CHECKING:
+    from .main_window import MainWindow
+
+Button = QMessageBox.StandardButton
+
+
+class SaveActions:
+    def __init__(self, window: "MainWindow") -> None:
+        self.window = window
+        for key, handler, shortcut in (("save", self.save, "Ctrl+S"), ("save.as", self.save_as, "Ctrl+Shift+S")):
+            action = window._action(key, handler, (shortcut,))
+            window.file_menu.insertAction(window.recent_menu.menuAction(), action)
+            window.toolbar.insertAction(window.file_slot, action)
+
+    def save(self) -> bool:
+        window = self.window
+        document = window.document
+        if document is None or not window.pages.overlay.finish_text(True):
+            return False
+        if document.path is None:
+            return self.save_as()
+        message = tr("save.overwrite", name=document.path.name)
+        if document.was_encrypted:
+            message += "\n\n" + tr("save.unencrypted")
+        if not self.confirm_overwrite(message):
+            return False
+        return self.write(document.path, overwrite=True)
+
+    def save_as(self) -> bool:
+        window = self.window
+        document = window.document
+        if document is None or not window.pages.overlay.finish_text(True):
+            return False
+        while True:
+            name, _ = QFileDialog.getSaveFileName(window, tr("save.as").replace("&", ""),
+                                                  str(default_save_name(document)), tr("pdf_filter"),
+                                                  options=QFileDialog.Option.DontUseNativeDialog)
+            if not name:
+                return False
+            target = Path(name)
+            if target.suffix.lower() != ".pdf":
+                target = target.with_name(target.name + ".pdf")
+                if target.exists() and not self.confirm_overwrite(tr("save.overwrite", name=target.name)):
+                    continue
+            try:
+                return self.write(target, overwrite=False)
+            except SaveError as error:
+                window._open_error(error.key)
+
+    def confirm_overwrite(self, message: str) -> bool:
+        return QMessageBox.question(self.window, tr("save.title"), message,
+                                    Button.Yes | Button.No, Button.No) == Button.Yes
+
+    def write(self, target: Path, *, overwrite: bool) -> bool:
+        window = self.window
+        document = window.document
+        try:
+            data = bake(document, window.pages.overlay.model.items())
+            save_pdf(data, target, source=document.path, expected_pages=document.page_count, overwrite=overwrite)
+        except SaveError as error:
+            if error.key == "save.same_file":
+                raise
+            window._open_error(error.key)
+            return False
+        try:
+            saved = PdfDocument.open(target)
+        except PdfOpenError:
+            window._open_error("save.reload_failed")
+            return False
+        window.set_document(saved, index=window.pages.current_page)
+        window.settings.add_recent(saved.path)
+        window.save_settings()
+        window._refresh_recent()
+        window.statusBar().showMessage(tr("save.done"), 5000)
+        return True
+
+    def confirm_discard(self) -> bool:
+        window = self.window
+        if not window.pages.overlay.finish_text(True):
+            return False
+        if window.undo_stack.isClean():
+            return True
+        choice = QMessageBox.question(window, tr("save.title"), tr("save.unsaved"),
+                                      Button.Save | Button.Discard | Button.Cancel, Button.Save)
+        return choice == Button.Discard or (choice == Button.Save and self.save())
+
+    def refresh(self) -> None:
+        window = self.window
+        document = window.document
+        window.actions["save.as"].setEnabled(document is not None)
+        window.actions["save"].setEnabled(document is not None and
+                                          (document.path is None or not window.undo_stack.isClean()))
