@@ -1,0 +1,95 @@
+"""Select a share backend and validate requests against current availability."""
+
+import logging
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from time import monotonic
+
+from .linux import LinuxBackend
+from .model import ShareBackend, ShareResult, ShareTarget, TargetId
+
+_log = logging.getLogger(__name__)
+
+
+class ShareService:
+    """Coordinate discovery and sharing from a serialized worker."""
+
+    def __init__(
+        self,
+        backend: ShareBackend | None = None,
+        clock: Callable[[], float] = monotonic,
+        ttl: float = 3.0,
+    ) -> None:
+        """Configure discovery caching and defer platform probes."""
+        self._backend = backend
+        if backend is None and sys.platform.startswith("linux"):
+            self._backend = LinuxBackend()
+        self._clock = clock
+        self._ttl = min(ttl, 5.0)
+        self._expires = float("-inf")
+        self._targets: list[ShareTarget] = []
+
+    def targets(self, *, refresh: bool = False) -> list[ShareTarget]:
+        """Return available targets, optionally forcing a fresh local probe."""
+        if refresh or self._clock() >= self._expires:
+            backend = self._backend
+            targets = backend.targets() if backend is not None else []
+            hint = next(
+                (
+                    target.hint_key
+                    for target in targets
+                    if target.id == TargetId.SHOW_IN_FOLDER
+                ),
+                None,
+            )
+            self._targets = [target for target in targets if target.available]
+            self._targets.append(
+                ShareTarget(
+                    TargetId.COPY_FILE, "share.copy_file", available=True, hint_key=hint
+                )
+            )
+            self._expires = self._clock() + self._ttl
+        return self._targets.copy()
+
+    def share(
+        self, target_id: str, path: Path, choice: str | None = None
+    ) -> ShareResult:
+        """Validate a saved file and dispatch its requested share action."""
+        try:
+            path = path.resolve()
+            exists = path.is_file()
+        except OSError, ValueError:
+            exists = False
+        if not exists:
+            return ShareResult(ok=False, error_key="share.error.file")
+        try:
+            result = self._dispatch(target_id, path, choice)
+        except Exception:  # noqa: BLE001  # PY-ERR-2: Guard the backend at the share worker boundary.
+            # Backend exceptions can contain paths and full argument lists.
+            _log.exception("Share backend failed", exc_info=False)
+            result = ShareResult(ok=False, error_key="share.error.failed")
+        _log.info("share target=%s ok=%s", target_id, result.ok)
+        return result
+
+    def _dispatch(self, target_id: str, path: Path, choice: str | None) -> ShareResult:
+        target = next(
+            (target for target in self.targets(refresh=True) if target.id == target_id),
+            None,
+        )
+        if target is None:
+            return ShareResult(ok=False, error_key="share.error.unavailable")
+        if choice is None:
+            valid = len(target.choices) < 2
+        else:
+            valid = any(option.id == choice for option in target.choices)
+        if not valid:
+            return ShareResult(ok=False, error_key="share.error.unavailable")
+        if target_id == TargetId.COPY_FILE:
+            return ShareResult(
+                ok=True, copy_file=True, notice_key="share.notice.copied"
+            )
+        backend = self._backend
+        if backend is None:
+            return ShareResult(ok=False, error_key="share.error.unavailable")
+        return backend.share(target_id, path, choice)

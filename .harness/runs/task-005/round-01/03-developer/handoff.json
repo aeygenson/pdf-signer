@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "task_id": "task-005",
+  "round": 1,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Implemented save-first Share with a Linux backend, KDE default-mail handling, and automated coverage.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/share/__init__.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/model.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/linux.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_env.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_files.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_mail.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_phone.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_telegram.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/share_actions.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/share_worker.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/editing.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_linux.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_share_runner.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_share_service.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_share_ui.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}
