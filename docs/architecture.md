@@ -56,10 +56,11 @@ Added by later tasks (new files only):
 | Task | New modules | Hooks used from task 1 |
 |---|---|---|
 | 2 overlay + save + page ops | `core/overlay.py` (item models), `ui/overlay_items.py` (QGraphicsItems), `core/bake.py`, `core/save.py`, `core/undo.py` (QUndoStack), `core/pageops.py`, `ui/tools.py`, date formats in `core/datefmt.py` | `PageView` scene layers, `geometry`, toolbar slot, `MainWindow.set_document()` |
-| 3 forms | `core/forms.py`, `ui/form_widgets.py` | `PageView` overlay layer, `bake` pipeline stages |
-| 4 signature library | `library/store.py`, `library/render_typed.py`, `library/from_scan.py`, `ui/library_dialog.py`, `ui/signature_menu.py`, fonts | `paths.library_dir()`, `settings` (hotkeys), i18n, overlay items |
+| 3 signature library | `library/store.py`, `library/render_typed.py`, `library/from_scan.py`, `ui/library_dialog.py`, `ui/signature_menu.py`, fonts | `paths.library_dir()`, `settings` (hotkeys), i18n, overlay items |
+| 4 forms | `core/forms.py`, `ui/form_widgets.py` | `PageView` overlay layer, `bake` pipeline stages |
 | 5 Word/LibreOffice | `core/convert.py`, `ui/conversion_dialog.py` | Open the temporary conversion result as a pathless `PdfDocument` via `MainWindow.set_document()`. Retain the original path in the conversion workflow for the proposed save name. |
-| 6 acceptance | Full design §9 acceptance pass | Existing viewer and editing entry points |
+| 6 Windows + macOS | per-OS branches in `paths.py`, `core/platform.py` (LibreOffice lookup, open-with), `packaging/windows/`, `packaging/macos/`, CI workflow for Linux, Windows, macOS (Intel and Apple Silicon) | `paths.*` as the only place that knows OS directories |
+| 7 acceptance | Full design §9 acceptance pass on all three systems | Existing viewer and editing entry points |
 
 New keys go into the existing `strings/*.py`; new settings fields get defaults in
 `Settings` (§5). Neither needs a migration.
@@ -302,6 +303,14 @@ Real-display checks (Wayland) are manual and written into notes.
 and names the offending files. When a module grows, split it by responsibility (for
 example `ui/page_view.py` → `page_view.py` + `page_item.py` + `render_queue.py`);
 never raise the limit. Small, readable functions.
+
+**Cross-platform from the start (user requirement, design.md 8а; built in task 6).**
+Code outside `paths.py`, `core/platform.py` and `packaging/` must not assume Linux:
+no hard-coded `~/.config` / `~/.local` paths, no `/` path joins by string (use
+`pathlib`), no shell commands, no POSIX-only calls without a fallback. Permission
+bits (0700/0600) are applied on POSIX and skipped silently on Windows. Task 6 adds
+`%APPDATA%\pdf-signer` (Windows) and `~/Library/Application Support/pdf-signer`
+(macOS) to `paths.py`; nothing else should need to change.
 
 Type hints everywhere; `ruff`-style formatting optional; no global mutable state except
 the translator and settings instance passed explicitly into `MainWindow`. Logging with
