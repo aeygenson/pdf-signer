@@ -3,6 +3,7 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 
@@ -10,11 +11,15 @@ from pdf_signer.library.model import LibraryError
 from pdf_signer.library.store import Library
 from pdf_signer.settings import Settings
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX links, modes and FIFOs")
+pytestmark = pytest.mark.skipif(
+    os.name != "posix", reason="POSIX links, modes and FIFOs"
+)
 
 
 @pytest.mark.parametrize("ancestor", ["normal", "symlink", "writable", "foreign"])
-def test_configured_storage_ancestors(tmp_path, monkeypatch, ancestor):
+def test_configured_storage_ancestors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ancestor: str
+) -> None:
     base = tmp_path / "actual" / "nested"
     monkeypatch.setenv("XDG_DATA_HOME", str(base))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(base))
@@ -34,7 +39,7 @@ def test_configured_storage_ancestors(tmp_path, monkeypatch, ancestor):
     elif ancestor == "foreign":
         original_lstat = Path.lstat
 
-        def lstat(path):
+        def lstat(path: Path) -> os.stat_result:
             info = original_lstat(path)
             if path == parent:
                 fields = list(info)
@@ -52,16 +57,20 @@ def test_configured_storage_ancestors(tmp_path, monkeypatch, ancestor):
     else:
         assert len(library.people()) == 2
         assert settings.theme == "system"
-        with pytest.raises(LibraryError, match="library.save_failed"):
+        with pytest.raises(LibraryError, match=r"library.save_failed"):
             library.add_person("Another")
         with pytest.raises(PermissionError):
             settings.save()
         assert [file.read_bytes() for file in files] == original
 
 
-@pytest.mark.parametrize("entry", ["root", "signatures", "library.json", "library.json.bad",
-                                   "signatures/s_test.png"])
-def test_links_are_rejected_without_changing_targets(tmp_path, entry):
+@pytest.mark.parametrize(
+    "entry",
+    ["root", "signatures", "library.json", "library.json.bad", "signatures/s_test.png"],
+)
+def test_links_are_rejected_without_changing_targets(
+    tmp_path: Path, entry: str
+) -> None:
     root = tmp_path / "library"
     link = root if entry == "root" else root / entry
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -82,14 +91,16 @@ def test_links_are_rejected_without_changing_targets(tmp_path, entry):
     assert link.is_symlink()
 
 
-def test_failed_mode_repair_blocks_reads_and_writes(tmp_path, monkeypatch):
+def test_failed_mode_repair_blocks_reads_and_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     root = tmp_path / "library"
     Library(root).add_person("Existing")
     root.chmod(0o755)
     index = root / "library.json"
     saved = index.read_bytes()
 
-    def deny_chmod(*args, **kwargs):
+    def deny_chmod(*_args: object, **_kwargs: object) -> NoReturn:
         raise PermissionError
 
     monkeypatch.setattr(Path, "chmod", deny_chmod)
@@ -102,14 +113,16 @@ def test_failed_mode_repair_blocks_reads_and_writes(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("entry", ["root", "library.json"])
-def test_wrong_owner_is_rejected(tmp_path, monkeypatch, entry):
+def test_wrong_owner_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, entry: str
+) -> None:
     root = tmp_path / "library"
     Library(root).add_person("Existing")
     index = root / "library.json"
     target = root if entry == "root" else index
     original_stat = Path.lstat
 
-    def wrong_owner(path):
+    def wrong_owner(path: Path) -> os.stat_result:
         info = original_stat(path)
         if path == target:
             fields = list(info)
@@ -124,7 +137,7 @@ def test_wrong_owner_is_rejected(tmp_path, monkeypatch, entry):
         library.add_person("Another")
 
 
-def test_writable_nonsticky_parent_is_rejected(tmp_path):
+def test_writable_nonsticky_parent_is_rejected(tmp_path: Path) -> None:
     parent = tmp_path / "shared"
     parent.mkdir(mode=0o700)
     root = parent / "library"
@@ -136,7 +149,7 @@ def test_writable_nonsticky_parent_is_rejected(tmp_path):
         library.add_person("Another")
 
 
-def test_hardlinked_file_is_rejected(tmp_path):
+def test_hardlinked_file_is_rejected(tmp_path: Path) -> None:
     root = tmp_path / "library"
     Library(root).add_person("Existing")
     target = tmp_path / "target"
@@ -150,10 +163,17 @@ def test_hardlinked_file_is_rejected(tmp_path):
         library.add_person("Another")
 
 
-@pytest.mark.parametrize(("entry", "swap"), [
-    ("library.json", False), ("signatures/s_test.png", False), ("library.json", True),
-])
-def test_fifo_never_blocks_library_reads(tmp_path, entry, swap):
+@pytest.mark.parametrize(
+    ("entry", "swap"),
+    [
+        ("library.json", False),
+        ("signatures/s_test.png", False),
+        ("library.json", True),
+    ],
+)
+def test_fifo_never_blocks_library_reads(
+    tmp_path: Path, entry: str, *, swap: bool
+) -> None:
     root = tmp_path / "library"
     library = Library(root)
     library.add_person("Existing")
@@ -166,8 +186,11 @@ def test_fifo_never_blocks_library_reads(tmp_path, entry, swap):
             index.write_bytes(b"{")
         os.mkfifo(root / entry)
 
-    subprocess.run(
-        [sys.executable, "-c", """
+    subprocess.run(  # noqa: S603  # PY-SEC-2: Run a fixed test probe with the current interpreter.
+        [
+            sys.executable,
+            "-c",
+            """
 import os
 import sys
 from pathlib import Path
@@ -194,7 +217,12 @@ except LibraryError as error:
     assert error.key == "library.save_failed"
 else:
     raise AssertionError("Unsafe library accepted a mutation")
-""", str(root), str(swap)], timeout=5, check=True,
+""",
+            str(root),
+            str(swap),
+        ],
+        timeout=5,
+        check=True,
     )
     assert (root / entry).is_fifo()
     if entry != "library.json":

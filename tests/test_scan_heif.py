@@ -1,4 +1,5 @@
 import sys
+from pathlib import Path
 
 import pytest
 from PIL import Image, features
@@ -8,14 +9,16 @@ from PySide6.QtGui import QColor
 from pdf_signer.library.scan_source import ScanError, image_file_patterns, load_sheet
 
 
-def save_heif(image, path, **kwargs):
+def save_heif(image: Image.Image, path: Path, **kwargs: object) -> None:
     if not libheif_info()["HEIF"]:
-        pytest.skip("The installed pillow-heif build has no HEVC encoder for the test fixture")
+        pytest.skip(
+            "The installed pillow-heif build has no HEVC encoder for the test fixture"
+        )
     from_pillow(image).save(path, **kwargs)
 
 
 @pytest.mark.parametrize("extension", ["HEIC", "heif", "avif"])
-def test_import_phone_photo(tmp_path, extension):
+def test_import_phone_photo(tmp_path: Path, extension: str) -> None:
     path = tmp_path / f"sheet.{extension}"
     image = Image.new("RGB", (80, 60), "white")
     image.paste((0, 20, 90), (0, 0, 30, 25))
@@ -23,7 +26,9 @@ def test_import_phone_photo(tmp_path, extension):
     exif[274] = 6
     if extension == "avif":
         if not features.check("avif"):
-            pytest.skip("The installed Pillow build has no AVIF codec for the test fixture")
+            pytest.skip(
+                "The installed Pillow build has no AVIF codec for the test fixture"
+            )
         image.save(path, exif=exif)
         expected_size, ink_position = (60, 80), (50, 10)
     else:
@@ -38,10 +43,11 @@ def test_import_phone_photo(tmp_path, extension):
     assert not sheet.hasAlphaChannel()
     assert sheet.pixelColor(10, 10).red() > 240
     ink = sheet.pixelColor(*ink_position)
-    assert ink.red() < 20 and ink.blue() > 60
+    assert ink.red() < 20
+    assert ink.blue() > 60
 
 
-def test_heif_errors(tmp_path):
+def test_heif_errors(tmp_path: Path) -> None:
     path = tmp_path / "sheet.heic"
     with pytest.raises(ScanError, match="unreadable"):
         load_sheet(path)
@@ -50,7 +56,7 @@ def test_heif_errors(tmp_path):
         load_sheet(path)
 
 
-def test_heif_size_limit(tmp_path, monkeypatch):
+def test_heif_size_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "sheet.heic"
     save_heif(Image.new("RGB", (80, 60)), path)
     monkeypatch.setattr("pdf_signer.library.scan_source._PIXEL_LIMIT", 4799)
@@ -58,7 +64,9 @@ def test_heif_size_limit(tmp_path, monkeypatch):
         load_sheet(path)
 
 
-def test_scan_import_without_optional_codec(tmp_path, monkeypatch):
+def test_scan_import_without_optional_codec(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setitem(sys.modules, "pillow_heif", None)
     assert {"*.heic", "*.heif"}.isdisjoint(image_file_patterns().split())
     path = tmp_path / "sheet.png"

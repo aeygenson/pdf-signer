@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "task_id": "task-004",
+  "round": 1,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "The approved exceptions are applied and two additional guideline conflicts require decisions about existing behavior.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/geometry.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/render.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/search.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/render_queue.py",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design/task-004.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_store.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/library/store.py:51",
+      "description": "PY-DEF-4 forbids constructor I/O, but test_modes and test_orphan_recovery require private-mode repair and recovery to complete during Library(). Preserve eager behavior with an explicit legacy exception."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/fsutil.py:160",
+      "description": "Injecting an OSError when closing the parent directory descriptor propagates a failure after the target has been replaced. PY-ERR-7 needs a commit-point distinction to document existing behavior, or a separate approved behavior fix."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The approved design needs to specify how the two guidelines apply to these existing behaviors."
+  }
+}

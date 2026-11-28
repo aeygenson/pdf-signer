@@ -1,30 +1,48 @@
+"""Schedule and cache PDF page rasters for the viewport."""
+
 import logging
 import math
 from collections import OrderedDict
+from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import QObject, QRectF, QTimer
 from PySide6.QtGui import QPixmap
 
-from ..core.geometry import Rect, scale_for
+from pdf_signer.core.document import PdfDocument
+from pdf_signer.core.geometry import Rect, scale_for
+
+if TYPE_CHECKING:
+    from .page_view import PageView
+
+type RenderKey = tuple[float, float, bool, Rect | None]
+type RenderBatch = tuple[
+    float, float, bool, tuple[tuple[int, Rect | tuple[()] | None], ...]
+]
 
 log = logging.getLogger(__name__)
 
 
 class RenderQueue(QObject):
+    """Render visible page clips within a bounded pixmap cache."""
+
     budget = 256 * 1024**2
 
-    def __init__(self, view) -> None:
+    def __init__(self, view: PageView) -> None:
+        """Set up the cache and its single-shot render timer."""
         super().__init__(view)
         self.view = view
-        self.cache = OrderedDict()
+        self.cache: OrderedDict[int, tuple[RenderKey, QPixmap, int, QRectF]] = (
+            OrderedDict()
+        )
         self.bytes = 0
-        self.failed = set()
-        self.batch = None
-        self.completed = set()
+        self.failed: set[int] = set()
+        self.batch: RenderBatch | None = None
+        self.completed: set[int] = set()
         self.timer = QTimer(self, singleShot=True)
         self.timer.timeout.connect(self.render_next)
 
     def reset(self) -> None:
+        """Discard cached rasters and cancel pending work."""
         self.timer.stop()
         self.cache.clear()
         self.failed.clear()
@@ -33,10 +51,12 @@ class RenderQueue(QObject):
         self.bytes = 0
 
     def schedule(self) -> None:
+        """Schedule the next page raster if the timer is idle."""
         if not self.timer.isActive():
             self.timer.start(0)
 
     def preview(self, index: int) -> tuple[QPixmap, QRectF] | None:
+        """Return the cached pixmap and its target rectangle, if present."""
         entry = self.cache.get(index)
         if entry is not None:
             self.cache.move_to_end(index)
@@ -44,13 +64,17 @@ class RenderQueue(QObject):
         return None
 
     def render_next(self) -> None:
+        """Render one missing raster from the current viewport batch."""
         view = self.view
         if not view.document or view.zoom_delay.isActive():
             return
         candidates = view.nearby_pages()
         dpr = view.viewport().devicePixelRatioF()
         scale = scale_for(view.zoom, dpr)
-        requests = [(index, self.clip_for(index, scale, len(candidates))) for index in candidates]
+        requests = [
+            (index, self.clip_for(index, scale, len(candidates)))
+            for index in candidates
+        ]
         batch = (scale, dpr, view.dark, tuple(requests))
         if batch != self.batch:
             self.batch = batch
@@ -58,7 +82,7 @@ class RenderQueue(QObject):
         for index, clip in requests:
             if clip == ():
                 continue
-            key = scale, dpr, view.dark, clip
+            key = scale, dpr, view.dark, cast(Rect | None, clip)
             entry = self.cache.get(index)
             if entry is not None and entry[0] == key:
                 self.cache.move_to_end(index)
@@ -70,6 +94,7 @@ class RenderQueue(QObject):
                 break
 
     def clip_for(self, index: int, scale: float, count: int) -> Rect | tuple[()] | None:
+        """Return a visible clip, None for a whole page, or an empty tuple for no clip."""
         view = self.view
         item = view.pages[index]
         width = math.ceil(item.rect.width() * scale)
@@ -89,7 +114,8 @@ class RenderQueue(QObject):
             return ()
         return clip.left(), clip.top(), clip.right(), clip.bottom()
 
-    def render(self, index: int, key: tuple[float, float, bool, Rect | None]) -> None:
+    def render(self, index: int, key: RenderKey) -> None:
+        """Render and cache a page request, recording any failures."""
         scale, dpr, dark, clip = key
         target = self.view.pages[index].rect
         if clip is not None:
@@ -97,26 +123,30 @@ class RenderQueue(QObject):
             target = QRectF(x0, y0, x1 - x0, y1 - y0)
         width, height = target.width(), target.height()
         # Keep even a single viewport raster within the cache budget.
-        if 4 * (math.ceil(width * scale) + 1) * (math.ceil(height * scale) + 1) > self.budget:
+        if (
+            4 * (math.ceil(width * scale) + 1) * (math.ceil(height * scale) + 1)
+            > self.budget
+        ):
             scale = min(scale, math.sqrt(self.budget / (8 * width * height)))
         try:
-            image = self.view.document.render(index, scale, dark, clip=clip)
+            document = cast(PdfDocument, self.view.document)
+            image = document.render(index, scale, dark=dark, clip=clip)
             pixmap = QPixmap.fromImage(image)
             if pixmap.isNull():
-                raise ValueError("Empty page raster")
+                raise ValueError("Empty page raster")  # noqa: TRY301  # PY-ERR-8: Use the same render failure bookkeeping as a rasterization error.
             pixmap.setDevicePixelRatio(dpr)
             size = 4 * pixmap.width() * pixmap.height()
             old = self.cache.pop(index, None)
             if old:
                 self.bytes -= old[2]
             if size > self.budget:
-                raise ValueError("Page raster exceeds cache budget")
+                raise ValueError("Page raster exceeds cache budget")  # noqa: TRY301  # PY-ERR-8: Use the same render failure bookkeeping as a rasterization error.
             while self.cache and self.bytes + size > self.budget:
                 _, entry = self.cache.popitem(last=False)
                 self.bytes -= entry[2]
             self.cache[index] = key, pixmap, size, target
             self.bytes += size
-        except (RuntimeError, ValueError):
+        except RuntimeError, ValueError:
             log.warning("Could not render PDF page %d", index + 1)
             self.failed.add(index)
         self.view.pages[index].update()

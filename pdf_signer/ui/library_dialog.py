@@ -1,14 +1,28 @@
+"""Manage people, stored signatures, and their shortcuts."""
+
 from collections.abc import Callable
+from typing import cast
 
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QMessageBox, QPushButton, QVBoxLayout,
+    QComboBox,
+    QDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLayoutItem,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
 )
 
-from ..i18n import tr, translator
-from ..library.model import HOTKEYS, INITIALS, KINDS, LibraryError
-from ..library.store import Library
+from pdf_signer.i18n import tr, translator
+from pdf_signer.library.model import HOTKEYS, INITIALS, KINDS, LibraryError
+from pdf_signer.library.store import Library
+
 from .library_people import LibraryPeople, confirm_delete, request_name
 from .scan_dialog import ScanDialog
 from .signature_paint import THUMB_ROLE, ThumbCache, ThumbnailDelegate
@@ -18,7 +32,16 @@ _ID = Qt.ItemDataRole.UserRole
 
 
 class LibraryDialog(QDialog):
-    def __init__(self, library: Library, parent=None, *, cut_from_document: Callable | None = None) -> None:
+    """Present the editable signature library."""
+
+    def __init__(
+        self,
+        library: Library,
+        parent: QWidget | None = None,
+        *,
+        cut_from_document: Callable[[QWidget, str], None] | None = None,
+    ) -> None:
+        """Build the person and item views and connect their actions."""
         super().__init__(parent)
         self.library = library
         self._cut_from_document = cut_from_document
@@ -35,20 +58,38 @@ class LibraryDialog(QDialog):
         people_layout, items_layout = QVBoxLayout(), QVBoxLayout()
         people_layout.addWidget(self.people_label)
         people_layout.addWidget(self.people)
-        people_layout.addLayout(self._row(
-            ("library.add", self.people_ops.add), ("library.rename", self.people_ops.rename),
-            ("library.delete", self.people_ops.delete)))
-        people_layout.addLayout(self._row(
-            ("library.up", lambda: self.people_ops.move(-1)), ("library.down", lambda: self.people_ops.move(1))))
+        people_layout.addLayout(
+            self._row(
+                ("library.add", self.people_ops.add),
+                ("library.rename", self.people_ops.rename),
+                ("library.delete", self.people_ops.delete),
+            )
+        )
+        people_layout.addLayout(
+            self._row(
+                ("library.up", lambda: self.people_ops.move(-1)),
+                ("library.down", lambda: self.people_ops.move(1)),
+            )
+        )
         items_layout.addWidget(self.items_label)
         items_layout.addWidget(self.items)
-        items_layout.addLayout(self._row(("typed.open", self.create_typed), ("scan.title", self.create_scan)))
+        items_layout.addLayout(
+            self._row(
+                ("typed.open", self.create_typed), ("scan.title", self.create_scan)
+            )
+        )
         cutout = self._row(("scan.from_document", self.create_document_cutout))
-        cutout.itemAt(0).widget().setEnabled(cut_from_document is not None)
+        button = cast(QPushButton, cast(QLayoutItem, cutout.itemAt(0)).widget())
+        button.setEnabled(cut_from_document is not None)
         items_layout.addLayout(cutout)
-        items_layout.addLayout(self._row(
-            ("library.rename", self.rename_item), ("library.delete", self.delete_item),
-            ("library.up", lambda: self.move_item(-1)), ("library.down", lambda: self.move_item(1))))
+        items_layout.addLayout(
+            self._row(
+                ("library.rename", self.rename_item),
+                ("library.delete", self.delete_item),
+                ("library.up", lambda: self.move_item(-1)),
+                ("library.down", lambda: self.move_item(1)),
+            )
+        )
         form = QFormLayout()
         form.addRow(self.owner_label, self.owner)
         form.addRow(self.hotkey_label, self.hotkey)
@@ -72,7 +113,7 @@ class LibraryDialog(QDialog):
         translator.changed.connect(self.retranslate)
         self.retranslate()
 
-    def _row(self, *items: tuple[str, Callable]) -> QHBoxLayout:
+    def _row(self, *items: tuple[str, Callable[[], None]]) -> QHBoxLayout:
         row = QHBoxLayout()
         for key, operation in items:
             button = QPushButton()
@@ -81,7 +122,7 @@ class LibraryDialog(QDialog):
             row.addWidget(button)
         return row
 
-    def _run(self, operation: Callable) -> None:
+    def _run(self, operation: Callable[[], None]) -> None:
         try:
             operation()
         except LibraryError as error:
@@ -89,13 +130,17 @@ class LibraryDialog(QDialog):
             self.refresh_controls()
 
     def retranslate(self) -> None:
+        """Translate labels and rebuild the visible library entries."""
         self.setWindowTitle(tr("library.manage"))
         for button, key in self._labels:
             button.setText(tr(key))
-        for label, key in ((self.owner_label, "library.move_to"), (self.hotkey_label, "library.hotkey"),
-                           (self.hint, self.library.open_error or "library.hotkey_hint"),
-                           (self.people_label, "library.people"),
-                           (self.items_label, "library.items")):
+        for label, key in (
+            (self.owner_label, "library.move_to"),
+            (self.hotkey_label, "library.hotkey"),
+            (self.hint, self.library.open_error or "library.hotkey_hint"),
+            (self.people_label, "library.people"),
+            (self.items_label, "library.items"),
+        ):
             label.setText(tr(key))
         self.refresh()
 
@@ -106,26 +151,34 @@ class LibraryDialog(QDialog):
 
     @staticmethod
     def _select(widget: QListWidget, item_id: str | None) -> None:
-        row = next((i for i in range(widget.count()) if widget.item(i).data(_ID) == item_id), 0)
+        row = next(
+            (i for i in range(widget.count()) if widget.item(i).data(_ID) == item_id), 0
+        )
         widget.setCurrentRow(row if widget.count() else -1)
 
     def person_id(self) -> str | None:
+        """Return the selected person's ID, if any."""
         return self._selected(self.people)
 
     def select_person(self, item_id: str) -> None:
+        """Select the requested person in the list."""
         self._select(self.people, item_id)
 
     def refresh(self) -> None:
+        """Refresh people while preserving the current selection."""
         selected = self.person_id()
         with QSignalBlocker(self.people):
             self.people.clear()
-            for person in self.library.people() if self.library.open_error is None else ():
+            for person in (
+                self.library.people() if self.library.open_error is None else ()
+            ):
                 row = QListWidgetItem(self.library.person_name(person), self.people)
                 row.setData(_ID, person.id)
             self._select(self.people, selected)
         self.refresh_items()
 
     def refresh_items(self) -> None:
+        """List signatures and initials for the selected person."""
         selected = self._selected(self.items)
         items = self.library.items(self.person_id()) if self.person_id() else []
         with QSignalBlocker(self.items):
@@ -136,26 +189,32 @@ class LibraryDialog(QDialog):
                     key = f"   [{item.hotkey}]" if item.hotkey else ""
                     row = QListWidgetItem(f"{item.label}{key}\n{label}", self.items)
                     row.setData(_ID, item.id)
-                    row.setData(THUMB_ROLE, self.thumbs.get(item, self.devicePixelRatioF()))
+                    row.setData(
+                        THUMB_ROLE, self.thumbs.get(item, self.devicePixelRatioF())
+                    )
             self._select(self.items, selected)
         self.refresh_controls()
 
     def refresh_controls(self) -> None:
+        """Refresh the person and hotkey controls for the selected item."""
         selected = self._selected(self.items)
         item = self.library.get(selected) if selected else None
         self.owner.clear()
         for person in self.library.people():
             self.owner.addItem(self.library.person_name(person), person.id)
         self.hotkey.clear()
-        self.hotkey.addItem("—", None)
+        self.hotkey.addItem(tr("library.no_hotkey"), None)
         self.hotkey.addItems(HOTKEYS)
         self.owner.setEnabled(item is not None)
         self.hotkey.setEnabled(item is not None)
         if item:
             self.owner.setCurrentIndex(self.owner.findData(item.person))
-            self.hotkey.setCurrentIndex(HOTKEYS.index(item.hotkey) + 1 if item.hotkey else 0)
+            self.hotkey.setCurrentIndex(
+                HOTKEYS.index(item.hotkey) + 1 if item.hotkey else 0
+            )
 
     def create_typed(self) -> None:
+        """Open the typed signature dialog for the selected person."""
         if selected := self.person_id():
             dialog = TypedDialog(self.library, selected, self)
             translator.changed.connect(dialog.retranslate)
@@ -163,33 +222,47 @@ class LibraryDialog(QDialog):
             dialog.deleteLater()
 
     def rename_item(self) -> None:
+        """Prompt for the selected entry's new label."""
         if selected := self._selected(self.items):
-            label = request_name(self, "library.rename", self.library.get(selected).label)
+            label = request_name(
+                self, "library.rename", self.library.get(selected).label
+            )
             if label is not None:
                 self.library.rename_item(selected, label)
 
     def create_scan(self) -> None:
+        """Open the scan dialog for the selected person."""
         if selected := self.person_id():
             dialog = ScanDialog(self.library, selected, self)
             dialog.exec()
             dialog.deleteLater()
 
     def create_document_cutout(self) -> None:
+        """Open a cutout from the active PDF for the selected person."""
         if self._cut_from_document is not None and (selected := self.person_id()):
             self._cut_from_document(self, selected)
 
     def delete_item(self) -> None:
-        if (selected := self._selected(self.items)) and confirm_delete(self, tr("library.delete_item")):
+        """Delete the selected item after confirmation."""
+        if (selected := self._selected(self.items)) and confirm_delete(
+            self, tr("library.delete_item")
+        ):
             self.library.delete_item(selected)
 
     def move_item(self, delta: int) -> None:
+        """Move the selected entry by the supplied offset."""
         if selected := self._selected(self.items):
             self.library.move_item(selected, delta)
 
     def move_to_person(self) -> None:
+        """Reassign the selected entry to the chosen person."""
         if selected := self._selected(self.items):
             self.library.assign_person(selected, self.owner.currentData())
 
     def assign_hotkey(self) -> None:
+        """Assign or clear the selected entry's shortcut."""
         if selected := self._selected(self.items):
-            self.library.set_hotkey(selected, self.hotkey.currentText() if self.hotkey.currentIndex() else None)
+            self.library.set_hotkey(
+                selected,
+                self.hotkey.currentText() if self.hotkey.currentIndex() else None,
+            )

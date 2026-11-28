@@ -1,8 +1,19 @@
+from pathlib import Path
+
+import pytest
+from conftest import PdfFactory
+from pytestqt.qtbot import QtBot
+
 from pdf_signer.settings import Settings
 from pdf_signer.ui.main_window import MainWindow
 
 
-def test_thumbnail_size_limits(qtbot, pdf_factory, monkeypatch, tmp_path):
+def test_thumbnail_size_limits(
+    qtbot: QtBot,
+    pdf_factory: PdfFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     window = MainWindow(Settings())
     qtbot.addWidget(window)

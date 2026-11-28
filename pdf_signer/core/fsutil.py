@@ -1,18 +1,20 @@
+"""Validate private storage and write files atomically."""
+
 import logging
 import os
 import stat
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import BinaryIO, Iterator
+from typing import BinaryIO
 
 log = logging.getLogger(__name__)
 
 
 def _private_primary_group(uid: int, gid: int) -> bool:
-    import grp
-    import pwd
+    import grp  # noqa: PLC0415  # PY-IMP-5: POSIX-only module used on the POSIX branch.
+    import pwd  # noqa: PLC0415  # PY-IMP-5: POSIX-only module used on the POSIX branch.
 
     try:
         account = pwd.getpwuid(uid)
@@ -22,13 +24,16 @@ def _private_primary_group(uid: int, gid: int) -> bool:
         return (
             group.gr_name == account.pw_name
             and all(member == account.pw_name for member in group.gr_mem)
-            and all(entry.pw_gid != gid or entry.pw_uid == uid for entry in pwd.getpwall())
+            and all(
+                entry.pw_gid != gid or entry.pw_uid == uid for entry in pwd.getpwall()
+            )
         )
-    except (KeyError, OSError):
+    except KeyError, OSError:
         return False
 
 
 def ensure_safe_parent(path: Path, *, create: bool) -> None:
+    """Validate the path's ancestors and optionally create missing directories."""
     path = path.absolute()
     if ".." in path.parts:
         raise PermissionError("Unsafe private storage path")
@@ -51,9 +56,12 @@ def ensure_safe_parent(path: Path, *, create: bool) -> None:
         # System-owned sticky directories such as /tmp protect each trusted
         # child from replacement by other users. The child is checked next.
         protected_shared = info.st_uid in system_owners and info.st_mode & stat.S_ISVTX
-        if (not stat.S_ISDIR(info.st_mode)
-                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-                or (posix and info.st_uid not in trusted)):
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or getattr(info, "st_file_attributes", 0)
+            & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or (posix and info.st_uid not in trusted)
+        ):
             raise PermissionError("Unsafe private storage parent")
         if not posix or protected_shared:
             continue
@@ -61,17 +69,23 @@ def ensure_safe_parent(path: Path, *, create: bool) -> None:
             raise PermissionError("Unsafe private storage parent")
         if info.st_mode & stat.S_IWGRP:
             if info.st_gid not in private_groups:
-                private_groups[info.st_gid] = _private_primary_group(os.geteuid(), info.st_gid)
+                private_groups[info.st_gid] = _private_primary_group(
+                    os.geteuid(), info.st_gid
+                )
             if not private_groups[info.st_gid]:
                 raise PermissionError("Unsafe private storage parent")
 
 
 def _check_private_entry(info: os.stat_result, *, directory: bool) -> None:
     expected = stat.S_ISDIR if directory else stat.S_ISREG
-    if (not expected(info.st_mode)
-            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-            or (os.name == "posix" and (info.st_uid != os.geteuid()
-                                        or (not directory and info.st_nlink != 1)))):
+    if (
+        not expected(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        or (
+            os.name == "posix"
+            and (info.st_uid != os.geteuid() or (not directory and info.st_nlink != 1))
+        )
+    ):
         raise PermissionError("Unsafe private storage entry")
 
 
@@ -85,6 +99,7 @@ def _secure_fd(fd: int, *, directory: bool, mode: int) -> None:
 
 
 def ensure_private_dir(path: Path, *, create: bool = True) -> None:
+    """Validate a private directory and enforce its permissions."""
     ensure_safe_parent(path, create=create)
     if create:
         path.mkdir(mode=0o700, exist_ok=True)
@@ -99,6 +114,7 @@ def ensure_private_dir(path: Path, *, create: bool = True) -> None:
 
 @contextmanager
 def open_private_file(path: Path) -> Iterator[BinaryIO]:
+    """Open a validated regular file and enforce private permissions."""
     _check_private_entry(path.lstat(), directory=False)
     if os.name == "posix":
         # A type check before open alone cannot prevent a swapped-in FIFO from blocking.
@@ -112,11 +128,13 @@ def open_private_file(path: Path) -> Iterator[BinaryIO]:
 
 
 def read_private_bytes(path: Path, limit: int) -> bytes:
+    """Read up to one byte beyond the limit so callers can detect overflow."""
     with open_private_file(path) as stream:
         return stream.read(limit + 1)
 
 
 def validate_private_file(path: Path) -> None:
+    """Validate an existing private file while allowing a missing file."""
     try:
         with open_private_file(path):
             pass
@@ -124,13 +142,20 @@ def validate_private_file(path: Path) -> None:
         pass
 
 
-def atomic_write_bytes(target: Path, data: bytes, *, mode: int | None = None,
-                       verify: Callable[[Path], None] | None = None) -> None:
+def atomic_write_bytes(
+    target: Path,
+    data: bytes,
+    *,
+    mode: int | None = None,
+    verify: Callable[[Path], None] | None = None,
+) -> None:
+    """Stage and optionally verify bytes before replacing the target."""
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temporary = None
     try:
-        with NamedTemporaryFile(dir=target.parent, prefix=f".{target.name}.",
-                                suffix=".tmp", delete=False) as stream:
+        with NamedTemporaryFile(
+            dir=target.parent, prefix=f".{target.name}.", suffix=".tmp", delete=False
+        ) as stream:
             temporary = Path(stream.name)
             stream.write(data)
             stream.flush()
@@ -145,16 +170,21 @@ def atomic_write_bytes(target: Path, data: bytes, *, mode: int | None = None,
                 if final_mode is not None:
                     os.fchmod(stream.fileno(), final_mode)
                     os.fsync(stream.fileno())
-        fd = (os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
-              if hasattr(os, "O_DIRECTORY") else None)
+        fd = (
+            os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
+            if hasattr(os, "O_DIRECTORY")
+            else None
+        )
         try:
-            os.replace(temporary, target)
+            os.replace(temporary, target)  # noqa: PTH105  # PY-STYLE-8: Keep the existing replacement call at the commit boundary.
             if fd is not None:
                 try:
                     os.fsync(fd)
                 except OSError:
                     # The replacement already committed. Do not report an unchanged target.
-                    log.warning("Could not synchronize the directory after atomic replacement")
+                    log.warning(
+                        "Could not synchronize the directory after atomic replacement"
+                    )
         finally:
             if fd is not None:
                 os.close(fd)

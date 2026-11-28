@@ -1,3 +1,5 @@
+"""English translations for the application."""
+
 STRINGS = {
     "tool.text": "Text",
     "tool.date": "Date",
@@ -67,10 +69,13 @@ STRINGS = {
     "find": "Find…",
     "find_next": "Next match",
     "find_previous": "Previous match",
+    "find_previous_glyph": "↑",
+    "find_next_glyph": "↓",
     "find_hint": "Search document",
     "find_count": "{current} / {total}",
     "find_empty": "No matches",
     "close": "Close",
+    "close_glyph": "×",
     "settings": "Settings",
     "language": "Language",
     "language_en": "English",
@@ -128,6 +133,7 @@ STRINGS = {
     "library.delete_item": "Delete this item from the library?",
     "library.move_to": "Move to person",
     "library.hotkey": "Hotkey",
+    "library.no_hotkey": "—",
     "library.hotkey_hint": "Hotkeys work while the page view has focus.",
     "library.people": "People",
     "library.items": "Signatures and initials",
@@ -153,6 +159,7 @@ STRINGS = {
     "scan.fit": "Fit sheet",
     "scan.reset": "Reset selection",
     "scan.angle": "Straighten",
+    "scan.degrees": "°",
     "scan.background": "Background removal",
     "scan.auto": "Auto",
     "scan.keep": "Keep colour",

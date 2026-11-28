@@ -1,0 +1,32 @@
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize(
+    ("module", "args"),
+    [
+        pytest.param("ruff", ("check",), id="ruff-check"),
+        pytest.param("ruff", ("format", "--check"), id="ruff-format"),
+        pytest.param("mypy", (), id="mypy"),
+    ],
+)
+def test_code_quality(module: str, args: tuple[str, ...]) -> None:
+    if importlib.util.find_spec(module) is None:
+        pytest.skip(
+            f"{module} is missing. Install the dev extra with pip install -e '.[dev]'."
+        )
+    result = subprocess.run(  # noqa: S603  # PY-SEC-2: Tool and arguments are fixed above.
+        [sys.executable, "-m", module, *args, "pdf_signer", "tests"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

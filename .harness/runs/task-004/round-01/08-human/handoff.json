@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-004",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "User decision (user's words, 2026-11-28: keep all behaviour now; rewrite properly in a later, lower-priority task): PY-DEF-2 on core/bake.py:21 and core/whiteout.py:114 -> narrow legacy exceptions (C901, PLR0915 on each definition with the rule ID and reason); do not split these security-sensitive functions in task 004. Add both to the 'Legacy exceptions and follow-ups' table as follow-ups for the later rewrite task (split with a security review). The same applies to any other complexity/size findings in security-sensitive code (whiteout, bake, save, fsutil, library store, paths, password handling): legacy exception plus a table row, no stop. Continue with the remaining packages.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

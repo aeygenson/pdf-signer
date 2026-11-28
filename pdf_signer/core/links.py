@@ -1,3 +1,5 @@
+"""Read PDF link destinations and their clickable regions."""
+
 from dataclasses import dataclass
 from math import isfinite
 
@@ -8,24 +10,34 @@ from .geometry import PageGeometry, Rect
 
 @dataclass(frozen=True)
 class PageLink:
+    """Describe a link hotspot and its optional destination."""
+
     rect: Rect
     address: str | None = None
     destination: int | None = None
 
 
-def read_links(page: pymupdf.Page, geometry: PageGeometry, page_count: int) -> list[PageLink]:
+def read_links(
+    page: pymupdf.Page, geometry: PageGeometry, page_count: int
+) -> list[PageLink]:
+    """Return canonical link hotspots for a page."""
     links = []
     for entry in page.get_links():
         # MuPDF reports link hotspots in rotated display coordinates.
         rect = geometry.rect_to_canonical(tuple(entry["from"]))
         if entry["kind"] == pymupdf.LINK_URI:
             links.append(PageLink(rect, address=entry["uri"]))
-        elif (entry["kind"] in (pymupdf.LINK_GOTO, pymupdf.LINK_NAMED)
-              and 0 <= entry.get("page", -1) < page_count):
+        elif (
+            entry["kind"] in (pymupdf.LINK_GOTO, pymupdf.LINK_NAMED)
+            and 0 <= entry.get("page", -1) < page_count
+        ):
             links.append(PageLink(rect, destination=entry["page"]))
         else:
             links.append(PageLink(rect))
-    annotations = [xref for xref, kind, _ in page.annot_xrefs() if kind == pymupdf.PDF_ANNOT_LINK]
+    annotation_xrefs = page.annot_xrefs()
+    annotations = [
+        xref for xref, kind, _ in annotation_xrefs if kind == pymupdf.PDF_ANNOT_LINK
+    ]
     if len(annotations) > len(links):
         links.extend(_blocked_hotspots(page, annotations))
     return links

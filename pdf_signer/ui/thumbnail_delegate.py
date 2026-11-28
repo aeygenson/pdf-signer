@@ -1,6 +1,13 @@
-from PySide6.QtCore import QRectF, QSize, Qt
+"""Draw page thumbnails and labels in the thumbnail list."""
+
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRectF, QSize, Qt
 from PySide6.QtGui import QPainter, QPen
-from PySide6.QtWidgets import QStyle, QStyledItemDelegate
+from PySide6.QtWidgets import (
+    QListView,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+)
 
 PixmapRole = Qt.ItemDataRole.UserRole + 1
 CurrentRole = Qt.ItemDataRole.UserRole + 2
@@ -8,17 +15,30 @@ TOP_PADDING = 4
 
 
 class ThumbnailDelegate(QStyledItemDelegate):
-    def __init__(self, view) -> None:
+    """Paint and size cells in the page thumbnail list."""
+
+    def __init__(self, view: QListView) -> None:
+        """Associate the delegate with its thumbnail view."""
         super().__init__(view)
         self.view = view
 
     def row_height(self) -> int:
+        """Return the height of one cell including the label."""
         return self.view.iconSize().width() + self.view.fontMetrics().height() + 12
 
-    def sizeHint(self, option, index) -> QSize:
+    def sizeHint(  # noqa: N802  # PY-NAME-6: Qt override.
+        self, _option: QStyleOptionViewItem, _index: QModelIndex | QPersistentModelIndex
+    ) -> QSize:
+        """Return the width and height requested by each thumbnail cell."""
         return QSize(self.view.viewport().width(), self.row_height())
 
-    def paint(self, painter, option, index) -> None:
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        """Paint the thumbnail, page label, and selection indicators."""
         painter.save()
         painter.setClipRect(option.rect)
         cell = QRectF(option.rect)
@@ -45,9 +65,17 @@ class ThumbnailDelegate(QStyledItemDelegate):
         if index.data(CurrentRole):
             painter.setPen(QPen(palette.highlight().color(), 2))
             painter.drawRect(box.adjusted(-1, -1, 1, 1))
-        label = QRectF(cell.left(), box.bottom() + 3, cell.width(), option.fontMetrics.height())
+        label = QRectF(
+            cell.left(), box.bottom() + 3, cell.width(), option.fontMetrics.height()
+        )
         painter.setFont(option.font)
-        painter.setPen((palette.highlightedText() if selected else palette.text()).color())
-        text = option.fontMetrics.elidedText(index.data(), Qt.TextElideMode.ElideRight, int(cell.width()))
-        painter.drawText(label, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, text)
+        painter.setPen(
+            (palette.highlightedText() if selected else palette.text()).color()
+        )
+        text = option.fontMetrics.elidedText(
+            index.data(), Qt.TextElideMode.ElideRight, int(cell.width())
+        )
+        painter.drawText(
+            label, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, text
+        )
         painter.restore()

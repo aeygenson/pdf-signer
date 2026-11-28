@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "task_id": "task-004",
+  "round": 1,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "The pinned tools are working, and three guideline conflicts need a decision to preserve existing behavior.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "modified"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "modified"
+    },
+    {
+      "path": "README.md",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/document.py:122",
+      "description": "FBT001 and FBT002 flag the supported positional dark argument, which the render queue passes positionally; preserve the public signature with a documented exception."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/document.py:58",
+      "description": "The broad handler closes the document and immediately re-raises; recognize this cleanup pattern under PY-ERR-2 to preserve exception coverage and avoid new user-facing output."
+    },
+    {
+      "severity": "medium",
+      "location": "docs/python-guidelines.md:165",
+      "description": "The literal signature saving restriction conflicts with existing signature embedding in saved PDFs; clarify that embedding in user-requested PDF output is allowed."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The decisions define how to apply the guidelines while preserving the approved public interfaces, cleanup behavior, and signed output."
+  }
+}

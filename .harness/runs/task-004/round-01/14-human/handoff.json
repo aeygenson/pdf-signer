@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-004",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "done",
+  "summary": "User live check passed: app opens, signatures present, signing/saving and language switch work as before. User: 'Yes, accept'.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

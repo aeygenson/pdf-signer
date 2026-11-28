@@ -1,3 +1,5 @@
+"""Start the Qt application and open the requested document."""
+
 import sys
 from pathlib import Path
 
@@ -11,14 +13,19 @@ from .ui.main_window import MainWindow
 
 
 def main() -> int:
+    """Initialize the desktop app and return the Qt event loop exit code."""
     app = QApplication(sys.argv[:1])
     app.setApplicationName("pdf-signer")
     app.setDesktopFileName("pdf-signer")
     settings = Settings.load()
-    first_run = settings.language is None
-    if first_run:
-        settings.language = "ru" if QLocale.system().language() == QLocale.Language.Russian else "en"
-    set_language(settings.language)
+    language = settings.language
+    first_run = language is None
+    if language is None:
+        language = (
+            "ru" if QLocale.system().language() == QLocale.Language.Russian else "en"
+        )
+        settings.language = language
+    set_language(language)
     apply_theme(app, settings.theme)
     window = MainWindow(settings)
     window.show()

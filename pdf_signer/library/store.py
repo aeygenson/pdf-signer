@@ -1,139 +1,34 @@
-import json
-import logging
-from dataclasses import asdict, replace
-from datetime import UTC, datetime
-from itertools import islice
-from pathlib import Path
+"""Manage signature library people, items, and shortcuts."""
+
+from dataclasses import replace
 from secrets import token_hex
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import Signal
 
-from ..core.fsutil import (
-    atomic_write_bytes, ensure_private_dir, read_private_bytes,
-    validate_private_file,
+from pdf_signer.core.fsutil import (
+    atomic_write_bytes,
+    ensure_private_dir,
+    read_private_bytes,
 )
-from ..i18n import tr
-from ..paths import library_dir, library_index, signature_dir
-from .imaging import png_info
+from pdf_signer.i18n import tr
+
 from .model import (
-    HOTKEYS, INITIALS, KINDS, MAX_BYTES, MAX_SIDE, MIN_WIDTH, SIGNATURE,
-    LibraryError, LibraryItem, Person, clean_name, defaults, parse_library, valid_id,
+    HOTKEYS,
+    INITIALS,
+    KINDS,
+    MAX_BYTES,
+    LibraryError,
+    LibraryItem,
+    Person,
+    clean_name,
 )
-
-log = logging.getLogger(__name__)
-_INDEX_LIMIT = 2_000_000
+from .storage import LibraryStorage, _created, _size, log
 
 
-def _size(png: bytes) -> tuple[int, int]:
-    if len(png) <= MAX_BYTES and png.startswith(b"\x89PNG\r\n\x1a\n") and len(png) >= 24:
-        w = int.from_bytes(png[16:20], "big")
-        h = int.from_bytes(png[20:24], "big")
-        if MIN_WIDTH <= w <= MAX_SIDE and 1 <= h <= MAX_SIDE and png_info(png) == (w, h, True, True):
-            return w, h
-    raise LibraryError("library.bad_image")
+class Library(LibraryStorage):
+    """Load, recover, and update a signature library."""
 
-
-def _created() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-class Library(QObject):
     changed = Signal()
-
-    def __init__(self, root: Path | None = None) -> None:
-        super().__init__()
-        self._root = (library_dir() if root is None else root).absolute()
-        self._index = library_index(self._root)
-        self._directory = signature_dir(self._root)
-        self._people, self._items, self._extra = defaults(), [], {}
-        self._readonly = False
-        self.open_error: str | None = None
-        self._load()
-
-    def _png(self, item_id: str) -> Path:
-        return self._directory / f"{item_id}.png"
-
-    def _load(self) -> None:
-        try:
-            ensure_private_dir(self._root, create=False)
-            try:
-                ensure_private_dir(self._directory, create=False)
-            except FileNotFoundError:
-                pass
-            else:
-                for path in self._directory.glob("*.png"):
-                    validate_private_file(path)
-            validate_private_file(self._index.with_suffix(".json.bad"))
-            data = read_private_bytes(self._index, _INDEX_LIMIT)
-            if not data:
-                return
-            if len(data) > _INDEX_LIMIT:
-                raise ValueError("Oversized library index")
-            people, items, self._extra, dropped = parse_library(json.loads(data))
-            self._people = people
-            self._items = [item for item in items if self._png(item.id).exists()]
-            if dropped or len(items) != len(self._items):
-                log.warning("Skipped %d invalid library records and %d missing images",
-                            dropped, len(items) - len(self._items))
-        except FileNotFoundError:
-            pass
-        except (ValueError, RecursionError):
-            self._recover()
-        except OSError as error:
-            self._open_failed(error)
-
-    def _open_failed(self, error: OSError) -> None:
-        self._readonly = True
-        self.open_error = "library.open_permissions" if isinstance(error, PermissionError) else "library.open_io"
-        log.warning("Could not open library (%s)", type(error).__name__)
-
-    def _recover(self) -> None:
-        log.warning("Invalid signature library index")
-        try:
-            self._index.replace(self._index.with_suffix(".json.bad"))
-        except OSError as error:
-            self._open_failed(error)
-            return
-        items = []
-        for path in sorted(islice(self._directory.glob("*.png"), 500)):
-            if not valid_id(path.stem):
-                continue
-            try:
-                w, h = _size(read_private_bytes(path, MAX_BYTES))
-            except (LibraryError, OSError):
-                continue
-            items.append(LibraryItem(path.stem, self._people[0].id, SIGNATURE,
-                                     tr("library.recovered", n=len(items) + 1),
-                                     w, h, "scan", None, _created()))
-        try:
-            self._write(self._people, items)
-        except LibraryError:
-            self._readonly = True
-        self._items = items
-
-    def _prepare(self) -> None:
-        if self._readonly:
-            raise LibraryError("library.save_failed")
-        try:
-            ensure_private_dir(self._root)
-            ensure_private_dir(self._directory)
-            validate_private_file(self._index)
-        except PermissionError:
-            self._readonly = True
-            raise
-
-    def _write(self, people: list[Person], items: list[LibraryItem]) -> None:
-        payload = dict(self._extra, version=1, people=[asdict(p) for p in people],
-                       items=[asdict(item) for item in items])
-        data = json.dumps(payload, ensure_ascii=True).encode()
-        if len(data) > _INDEX_LIMIT:
-            raise LibraryError("library.save_failed")
-        try:
-            self._prepare()
-            atomic_write_bytes(self._index, data, mode=0o600)
-        except OSError as error:
-            log.warning("Could not save library (%s)", type(error).__name__)
-            raise LibraryError("library.save_failed") from None
 
     def _commit(self, people: list[Person], items: list[LibraryItem]) -> None:
         if (people, items) != (self._people, self._items):
@@ -149,12 +44,19 @@ class Library(QObject):
             log.warning("Could not remove library image (%s)", type(error).__name__)
 
     def people(self) -> list[Person]:
+        """Return a copy of the people list."""
         return self._people.copy()
 
     def items(self, person_id: str | None = None) -> list[LibraryItem]:
-        return [item for item in self._items if person_id is None or item.person == person_id]
+        """Return all entries or those belonging to one person."""
+        return [
+            item
+            for item in self._items
+            if person_id is None or item.person == person_id
+        ]
 
     def get(self, item_id: str) -> LibraryItem:
+        """Look up a library entry by ID."""
         for item in self._items:
             if item.id == item_id:
                 return item
@@ -167,11 +69,13 @@ class Library(QObject):
         raise LibraryError("library.not_found")
 
     def person_name(self, person: Person) -> str:
+        """Return the display name for a person or built-in group."""
         if person.name is not None:
             return person.name
         return tr("person.wife" if person.role == "wife" else "person.me")
 
     def add_person(self, name: str) -> Person:
+        """Add a person to the library."""
         name = clean_name(name)
         if not name:
             raise LibraryError("library.empty_name")
@@ -182,31 +86,42 @@ class Library(QObject):
         return person
 
     def rename_person(self, person_id: str, name: str) -> None:
+        """Update a person's display name."""
         person = self._person(person_id)
         name = clean_name(name)
         if not name:
             raise LibraryError("library.empty_name")
-        people = [replace(entry, name=name) if entry == person else entry for entry in self._people]
+        people = [
+            replace(entry, name=name) if entry == person else entry
+            for entry in self._people
+        ]
         self._commit(people, self._items)
 
     def delete_person(self, person_id: str) -> list[str]:
+        """Remove a person and return the affected item IDs."""
         person = self._person(person_id)
         if len(self._people) == 1:
             raise LibraryError("library.last_person")
         removed = [item.id for item in self.items(person_id)]
-        self._commit([entry for entry in self._people if entry != person],
-                     [entry for entry in self._items if entry.person != person_id])
+        self._commit(
+            [entry for entry in self._people if entry != person],
+            [entry for entry in self._items if entry.person != person_id],
+        )
         for item_id in removed:
             self._unlink(item_id)
         return removed
 
     def move_person(self, person_id: str, delta: int) -> None:
+        """Move a person by the given offset."""
         people = self.people()
         old = people.index(self._person(person_id))
         people.insert(min(len(people) - 1, max(0, old + delta)), people.pop(old))
         self._commit(people, self._items)
 
-    def add_item(self, person_id: str, kind: str, png: bytes, *, label: str, source: str) -> LibraryItem:
+    def add_item(
+        self, person_id: str, kind: str, png: bytes, *, label: str, source: str
+    ) -> LibraryItem:
+        """Validate and store a new signature or initials entry."""
         person = self._person(person_id)
         if kind not in KINDS or source not in ("typed", "scan"):
             raise LibraryError("library.bad_item")
@@ -220,10 +135,21 @@ class Library(QObject):
         item_id = "s_" + token_hex(8)
         try:
             self._prepare()
-            while self._png(item_id).exists() or any(item.id == item_id for item in self._items):
+            while self._png(item_id).exists() or any(
+                item.id == item_id for item in self._items
+            ):
                 item_id = "s_" + token_hex(8)
-            item = LibraryItem(item_id, person_id, kind, self._label(label, kind, group_count + 1),
-                               width, height, source, key, _created())
+            item = LibraryItem(
+                item_id,
+                person_id,
+                kind,
+                self._label(label, kind, group_count + 1),
+                width,
+                height,
+                source,
+                key,
+                _created(),
+            )
             atomic_write_bytes(self._png(item_id), png, mode=0o600)
         except OSError as error:
             log.warning("Could not write signature PNG (%s)", type(error).__name__)
@@ -236,20 +162,31 @@ class Library(QObject):
         return item
 
     def _label(self, label: str, kind: str, n: int) -> str:
-        key = "library.initials_number" if kind == INITIALS else "library.signature_number"
+        key = (
+            "library.initials_number"
+            if kind == INITIALS
+            else "library.signature_number"
+        )
         return clean_name(label) or tr(key, n=n)
 
     def rename_item(self, item_id: str, label: str) -> None:
+        """Update the display label of an entry."""
         item = self.get(item_id)
         group = self._group(item)
         label = self._label(label, item.kind, group.index(item) + 1)
-        self._commit(self._people, [replace(entry, label=label) if entry == item else entry
-                                    for entry in self._items])
+        self._commit(
+            self._people,
+            [
+                replace(entry, label=label) if entry == item else entry
+                for entry in self._items
+            ],
+        )
 
     def _group(self, item: LibraryItem) -> list[LibraryItem]:
         return [entry for entry in self.items(item.person) if entry.kind == item.kind]
 
     def move_item(self, item_id: str, delta: int) -> None:
+        """Move an entry within its group by the given offset."""
         item = self.get(item_id)
         group = self._group(item)
         old = group.index(item)
@@ -260,23 +197,35 @@ class Library(QObject):
         self._commit(self._people, items)
 
     def assign_person(self, item_id: str, person_id: str) -> None:
+        """Assign an entry to another person."""
         self._person(person_id)
         item = self.get(item_id)
         if item.person != person_id:
-            self._commit(self._people, [entry for entry in self._items if entry != item]
-                         + [replace(item, person=person_id)])
+            self._commit(
+                self._people,
+                [entry for entry in self._items if entry != item]
+                + [replace(item, person=person_id)],
+            )
 
     def set_hotkey(self, item_id: str, key: str | None) -> None:
+        """Assign or clear an entry's keyboard shortcut."""
         item = self.get(item_id)
         if key is not None and key not in HOTKEYS:
             raise LibraryError("library.bad_hotkey")
-        self._commit(self._people, [
-            replace(entry, hotkey=key) if entry == item else
-            replace(entry, hotkey=None) if key is not None and entry.hotkey == key else entry
-            for entry in self._items
-        ])
+        self._commit(
+            self._people,
+            [
+                replace(entry, hotkey=key)
+                if entry == item
+                else replace(entry, hotkey=None)
+                if key is not None and entry.hotkey == key
+                else entry
+                for entry in self._items
+            ],
+        )
 
     def delete_item(self, item_id: str) -> bool:
+        """Delete the entry and its stored image."""
         items = [item for item in self._items if item.id != item_id]
         if len(items) == len(self._items):
             return False
@@ -285,9 +234,15 @@ class Library(QObject):
         return True
 
     def by_hotkey(self, key: str) -> LibraryItem | None:
-        return next((item for item in self._items if item.hotkey == key), None) if key in HOTKEYS else None
+        """Find the entry assigned to a keyboard shortcut."""
+        return (
+            next((item for item in self._items if item.hotkey == key), None)
+            if key in HOTKEYS
+            else None
+        )
 
     def png_bytes(self, item_id: str) -> bytes:
+        """Read the stored PNG for an entry."""
         item = self.get(item_id)
         try:
             ensure_private_dir(self._root, create=False)
@@ -295,6 +250,6 @@ class Library(QObject):
             png = read_private_bytes(self._png(item_id), MAX_BYTES)
             if _size(png) == (item.width, item.height):
                 return png
-        except (OSError, LibraryError):
+        except OSError, LibraryError:
             pass
         raise LibraryError("library.missing_image")

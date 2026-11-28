@@ -2,13 +2,14 @@ from pathlib import Path
 
 import pymupdf
 import pytest
+from conftest import PdfFactory
 from PySide6.QtGui import QFont, QPainter, QPdfWriter
 
 from pdf_signer.core.document import PdfDocument, PdfOpenError
 from pdf_signer.core.geometry import scale_for
 
 
-def test_geometry_and_coordinates(pdf_factory) -> None:
+def test_geometry_and_coordinates(pdf_factory: PdfFactory) -> None:
     path = pdf_factory()
     document = PdfDocument.open(path)
     assert document.page_count == 5
@@ -26,7 +27,7 @@ def test_geometry_and_coordinates(pdf_factory) -> None:
     document.close()
 
 
-def test_search_on_rotated_and_cropped_pages(pdf_factory) -> None:
+def test_search_on_rotated_and_cropped_pages(pdf_factory: PdfFactory) -> None:
     path = pdf_factory()
     document = PdfDocument.open(path)
     hits = document.search("sIGning")
@@ -36,14 +37,15 @@ def test_search_on_rotated_and_cropped_pages(pdf_factory) -> None:
             page = original[hit.page]
             rect = pymupdf.Rect(hit.rects[0])
             assert page.rect.contains(rect * page.rotation_matrix)
-            assert document.geometry(hit.page).rect_to_display(hit.rects[0]) == pytest.approx(
-                tuple(rect * page.rotation_matrix), abs=0.0001
-            )
+            assert document.geometry(hit.page).rect_to_display(
+                hit.rects[0]
+            ) == pytest.approx(tuple(rect * page.rotation_matrix), abs=0.0001)
     assert document.search("absent") == []
     document.close()
 
 
-def test_search_ignores_cyrillic_case(qapp, tmp_path: Path) -> None:
+@pytest.mark.usefixtures("qapp")
+def test_search_ignores_cyrillic_case(tmp_path: Path) -> None:
     path = tmp_path / "cyrillic.pdf"
     writer = QPdfWriter(str(path))
     writer.setResolution(72)
@@ -69,11 +71,15 @@ def test_invalid_file(tmp_path: Path, payload: bytes | None) -> None:
 
 
 @pytest.mark.parametrize("password", ["", "secret"])
-def test_open_password_and_permissions(pdf_factory, password: str) -> None:
-    path = pdf_factory(encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="owner password",
-                       user_pw=password, permissions=0)
+def test_open_password_and_permissions(pdf_factory: PdfFactory, password: str) -> None:
+    path = pdf_factory(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        owner_pw="owner password",
+        user_pw=password,
+        permissions=0,
+    )
     if password:
-        with pytest.raises(PdfOpenError, match="error.password"):
+        with pytest.raises(PdfOpenError, match=r"error.password"):
             PdfDocument.open(path)
     else:
         document = PdfDocument.open(path)

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "task_id": "task-004",
+  "round": 1,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "The approved legacy exceptions are documented, and the remaining core cleanup needs a decision on two security-sensitive functions.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake_image.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/datefmt.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/fonts.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/links.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/overlay.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/pageops.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/undo.py",
+      "action": "modified"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/bake.py:21",
+      "description": "Ruff reports C901 and PLR0915. Preserve the order of whiteout checks and signature embedding with a narrow legacy exception or approve extraction within this security-sensitive code."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/whiteout.py:114",
+      "description": "Ruff reports C901 and PLR0915. Preserve the stream verification sequence with a narrow legacy exception or approve extraction within the whiteout verification code."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The decision authorizes either two scoped suppressions or extraction within the existing security-sensitive functions."
+  }
+}

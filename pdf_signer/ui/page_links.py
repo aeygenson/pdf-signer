@@ -1,23 +1,29 @@
+"""Show and activate PDF links from the page scene."""
+
 from html import escape
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPointF, QUrl
 from PySide6.QtGui import QDesktopServices
 
-from ..core.links import PageLink
-from ..i18n import tr
+from pdf_signer.core.links import PageLink
+from pdf_signer.i18n import tr
 
 if TYPE_CHECKING:
     from .page_view import PageView
 
 
 class PageLinks:
-    def __init__(self, view: "PageView", index: int) -> None:
+    """Resolve links within one displayed PDF page."""
+
+    def __init__(self, view: PageView, index: int) -> None:
+        """Associate the link handler with a view and display page."""
         self.view = view
         self.index = index
         self.links: list[PageLink] | None = None
 
     def at(self, point: QPointF) -> PageLink | None:
+        """Find the page link at the local point."""
         document = self.view.document
         if document is None:
             return None
@@ -32,16 +38,19 @@ class PageLinks:
 
     @staticmethod
     def tooltip(link: PageLink) -> str:
+        """Return the translated hint for the link destination."""
         return f"<qt>{escape(link.address)}</qt>" if link.address else ""
 
     def activate(self, link: PageLink) -> None:
+        """Go to an internal destination or confirm an external link."""
         if link.destination is not None:
             self.view.go_to(link.destination)
             return
         url = QUrl(link.address or "", QUrl.ParsingMode.StrictMode)
         scheme = url.scheme()
-        valid_target = (bool(url.host()) if scheme in ("http", "https")
-                        else scheme == "mailto")
+        valid_target = (
+            bool(url.host()) if scheme in ("http", "https") else scheme == "mailto"
+        )
         if not url.isValid() or not valid_target:
             self.view.link_message.emit(tr("link.blocked"))
         elif not QDesktopServices.openUrl(url):
