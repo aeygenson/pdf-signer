@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Whiteout docs and bilingual UI match the approved narrowed text-and-image removal promise.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-002.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/tools.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
