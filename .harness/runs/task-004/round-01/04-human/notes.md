@@ -1,0 +1,5 @@
+User decision: accept the developer's recommendation on all three points of round-01/03.
+1. PY-DEF-3: keep existing public signatures that take a positional bool (e.g. PdfDocument.render dark); narrow same-line suppression with the rule ID and reason; callers use keywords where the interface allows. New code follows the rule. Record the exception in the guidelines.
+2. PY-ERR-2: allow 'clean up and immediately re-raise' (bare raise) handlers as a named exception to the rule; same-line suppression with the rule ID; document the pattern in the guidelines.
+3. PY-PRJ-4: clarify the rule: embedding a signature in a PDF the user saves is the product's purpose and allowed; the rule forbids standalone signature image files outside the library and any logging of images or full library paths.
+Then continue with steps 2-7 of docs/design/task-004.md, one package at a time, full test suite after each.
