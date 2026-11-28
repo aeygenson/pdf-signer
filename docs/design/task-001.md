@@ -52,6 +52,8 @@ Search: case-insensitive, `page.search_for`, result limit 1000, Esc closes the b
 8. install/uninstall in a temp HOME: listing of files after uninstall equals only the library and (if answered)
    settings; second install is idempotent. If `python3.14` or pip index access is unavailable, report that
    instead of claiming it.
+9. file size: `tests/test_file_size.py` fails if any `.py` in `pdf_signer/` or `tests/` has more than 300
+   lines (A§11); all task-1 files pass it.
 Manual (developer records how): the app starts with a generated 120-page PDF and a rotated-page PDF,
 search finds text (offscreen screenshot via `widget.grab()` is acceptable evidence).
 User check: open a real PDF on Wayland/KDE, switch language and theme, Ctrl+wheel zoom on a HiDPI screen.
