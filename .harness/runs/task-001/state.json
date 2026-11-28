@@ -4,7 +4,9 @@
   "round": 4,
   "max_rounds": 5,
   "stage": {
-    "working": "architect"
+    "waiting_for_human": {
+      "stopped_by_lisa": "architect"
+    }
   },
   "architect_job": "review"
 }
