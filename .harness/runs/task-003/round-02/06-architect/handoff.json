@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "HEIC/HEIF/AVIF import matches the user's decision: pinned codecs, optional and read-only, licences recorded, tests present.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/library/scan_source.py",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "THIRD_PARTY.md",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_scan_heif.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
