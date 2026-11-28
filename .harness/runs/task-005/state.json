@@ -1,9 +1,13 @@
 {
   "task_id": "task-005",
   "workflow": "task",
-  "round": 1,
+  "round": 2,
   "max_rounds": 5,
   "stage": {
-    "working": "security"
+    "working": "developer"
+  },
+  "architect_job": "final_review",
+  "rejected_in_a_row": {
+    "security": 1
   }
 }
