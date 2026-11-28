@@ -1,0 +1,29 @@
+{
+  "harness_version": "0.10.0",
+  "role": "architect",
+  "agent": "claude",
+  "agent_version": "2.1.330",
+  "model": null,
+  "effort": null,
+  "skills": [
+    {
+      "name": "common",
+      "fingerprint": "d3e97ce562d327c5"
+    },
+    {
+      "name": "architect",
+      "fingerprint": "7c835c39a0c57ca9"
+    },
+    {
+      "name": "agent-claude",
+      "fingerprint": "c8df22cbe169a174"
+    },
+    {
+      "name": "python-guidelines",
+      "fingerprint": "1800d9c4439142d0"
+    }
+  ],
+  "mcp": [],
+  "plugins": [],
+  "prompt": "261091ad9bb0a69c"
+}
