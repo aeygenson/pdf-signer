@@ -8,6 +8,7 @@ from PySide6.QtCore import QMimeData, QObject, Qt, QThreadPool, QUrl, Slot
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox
 
 from pdf_signer.core.share import ShareResult, ShareService, ShareTarget
+from pdf_signer.core.share.saved_file import SavedFile
 from pdf_signer.i18n import tr
 
 from .share_worker import ShareWorker
@@ -27,6 +28,7 @@ class Sharing(QObject):
         self._busy = False
         self._menu_open = False
         self._path: Path | None = None
+        self._saved_file: SavedFile | None = None
         self._action = window._action("share", self.start)
         window.file_menu.insertAction(window.recent_menu.menuAction(), self._action)
         window.toolbar.insertAction(window.file_slot, self._action)
@@ -56,6 +58,8 @@ class Sharing(QObject):
                 self._idle()
                 return
         self._path = path.absolute()
+        document = window.document
+        self._saved_file = document.saved_file if document is not None else None
         worker = ShareWorker(self.service)
         worker.signals.targets_ready.connect(
             self._show_menu, Qt.ConnectionType.QueuedConnection
@@ -164,12 +168,20 @@ class Sharing(QObject):
         if not self.window.pages.editing_overlay.finish_text(commit=True):
             return
         path = self._path
-        if path is None or path != self._current_path():
+        saved_file = self._saved_file
+        document = self.window.document
+        if (
+            path is None
+            or path != self._current_path()
+            or saved_file is None
+            or document is None
+            or saved_file != document.saved_file
+        ):
             self.window._open_error("share.error.file")
             return
         self._busy = True
         self.refresh()
-        worker = ShareWorker.share(self.service, target_id, path, choice)
+        worker = ShareWorker.share(self.service, target_id, path, choice, saved_file)
         worker.signals.share_done.connect(
             self._done, Qt.ConnectionType.QueuedConnection
         )
@@ -182,6 +194,12 @@ class Sharing(QObject):
             self.window._open_error(result.error_key or "share.error.failed")
             return
         if result.copy_file and self._path is not None:
+            if (
+                self._saved_file is None
+                or SavedFile.read(self._path) != self._saved_file
+            ):
+                self.window._open_error("share.error.file")
+                return
             url = QUrl.fromLocalFile(str(self._path))
             mime = QMimeData()
             mime.setUrls([url])

@@ -1,6 +1,7 @@
 """Resolve the system's default attachment-capable mail handler."""
 
 import configparser
+import os
 import re
 import shlex
 from dataclasses import dataclass
@@ -9,6 +10,7 @@ from typing import Final
 from urllib.parse import quote
 
 from .linux_env import LinuxEnv
+from .runner import LaunchStatus
 
 _BROWSERS: Final = frozenset(
     {
@@ -33,9 +35,10 @@ _FLATPAK_COMPOSERS: Final = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class MailHandler:
-    """Describe an attachment-capable default and its optional compose prefix."""
+    """Describe a default with a pinned xdg-email route or compose prefix."""
 
     compose: tuple[str, ...] = ()
+    mailer: str | None = None
 
 
 class _DesktopParser(configparser.ConfigParser):
@@ -118,10 +121,22 @@ def default_mail(env: LinuxEnv) -> MailHandler | None:
         or any(Path(arg).name.lower() in _BROWSERS for arg in argv)
     ):
         return None
-    if not env.which(argv[0]):
+    program = env.which(argv[0])
+    if program is None:
         return None
     compose = _compose_prefix(argv)
-    return MailHandler(compose) if compose or env.which("xdg-email") else None
+    if compose:
+        return MailHandler(compose=compose)
+    # xdg-email evaluates MAILER as a shell fragment and splits it on colons.
+    # Only bind simple native URI handlers with a literal executable path.
+    if (
+        argv[1:] not in (["%u"], ["%U"])
+        or Path(program).name not in {"kmail", "evolution"}
+        or not re.fullmatch(r"/[A-Za-z0-9_./+-]+", program)
+        or not env.which("xdg-email")
+    ):
+        return None
+    return MailHandler(mailer=program)
 
 
 def mail_command(handler: MailHandler, path: Path) -> list[str]:
@@ -136,3 +151,11 @@ def mail_command(handler: MailHandler, path: Path) -> list[str]:
             f"subject={subject},attachment='{path.as_uri()}'",
         ]
     return ["xdg-email", "--utf8", "--subject", path.name, "--attach", str(path)]
+
+
+def launch_mail(env: LinuxEnv, handler: MailHandler, path: Path) -> LaunchStatus:
+    """Prevent xdg-email from substituting an environment or desktop profile."""
+    command = mail_command(handler, path)
+    if handler.mailer is None:
+        return env.launch(command)
+    return env.launch(command, env={**os.environ, "MAILER": handler.mailer})

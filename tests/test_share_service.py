@@ -72,3 +72,18 @@ def test_share_validates_file_and_choice_and_redacts_errors(
         assert service.share("test", path, "two").error_key == "share.error.failed"
     assert "target=test ok=False" in caplog.text
     assert str(path) not in caplog.text
+
+
+def test_share_revalidates_after_target_discovery(tmp_path: Path) -> None:
+    path = tmp_path / "original.pdf"
+    path.touch()
+    replacement = tmp_path / "replacement.pdf"
+    replacement.write_bytes(b"different file")
+
+    class ReplacingBackend(Backend):
+        def targets(self) -> list[ShareTarget]:
+            replacement.replace(path)
+            return super().targets()
+
+    service = ShareService(ReplacingBackend())
+    assert service.share("test", path, "two").error_key == "share.error.file"

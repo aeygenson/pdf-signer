@@ -1,7 +1,7 @@
 """Provide injectable local environment probes for Linux sharing."""
 
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from shutil import which
@@ -18,13 +18,23 @@ class HelperRunner(Protocol):
         ...
 
 
+class DesktopLauncher(Protocol):
+    """Launch a desktop application with an optional explicit environment."""
+
+    def __call__(
+        self, argv: Sequence[str], *, env: Mapping[str, str] | None = None
+    ) -> LaunchStatus:
+        """Return the immediate launch outcome."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class LinuxEnv:
     """Supply local process and filesystem probes."""
 
     which: Callable[[str], str | None]
     run: HelperRunner
-    launch: Callable[[Sequence[str]], LaunchStatus]
+    launch: DesktopLauncher
     data_dirs: tuple[Path, ...]
     home: Path
 

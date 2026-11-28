@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -20,6 +20,7 @@ class Desktop:
         self.status = LaunchStatus.STARTED
         self.calls: list[tuple[list[str], float]] = []
         self.launches: list[list[str]] = []
+        self.mailer: str | None = None
         self.service = ShareService(
             LinuxBackend(
                 LinuxEnv(self.programs.get, self.run, self.launch, (root,), root)
@@ -34,8 +35,11 @@ class Desktop:
             return self.phones
         return self.show
 
-    def launch(self, argv: Sequence[str]) -> LaunchStatus:
+    def launch(
+        self, argv: Sequence[str], *, env: Mapping[str, str] | None = None
+    ) -> LaunchStatus:
         self.launches.append(list(argv))
+        self.mailer = env.get("MAILER") if env is not None else None
         return self.status
 
     def handler(self, desktop_id: str, command: str, extra: str = "") -> None:
@@ -108,6 +112,20 @@ def test_default_mail_uses_xdg_email(
     assert desktop.launches == [
         ["xdg-email", "--utf8", "--subject", filename, "--attach", str(path)]
     ]
+    assert desktop.mailer == f"/usr/bin/{client}"
+
+
+def test_unverified_attachment_route_offers_webmail_fallback(desktop: Desktop) -> None:
+    desktop.programs.update(
+        {"xdg-email": "/usr/bin/xdg-email", "mail": "/usr/bin/mail"}
+    )
+    desktop.handler("mail.desktop", "mail %u", "Categories=Email;\n")
+    targets = desktop.service.targets(refresh=True)
+    assert [target.id for target in targets] == [
+        TargetId.SHOW_IN_FOLDER,
+        TargetId.COPY_FILE,
+    ]
+    assert {target.hint_key for target in targets} == {"share.hint.webmail"}
 
 
 @pytest.mark.parametrize(

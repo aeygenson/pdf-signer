@@ -8,6 +8,7 @@ from time import monotonic
 
 from .linux import LinuxBackend
 from .model import ShareBackend, ShareResult, ShareTarget, TargetId
+from .saved_file import SavedFile
 
 _log = logging.getLogger(__name__)
 
@@ -53,18 +54,19 @@ class ShareService:
         return self._targets.copy()
 
     def share(
-        self, target_id: str, path: Path, choice: str | None = None
+        self,
+        target_id: str,
+        path: Path,
+        choice: str | None = None,
+        *,
+        saved_file: SavedFile | None = None,
     ) -> ShareResult:
         """Validate a saved file and dispatch its requested share action."""
-        try:
-            path = path.resolve()
-            exists = path.is_file()
-        except OSError, ValueError:
-            exists = False
-        if not exists:
+        current = SavedFile.read(path)
+        if current is None or (saved_file is not None and current != saved_file):
             return ShareResult(ok=False, error_key="share.error.file")
         try:
-            result = self._dispatch(target_id, path, choice)
+            result = self._dispatch(target_id, path, choice, current)
         except Exception:  # noqa: BLE001  # PY-ERR-2: Guard the backend at the share worker boundary.
             # Backend exceptions can contain paths and full argument lists.
             _log.exception("Share backend failed", exc_info=False)
@@ -72,7 +74,9 @@ class ShareService:
         _log.info("share target=%s ok=%s", target_id, result.ok)
         return result
 
-    def _dispatch(self, target_id: str, path: Path, choice: str | None) -> ShareResult:
+    def _dispatch(
+        self, target_id: str, path: Path, choice: str | None, saved_file: SavedFile
+    ) -> ShareResult:
         target = next(
             (target for target in self.targets(refresh=True) if target.id == target_id),
             None,
@@ -85,6 +89,8 @@ class ShareService:
             valid = any(option.id == choice for option in target.choices)
         if not valid:
             return ShareResult(ok=False, error_key="share.error.unavailable")
+        if SavedFile.read(path) != saved_file:
+            return ShareResult(ok=False, error_key="share.error.file")
         if target_id == TargetId.COPY_FILE:
             return ShareResult(
                 ok=True, copy_file=True, notice_key="share.notice.copied"
@@ -92,4 +98,4 @@ class ShareService:
         backend = self._backend
         if backend is None:
             return ShareResult(ok=False, error_key="share.error.unavailable")
-        return backend.share(target_id, path, choice)
+        return backend.share(target_id, saved_file.path, choice)

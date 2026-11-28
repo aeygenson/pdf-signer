@@ -208,3 +208,34 @@ def test_pending_edit_after_discovery_prevents_share(
     assert not backend.calls
     assert not window.undo_stack.isClean()
     window.undo_stack.setClean()
+
+
+@pytest.mark.parametrize("replace_before_menu", [True, False])
+def test_replaced_saved_path_is_rejected(
+    window: MainWindow,
+    qtbot: QtBot,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    replace_before_menu: bool,
+) -> None:
+    path = tmp_path / "signed.pdf"
+    with pymupdf.open() as pdf:
+        pdf.new_page()
+        pdf.save(path)
+    assert window.open_pdf(path)
+    replacement = tmp_path / "replacement.pdf"
+    replacement.write_bytes(b"different file")
+    backend = Backend()
+    window.editing.sharing.service = ShareService(backend)
+    errors: list[str] = []
+    monkeypatch.setattr(window, "_open_error", errors.append)
+    if replace_before_menu:
+        replacement.replace(path)
+    menu = _open_menu(window, qtbot)
+    if not replace_before_menu:
+        replacement.replace(path)
+    _pick(menu, _find(menu, "share.mail"), qtbot)
+    qtbot.waitUntil(window.actions["share"].isEnabled)
+    assert not backend.calls
+    assert errors == ["share.error.file"]

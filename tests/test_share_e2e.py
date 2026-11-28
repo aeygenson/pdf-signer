@@ -59,6 +59,22 @@ def test_real_processes_receive_exact_argv(
     assert argv[1:] == ["--utf8", "--subject", name, "--attach", str(path)]
 
 
+def test_mail_helper_cannot_use_conflicting_environment(
+    fake_desktop: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MAILER", "thunderbird")
+    monkeypatch.setenv("KDE_SESSION_VERSION", "6")
+    _fake(
+        fake_desktop,
+        "xdg-email",
+        '#!/bin/sh\n[ "$MAILER" = "$EXPECTED_MAILER" ]\n',
+    )
+    monkeypatch.setenv("EXPECTED_MAILER", str(fake_desktop / "kmail"))
+    path = tmp_path / "signed.pdf"
+    path.touch()
+    assert ShareService().share(TargetId.MAIL, path).ok
+
+
 def test_failing_launcher_reports_error_and_hanging_one_does_not_block(
     fake_desktop: Path,
     tmp_path: Path,

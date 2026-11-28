@@ -4,7 +4,7 @@ from pathlib import Path
 
 from .linux_env import LinuxEnv, system_env
 from .linux_files import show_in_folder, whatsapp_web
-from .linux_mail import MailHandler, default_mail, mail_command
+from .linux_mail import MailHandler, default_mail, launch_mail
 from .linux_phone import phone_choices, send_to_phone
 from .linux_telegram import telegram_command, telegram_prefix
 from .model import ShareResult, ShareTarget, TargetId
@@ -66,11 +66,11 @@ class LinuxBackend:
             if device in self._phones and device is not None:
                 return send_to_phone(env, path, device)
         if target_id == TargetId.MAIL and self._mail is not None:
-            command = mail_command(self._mail, path)
+            status = launch_mail(env, self._mail, path)
         elif target_id == TargetId.TELEGRAM and self._telegram:
-            command = telegram_command(self._telegram, path)
+            status = env.launch(telegram_command(self._telegram, path))
         else:
             return ShareResult(ok=False, error_key="share.error.unavailable")
-        if env.launch(command) == LaunchStatus.STARTED:
+        if status == LaunchStatus.STARTED:
             return ShareResult(ok=True)
         return ShareResult(ok=False, error_key="share.error.failed")

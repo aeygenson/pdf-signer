@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "task_id": "task-005",
+  "round": 2,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Mail routing is pinned and pre-dispatch replacements are rejected, but securing delayed reads requires a design decision.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/linux.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_env.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_mail.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/saved_file.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/share_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/share_worker.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_e2e.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_linux.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_service.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_ui.py",
+      "action": "modified"
+    },
+    {
+      "path": ".harness/runs/task-005/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-005/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/share/service.py:92",
+      "description": "A consumer can read a different file if the approved original pathname is replaced after Share's final identity check. A fake backend reproduced the delayed read. Securing it requires an approved snapshot handoff or refusal policy (PY-SEC-2)."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "Specify the approved file handoff, including snapshot lifetime and confinement if snapshots are allowed."
+  }
+}

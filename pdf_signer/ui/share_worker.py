@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QRunnable, Signal
 
 from pdf_signer.core.share import ShareResult, ShareService
+from pdf_signer.core.share.saved_file import SavedFile
 
 _log = logging.getLogger(__name__)
 
@@ -30,11 +31,16 @@ class ShareWorker(QRunnable):
 
     @classmethod
     def share(
-        cls, service: ShareService, target_id: str, path: Path, choice: str | None
+        cls,
+        service: ShareService,
+        target_id: str,
+        path: Path,
+        choice: str | None,
+        saved_file: SavedFile,
     ) -> ShareWorker:
         """Prepare a job to share a saved file."""
         worker = cls(service)
-        worker._operation = partial(worker._share, target_id, path, choice)
+        worker._operation = partial(worker._share, target_id, path, choice, saved_file)
         return worker
 
     def run(self) -> None:
@@ -49,9 +55,11 @@ class ShareWorker(QRunnable):
             targets = []
         self.signals.targets_ready.emit(targets)
 
-    def _share(self, target_id: str, path: Path, choice: str | None) -> None:
+    def _share(
+        self, target_id: str, path: Path, choice: str | None, saved_file: SavedFile
+    ) -> None:
         try:
-            result = self._service.share(target_id, path, choice)
+            result = self._service.share(target_id, path, choice, saved_file=saved_file)
         except Exception:  # noqa: BLE001  # PY-ERR-2: Recover at the worker boundary.
             _log.exception("Share worker failed", exc_info=False)
             result = ShareResult(ok=False, error_key="share.error.failed")

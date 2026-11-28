@@ -1,7 +1,7 @@
 """Run desktop helpers and detach GUI launchers from the application."""
 
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from tempfile import TemporaryFile
@@ -50,7 +50,9 @@ def run(argv: Sequence[str], *, timeout: float = 2.0) -> RunResult:
     return RunResult(code, data.decode("utf-8", errors="replace"))
 
 
-def launch(argv: Sequence[str], *, grace: float = 2.0) -> LaunchStatus:
+def launch(
+    argv: Sequence[str], *, grace: float = 2.0, env: Mapping[str, str] | None = None
+) -> LaunchStatus:
     """Detect immediate failure and leave long-running GUI processes alive."""
     try:
         process = subprocess.Popen(  # noqa: S603  # PY-SEC-2: Backend supplies an argument list without a shell.
@@ -61,6 +63,7 @@ def launch(argv: Sequence[str], *, grace: float = 2.0) -> LaunchStatus:
             stderr=subprocess.DEVNULL,
             close_fds=True,
             start_new_session=True,
+            env=env,
         )
     except FileNotFoundError:
         return LaunchStatus.NOT_FOUND
