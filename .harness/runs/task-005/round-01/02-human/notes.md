@@ -1,0 +1,9 @@
+Design approved by the user, with one addition about Mail on KDE (checked by the orchestrator on the user's machine, 2026-11-28):
+
+Facts: KDE Plasma 6 (KDE_SESSION_VERSION=6). /usr/bin/xdg-email open_kde() reads ~/.config/emaildefaults [Defaults] Profile; here Profile is EMPTY ([PROFILE_Default] EmailClient=/usr/bin/snap), so xdg-email does NOT take its Thunderbird branch (run_thunderbird, which uses `thunderbird -compose "...attachment=..."`) and instead runs `kde-open "mailto:?subject=...&attach=file://..."`. The mailto handler is thunderbird_thunderbird.desktop (snap). Thunderbird is known to ignore attachment parameters in mailto URLs, so the PDF would likely open WITHOUT the attachment.
+
+Required:
+1. In step 2, verify on this machine what `xdg-email --utf8 --subject N --attach P` really does (XDG_UTILS_DEBUG_LEVEL=3 shows the command; do not send anything). Record the result in notes.
+2. Mail strategy (the user's rule "always the default mail program" stays): resolve the default mailto handler as designed. If the handler is Thunderbird/Icedove/Betterbird (deb, snap or flatpak - from the desktop entry's Exec), launch THAT program with its compose syntax, the same way xdg-email's own run_thunderbird does: [<exec from the desktop entry>, "-compose", "subject='<N>',attachment='<file URI>'"] (escape per Thunderbird's compose-argument rules; the file URI from Path.as_uri(); test names with quotes, commas, Cyrillic). For any other default app, use xdg-email --attach. This is allowed by the user (it follows the default program, never a hard-coded one).
+3. Tests for both paths; the live check confirms the PDF is attached in Thunderbird.
+Everything else as designed.

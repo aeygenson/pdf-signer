@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-005",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Design approved by the user, with one addition about Mail on KDE (checked by the orchestrator on the user's machine, 2026-11-28):",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
