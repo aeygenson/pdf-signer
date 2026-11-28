@@ -1,13 +1,18 @@
 from contextlib import contextmanager
 from io import BytesIO
+from math import ceil, floor
 from pathlib import Path
 from stat import S_ISREG
 
 import pymupdf
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QImage, QImageReader, QPainter
 
+from ..core.document import PdfDocument
+from ..core.geometry import Rect
+
 _PIXEL_LIMIT = 80_000_000
+_DOCUMENT_SELECTION_LIMIT = 25_000_000
 _INPUT_LIMIT = 64 * 1024 * 1024
 _HEIF_EXTENSIONS = {"heic", "heif"}
 
@@ -95,6 +100,46 @@ def load_sheet(path: Path, page: int = 0) -> QImage:
         if codec:
             return _opaque_sheet(_phone_sheet(path, codec))
     return _opaque_sheet(_qt_sheet(path))
+
+
+class OpenDocumentSheet:
+    """Render the authenticated document in display coordinates."""
+
+    def __init__(self, document: PdfDocument) -> None:
+        self.document = document
+
+    def _preview_scale(self, index: int) -> float:
+        return min(200 / 72, 3000 / max(self.document.geometry(index).display_size))
+
+    def _render(self, index: int, scale: float, *, clip: Rect | None = None) -> QImage:
+        try:
+            return _opaque_sheet(self.document.render(index, scale, clip=clip))
+        except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase):
+            raise ScanError("scan.bad_image") from None
+        except MemoryError:
+            raise ScanError("scan.too_large") from None
+
+    def preview(self, index: int) -> QImage:
+        return self._render(index, self._preview_scale(index))
+
+    def selection(self, index: int, rect: QRectF) -> tuple[QImage, QRectF]:
+        preview_scale = self._preview_scale(index)
+        width, height = self.document.geometry(index).display_size
+        region = QRectF(rect.x() / preview_scale, rect.y() / preview_scale,
+                        rect.width() / preview_scale, rect.height() / preview_scale)
+        region = region.intersected(QRectF(0, 0, width, height))
+        if region.isEmpty():
+            raise ScanError("scan.no_ink")
+        scale = 300 / 72
+        # Snap the clip origin to the render grid so the selection keeps its exact position.
+        left, top = floor(region.left() * scale), floor(region.top() * scale)
+        right, bottom = ceil(region.right() * scale), ceil(region.bottom() * scale)
+        if (right - left) * (bottom - top) > _DOCUMENT_SELECTION_LIMIT:
+            raise ScanError("scan.too_large")
+        clip = (left / scale, top / scale, right / scale, bottom / scale)
+        sheet = self._render(index, scale, clip=clip)
+        return sheet, QRectF(region.x() * scale - left, region.y() * scale - top,
+                             region.width() * scale, region.height() * scale)
 
 
 def _phone_sheet(path: Path, codec: str) -> QImage:

@@ -18,9 +18,10 @@ _ID = Qt.ItemDataRole.UserRole
 
 
 class LibraryDialog(QDialog):
-    def __init__(self, library: Library, parent=None) -> None:
+    def __init__(self, library: Library, parent=None, *, cut_from_document: Callable | None = None) -> None:
         super().__init__(parent)
         self.library = library
+        self._cut_from_document = cut_from_document
         self.thumbs = ThumbCache(library)
         self.people = QListWidget()
         self.items = QListWidget()
@@ -42,6 +43,9 @@ class LibraryDialog(QDialog):
         items_layout.addWidget(self.items_label)
         items_layout.addWidget(self.items)
         items_layout.addLayout(self._row(("typed.open", self.create_typed), ("scan.title", self.create_scan)))
+        cutout = self._row(("scan.from_document", self.create_document_cutout))
+        cutout.itemAt(0).widget().setEnabled(cut_from_document is not None)
+        items_layout.addLayout(cutout)
         items_layout.addLayout(self._row(
             ("library.rename", self.rename_item), ("library.delete", self.delete_item),
             ("library.up", lambda: self.move_item(-1)), ("library.down", lambda: self.move_item(1))))
@@ -165,6 +169,10 @@ class LibraryDialog(QDialog):
             dialog = ScanDialog(self.library, selected, self)
             dialog.exec()
             dialog.deleteLater()
+
+    def create_document_cutout(self) -> None:
+        if self._cut_from_document is not None and (selected := self.person_id()):
+            self._cut_from_document(self, selected)
 
     def delete_item(self) -> None:
         if (selected := self._selected(self.items)) and confirm_delete(self, tr("library.delete_item")):

@@ -7,11 +7,12 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QMessageBox, QPushButton, QRadioButton, QScrollArea, QSlider, QSpinBox, QVBoxLayout,
 )
 
+from ..core.document import PdfDocument
 from ..i18n import tr, translator
 from ..library.from_scan import Cutout, cut_png
 from ..library.imaging import ink_image
 from ..library.model import INITIALS, SIGNATURE, LibraryError, clean_name
-from ..library.scan_source import ScanError, image_file_patterns, load_sheet, pdf_page_count
+from ..library.scan_source import OpenDocumentSheet, ScanError, image_file_patterns, load_sheet, pdf_page_count
 from ..library.store import Library
 from .scan_preview import ScanPreview
 from .scan_view import ScanView
@@ -22,6 +23,7 @@ class ScanDialog(QDialog):
         super().__init__(parent)
         self.library = library
         self._path: Path | None = None
+        self._document_sheet: OpenDocumentSheet | None = None
         self._page = 0
         self._added = 0
         self._cut: Cutout | None = None
@@ -171,20 +173,38 @@ class ScanDialog(QDialog):
         except ScanError as error:
             self.warn(error.key)
             return
-        self._path, self._page = path, 0
+        self._path, self._document_sheet = path, None
+        self._set_source(sheet, count, 0)
+
+    def open_document(self, document: PdfDocument, index: int) -> bool:
+        source = OpenDocumentSheet(document)
+        try:
+            sheet = source.preview(index)
+        except ScanError as error:
+            self.warn(error.key)
+            return False
+        self._path, self._document_sheet = None, source
+        self._set_source(sheet, document.page_count, index)
+        return True
+
+    def _set_source(self, sheet: QImage, count: int, index: int) -> None:
+        self._page = index
         with QSignalBlocker(self.page):
             self.page.setRange(1, count)
-            self.page.setValue(1)
+            self.page.setValue(index + 1)
         self.page.setVisible(count > 1)
         self.page_label.setVisible(count > 1)
         self.view.set_sheet(sheet)
         self.fit()
 
     def change_page(self, value: int) -> None:
-        if self._path is None:
-            return
         try:
-            sheet = load_sheet(self._path, value - 1)
+            if self._document_sheet is not None:
+                sheet = self._document_sheet.preview(value - 1)
+            elif self._path is not None:
+                sheet = load_sheet(self._path, value - 1)
+            else:
+                return
         except ScanError as error:
             with QSignalBlocker(self.page):
                 self.page.setValue(self._page + 1)
@@ -249,7 +269,10 @@ class ScanDialog(QDialog):
         if not self.add_button.isEnabled():
             return
         try:
-            png = cut_png(self.view.sheet, self.view.selection, self.angle.value(), self.sensitivity.value(), self._ink())
+            sheet, rect = self.view.sheet, self.view.selection
+            if self._document_sheet is not None:
+                sheet, rect = self._document_sheet.selection(self._page, rect)
+            png = cut_png(sheet, rect, self.angle.value(), self.sensitivity.value(), self._ink())
             if png is None:
                 raise ScanError("scan.no_ink")
             kind = INITIALS if self.kind.checkedId() == 1 else SIGNATURE

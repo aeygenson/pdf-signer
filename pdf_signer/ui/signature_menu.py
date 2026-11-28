@@ -8,6 +8,7 @@ from ..i18n import tr
 from ..library.model import INITIALS, KINDS, LibraryItem
 from ..library.store import Library
 from .library_dialog import LibraryDialog
+from .scan_dialog import ScanDialog
 from .signature_paint import ThumbCache
 from .signature_tool import SignatureTool
 
@@ -103,8 +104,18 @@ class SignatureMenu:
         library.changed.connect(self.rebuild)
 
     def manage(self) -> None:
-        dialog = LibraryDialog(self.library, self.window)
+        cutout = self.cut_from_document if self.window.document is not None else None
+        dialog = LibraryDialog(self.library, self.window, cut_from_document=cutout)
         dialog.exec()
+        dialog.deleteLater()
+
+    def cut_from_document(self, parent, person_id: str | None) -> None:
+        document = self.window.document
+        if document is None or person_id is None:
+            return
+        dialog = ScanDialog(self.library, person_id, parent)
+        if dialog.open_document(document, self.window.pages.current_page):
+            dialog.exec()
         dialog.deleteLater()
 
     def retranslate(self) -> None:
@@ -123,7 +134,12 @@ class SignatureMenu:
                 for item in (entry for entry in items if entry.kind == kind):
                     self._add(item)
         self.menu.addSeparator()
+        action = self.menu.addAction(tr("scan.from_document"), self.cut_from_menu)
+        action.setEnabled(self.window.document is not None)
         self.menu.addAction(tr("library.manage"), self.manage)
+
+    def cut_from_menu(self) -> None:
+        self.cut_from_document(self.window, self.library.people()[0].id)
 
     def _add(self, item: LibraryItem) -> None:
         action = QWidgetAction(self.menu)
