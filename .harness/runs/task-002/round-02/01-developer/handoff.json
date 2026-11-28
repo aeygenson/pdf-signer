@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Blocked saves that retain covered image data and made decrypted saves private on POSIX.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_adversarial_bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_password_pdf.py",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

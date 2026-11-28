@@ -24,6 +24,7 @@ STRINGS = {
     "save.failed": "Could not save the PDF.",
     "save.verify": "Could not verify the saved PDF.",
     "save.pending_redactions": "A page with whiteout already has unapplied PDF redactions. Remove the whiteout from that page to save.",
+    "save.retained_image": "Could not save safely because the PDF still contains an original image covered by a whiteout.",
     "save.reload_failed": "The PDF was saved, but could not be reopened. Your edits are still open.",
     "save.done": "PDF saved.",
     "save.unsaved": "Save your changes before continuing?",

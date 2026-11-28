@@ -5,6 +5,7 @@ import pytest
 from pdf_signer.core.bake import bake
 from pdf_signer.core.document import PdfDocument, PdfPasswordError
 from pdf_signer.core.overlay import Kind, OverlayItem, text_size
+from pdf_signer.core.save import SaveError
 
 
 def make(path, pages=2):
@@ -89,3 +90,30 @@ def test_password_not_kept_on_document(tmp_path):
     for value in vars(document).values():
         assert "uniquepw123" not in repr(value)
     document.close()
+
+
+@pytest.mark.parametrize("keep_shared_page", [True, False])
+def test_whiteout_does_not_export_original_shared_bitmap(keep_shared_page):
+    with pymupdf.open() as source:
+        page = source.new_page(width=100, height=100)
+        page.draw_rect((0, 50, 100, 100), fill=(0, 0, 0), width=0)
+        original = page.get_pixmap()
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=100, height=100)
+        xref = page.insert_image(page.rect, pixmap=original)
+        other = pdf.new_page(width=100, height=100)
+        other.insert_image((0, 50, 100, 150), xref=xref)
+        document = PdfDocument(pdf)
+        if not keep_shared_page:
+            document.delete(1)
+        whiteout = OverlayItem(1, Kind.WHITEOUT, 0, (0, 48, 100, 100))
+        try:
+            data = bake(document, [whiteout])
+        except SaveError as error:
+            assert keep_shared_page and error.key == "save.retained_image"
+            return
+    with pymupdf.open("pdf", data) as saved:
+        assert all(min(page.get_pixmap().samples) == 255 for page in saved)
+        for xref in range(1, saved.xref_length()):
+            if saved.xref_get_key(xref, "Subtype") == ("name", "/Image"):
+                assert pymupdf.Pixmap(saved, xref).samples != original.samples

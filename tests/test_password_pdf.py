@@ -1,7 +1,11 @@
+import os
+import stat
+
 import pymupdf
 import pytest
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
+from pdf_signer.core import save
 from pdf_signer.core.document import PdfDocument, PdfPasswordError
 from pdf_signer.i18n import tr
 from pdf_signer.settings import Settings
@@ -90,3 +94,36 @@ def test_permission_only_opens_without_prompt_and_saves_plain(window, tmp_path, 
     assert not window.document.was_encrypted
     assert_unencrypted(source)
     assert window.document.rotation(0) == 90
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits")
+@pytest.mark.parametrize("overwrite", [True, False])
+@pytest.mark.parametrize("password", [PASSWORD, ""])
+def test_plaintext_staging_and_destination_are_private(window, tmp_path, monkeypatch, overwrite, password):
+    source = encrypted_pdf(tmp_path / "private.pdf", password)
+    target = source if overwrite else tmp_path / "existing.pdf"
+    if not overwrite:
+        target.write_bytes(b"old target")
+    target.chmod(0o644)
+    original = target.read_bytes()
+    window.set_document(PdfDocument.open(source, password))
+    observed_modes = []
+    verify = save.verify_pdf
+
+    def fail_verification(path, expected_pages):
+        verify(path, expected_pages)
+        observed_modes.append(stat.S_IMODE(path.stat().st_mode))
+        raise save.SaveError("save.verify")
+
+    monkeypatch.setattr(save, "verify_pdf", fail_verification)
+    monkeypatch.setattr(window, "_open_error", lambda key: None)
+    assert not window.editing.saving.write(target, overwrite=overwrite)
+    assert observed_modes == [0o600]
+    assert target.read_bytes() == original
+    assert stat.S_IMODE(target.stat().st_mode) == 0o644
+    assert not list(tmp_path.glob(f".{target.name}.*.tmp"))
+
+    monkeypatch.setattr(save, "verify_pdf", verify)
+    assert window.editing.saving.write(target, overwrite=overwrite)
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert_unencrypted(target)

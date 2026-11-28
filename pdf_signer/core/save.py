@@ -30,12 +30,13 @@ def verify_pdf(path: Path, expected_pages: int) -> None:
 
 
 def save_pdf(data: bytes, target: Path, *, source: Path | None,
-             expected_pages: int, overwrite: bool) -> None:
+             expected_pages: int, overwrite: bool, decrypted: bool = False) -> None:
     try:
         if not overwrite and source is not None:
             if (target.resolve() == source.resolve()
                     or (target.exists() and source.exists() and target.samefile(source))):
                 raise SaveError("save.same_file")
-        atomic_write_bytes(target, data, verify=lambda path: verify_pdf(path, expected_pages))
+        atomic_write_bytes(target, data, mode=0o600 if decrypted else None,
+                           verify=lambda path: verify_pdf(path, expected_pages))
     except (OSError, RuntimeError, ValueError) as error:
         raise SaveError("save.failed") from error

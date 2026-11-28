@@ -66,7 +66,8 @@ class SaveActions:
         document = window.document
         try:
             data = bake(document, window.pages.overlay.model.items())
-            save_pdf(data, target, source=document.path, expected_pages=document.page_count, overwrite=overwrite)
+            save_pdf(data, target, source=document.path, expected_pages=document.page_count,
+                     overwrite=overwrite, decrypted=document.was_encrypted)
         except SaveError as error:
             if error.key == "save.same_file":
                 raise
