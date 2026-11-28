@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "done",
+  "summary": "Accepted by the user after the live check on KDE/Wayland.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
