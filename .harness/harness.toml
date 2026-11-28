@@ -76,15 +76,19 @@ agent_timeout_minutes = 150
 agent = "claude"
 
 [roles.architect]
+skills = ["python-guidelines"]
 agent = "claude"
 
 [roles.developer]
+always_skills = ["python-guidelines"]
 agent = "codex"
 
 [roles.tester]
+always_skills = ["python-guidelines"]
 agent = "claude"
 
 [roles.security]
+always_skills = ["python-guidelines"]
 agent = "codex"
 
 [github]
