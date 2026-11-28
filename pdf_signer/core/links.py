@@ -34,7 +34,7 @@ def read_links(
             links.append(PageLink(rect, destination=entry["page"]))
         else:
             links.append(PageLink(rect))
-    annotation_xrefs = page.annot_xrefs()  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF lacks a typed annot_xrefs method.
+    annotation_xrefs = page.annot_xrefs()
     annotations = [
         xref for xref, kind, _ in annotation_xrefs if kind == pymupdf.PDF_ANNOT_LINK
     ]
@@ -58,6 +58,6 @@ def _blocked_hotspots(page: pymupdf.Page, annotations: list[int]) -> list[PageLi
         except ValueError:
             continue
         if all(map(isfinite, (x0, y0, x1, y1))):
-            rect = pymupdf.Rect(x0 - left, top - y1, x1 - left, top - y0).normalize()  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF leaves Rect and normalize untyped.
+            rect = pymupdf.Rect(x0 - left, top - y1, x1 - left, top - y0).normalize()
             blocked.append(PageLink(tuple(rect)))
     return blocked

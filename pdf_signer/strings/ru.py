@@ -1,3 +1,5 @@
+"""Russian translations for the application."""
+
 STRINGS = {
     "tool.text": "Текст",
     "tool.date": "Дата",
@@ -67,10 +69,13 @@ STRINGS = {
     "find": "Найти…",
     "find_next": "Следующее совпадение",
     "find_previous": "Предыдущее совпадение",
+    "find_previous_glyph": "↑",
+    "find_next_glyph": "↓",
     "find_hint": "Поиск по документу",
     "find_count": "{current} / {total}",
     "find_empty": "Совпадений нет",
     "close": "Закрыть",
+    "close_glyph": "×",
     "settings": "Настройки",
     "language": "Язык",
     "language_en": "Английский",
@@ -128,6 +133,7 @@ STRINGS = {
     "library.delete_item": "Удалить эту запись из библиотеки?",
     "library.move_to": "Переместить к другому человеку",
     "library.hotkey": "Быстрая клавиша",
+    "library.no_hotkey": "—",
     "library.hotkey_hint": "Быстрые клавиши работают, когда область страницы в фокусе.",
     "library.people": "Люди",
     "library.items": "Подписи и инициалы",
@@ -153,6 +159,7 @@ STRINGS = {
     "scan.fit": "Вписать лист",
     "scan.reset": "Сбросить выделение",
     "scan.angle": "Выпрямить",
+    "scan.degrees": "°",
     "scan.background": "Удаление фона",
     "scan.auto": "Авто",
     "scan.keep": "Сохранить цвет",

@@ -1,3 +1,5 @@
+"""Inspect and remove PDF content covered by whiteouts."""
+
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -6,18 +8,23 @@ import pymupdf
 
 from .save import SaveError
 from .whiteout_payloads import verify_payloads
+from .whiteout_raster import rasterize as rasterize
 
 TEXT_FLAGS = pymupdf.TEXTFLAGS_RAWDICT & ~pymupdf.TEXT_PRESERVE_IMAGES
 REFERENCE = re.compile(r"(\d+)\s+\d+\s+R\b")
 
 
-class WhiteoutFallback(SaveError):
+class WhiteoutFallback(SaveError):  # noqa: N818  # PY-NAME-3: Preserve the existing exception name used by the save flow.
+    """Request a raster retry for pages with retained content."""
+
     def __init__(self, pages: set[int], key: str = "save.retained_content") -> None:
+        """Record the affected pages and translated error key."""
         super().__init__(key)
         self.pages = pages
 
 
 def covered_text(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> set[str]:
+    """Collect words and runs of text that intersect the whiteout rectangles."""
     terms = set()
 
     def add_run(run: str) -> None:
@@ -31,44 +38,39 @@ def covered_text(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> set[str]:
             run = []
             for span in line["spans"]:
                 for char in span["chars"]:
-                    if any(rect.intersects(pymupdf.Rect(char["bbox"])) for rect in rects):
+                    if any(
+                        rect.intersects(pymupdf.Rect(char["bbox"])) for rect in rects
+                    ):
                         run.append(char["c"])
                     elif run:
                         add_run("".join(run))
                         run.clear()
             add_run("".join(run))
     for span in page.get_texttrace():
-        chars = "".join(chr(code) if 0 <= code <= 0x10FFFF and
-                        any(rect.intersects(pymupdf.Rect(box)) for rect in rects) else " "
-                        for code, _, _, box in span["chars"])
+        chars = "".join(
+            chr(code)
+            if 0 <= code <= 0x10FFFF
+            and any(rect.intersects(pymupdf.Rect(box)) for rect in rects)
+            else " "
+            for code, _, _, box in span["chars"]
+        )
         add_run(chars)
     return terms
 
 
 def covered_annotations(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> set[int]:
-    annotations = ((annot.xref, annot.rect) for annot in (*page.annots(), *page.widgets()))
-    covered = {xref for xref, bounds in annotations if any(rect.intersects(bounds) for rect in rects)}
+    """Collect intersecting annotation and widget references and their popups."""
+    annotations = (
+        (annot.xref, annot.rect) for annot in (*page.annots(), *page.widgets())
+    )
+    covered = {
+        xref
+        for xref, bounds in annotations
+        if any(rect.intersects(bounds) for rect in rects)
+    }
     links = (page.parent.xref_get_key(xref, "Popup") for xref in covered)
     popups = {int(value.split()[0]) for kind, value in links if kind == "xref"}
     return covered | popups
-
-
-def rasterize(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> pymupdf.Page:
-    pixmap = page.get_pixmap(dpi=200)
-    scale = pymupdf.Matrix(pixmap.width / page.rect.width, pixmap.height / page.rect.height)
-    for rect in rects:
-        pixmap.set_rect((rect * scale).irect, (255, 255, 255))
-    pdf = page.parent
-    index = page.number
-    # Preserve page geometry and identity only. Extra dictionaries may still
-    # refer to the original content, including through private extension keys.
-    geometry = {"Type", "Parent", "MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox", "Rotate", "UserUnit"}
-    for key in set(pdf.xref_get_keys(page.xref)) - geometry:
-        pdf.xref_set_key(page.xref, key, "null")
-    pdf.xref_set_key(page.xref, "Resources", "<<>>")
-    page = pdf.load_page(index)
-    page.insert_image(page.rect, pixmap=pixmap)
-    return page
 
 
 def _matches(text: str, terms: set[str]) -> Counter[str]:
@@ -77,29 +79,52 @@ def _matches(text: str, terms: set[str]) -> Counter[str]:
 
 
 def _trace_text(page: pymupdf.Page) -> str:
-    return "".join("".join(chr(code) if 0 <= code <= 0x10FFFF else "\ufffd"
-                           for code, _, _, _ in span["chars"]) + "\n"
-                   for span in page.get_texttrace())
+    return "".join(
+        "".join(
+            chr(code) if 0 <= code <= 0x10FFFF else "\ufffd"
+            for code, _, _, _ in span["chars"]
+        )
+        + "\n"
+        for span in page.get_texttrace()
+    )
 
 
 def _visible_text(page: pymupdf.Page, rects: Iterable[pymupdf.Rect]) -> str:
     # Structured extraction respects clipping. The trace additionally identifies
     # invisible text and text behind later opaque rectangles.
-    opaque_rects = [(drawing["seqno"], drawing["items"][0][1]) for drawing in page.get_drawings()
-                    if drawing.get("fill_opacity") == 1 and len(drawing["items"]) == 1
-                    and drawing["items"][0][0] == "re"]
-    visible_chars = {(origin, code) for span in page.get_texttrace()
-                     if span["type"] != 3 and span["opacity"] > 0
-                     for code, _, origin, bounds in span["chars"]
-                     if not any(seq > span["seqno"] and box.contains(bounds) for seq, box in opaque_rects)}
+    opaque_rects = [
+        (drawing["seqno"], drawing["items"][0][1])
+        for drawing in page.get_drawings()
+        if drawing.get("fill_opacity") == 1
+        and len(drawing["items"]) == 1
+        and drawing["items"][0][0] == "re"
+    ]
+    visible_chars = {
+        (origin, code)
+        for span in page.get_texttrace()
+        if span["type"] != 3 and span["opacity"] > 0
+        for code, _, origin, bounds in span["chars"]
+        if not any(
+            seq > span["seqno"] and box.contains(bounds) for seq, box in opaque_rects
+        )
+    }
     flags = TEXT_FLAGS | pymupdf.TEXT_IGNORE_ACTUALTEXT
-    return "\n".join("".join(char["c"] if (tuple(char["origin"]), ord(char["c"])) in visible_chars
-                             and not any(rect.intersects(pymupdf.Rect(char["bbox"])) for rect in rects)
-                             else " " for span in line["spans"] for char in span["chars"])
-                     for block in page.get_text("rawdict", flags=flags)["blocks"] for line in block["lines"])
+    return "\n".join(
+        "".join(
+            char["c"]
+            if (tuple(char["origin"]), ord(char["c"])) in visible_chars
+            and not any(rect.intersects(pymupdf.Rect(char["bbox"])) for rect in rects)
+            else " "
+            for span in line["spans"]
+            for char in span["chars"]
+        )
+        for block in page.get_text("rawdict", flags=flags)["blocks"]
+        for line in block["lines"]
+    )
 
 
 def appearance_forms(pdf: pymupdf.Document, xrefs: Iterable[int]) -> set[int]:
+    """Find stream references used by the specified annotation appearances."""
     forms = set()
     for xref in xrefs:
         for state in ("N", "R", "D"):
@@ -111,24 +136,34 @@ def appearance_forms(pdf: pymupdf.Document, xrefs: Iterable[int]) -> set[int]:
     return {xref for xref in forms if pdf.xref_is_stream(xref)}
 
 
-def verify_stream_text(data: bytes, terms: set[str],
-                       whiteouts: dict[int, list[pymupdf.Rect]]) -> tuple[bytes, set[int]]:
+def verify_stream_text(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the whiteout audit pending a security-reviewed rewrite.
+    data: bytes,
+    terms: set[str],
+    whiteouts: dict[int, list[pymupdf.Rect]],
+) -> tuple[bytes, set[int]]:
+    """Audit retained text and return the candidate PDF and pages needing fallback."""
     if not terms:
         if whiteouts:
             with pymupdf.open("pdf", data) as pdf:
                 interpreted = {xref for page in pdf for xref in page.get_contents()}
                 for page in pdf:
                     interpreted.update(form[0] for form in page.get_xobjects())
-                    interpreted.update(appearance_forms(pdf, (xref for xref, _, _ in page.annot_xrefs())))
+                    interpreted.update(
+                        appearance_forms(
+                            pdf, (xref for xref, _, _ in page.annot_xrefs())
+                        )
+                    )
                 return data, verify_payloads(pdf, terms, interpreted)
         return data, set()
     with pymupdf.open("pdf", data) as pdf:
-        visible = Counter()
+        visible: Counter[str] = Counter()
         visible_by_page = {}
         for page in pdf:
             index = page.number
             page.set_rotation(0)
-            visible_by_page[index] = _matches(_visible_text(page, whiteouts.get(index, ())), terms)
+            visible_by_page[index] = _matches(
+                _visible_text(page, whiteouts.get(index, ())), terms
+            )
             visible.update(visible_by_page[index])
         layers = pdf.get_ocgs()
         if layers:
@@ -138,19 +173,24 @@ def verify_stream_text(data: bytes, terms: set[str],
     with pymupdf.open("pdf", audit_data) as pdf:
         owners = defaultdict(set)
         for page in pdf:
-            appearances = appearance_forms(pdf, (xref for xref, _, _ in page.annot_xrefs()))
+            appearances = appearance_forms(
+                pdf, (xref for xref, _, _ in page.annot_xrefs())
+            )
             for xref in {obj[0] for obj in page.get_xobjects()} | appearances:
                 owners[xref].add(page.number)
 
-        forms = {xref for xref in range(1, pdf.xref_length())
-                 if pdf.xref_is_stream(xref)
-                 and pdf.xref_get_key(xref, "Subtype") == ("name", "/Form")} | owners.keys()
+        forms = {
+            xref
+            for xref in range(1, pdf.xref_length())
+            if pdf.xref_is_stream(xref)
+            and pdf.xref_get_key(xref, "Subtype") == ("name", "/Form")
+        } | owners.keys()
         resources = {xref: pdf.xref_get_key(xref, "Resources") for xref in forms}
         streams = {xref: pdf.xref_stream(xref) for xref in forms}
         for xref in forms:
             pdf.update_stream(xref, b" ")
 
-        occurrences = {}
+        occurrences: dict[int | tuple[int, ...], Counter[str]] = {}
         by_contents = defaultdict(set)
         for page in pdf:
             key = tuple(page.get_contents())
@@ -165,45 +205,65 @@ def verify_stream_text(data: bytes, terms: set[str],
         pdf.update_object(stream, "<<>>")
         pdf.xref_set_key(probe.xref, "Contents", f"{stream} 0 R")
         for xref, content in streams.items():
-            inherited = {pdf.xref_get_key(pdf.page_xref(index), "Resources") for index in owners[xref]}
+            inherited = {
+                pdf.xref_get_key(pdf.page_xref(index), "Resources")
+                for index in owners[xref]
+            }
             contexts = {resources[xref]} if resources[xref][0] != "null" else inherited
-            counts = Counter()
+            counts: Counter[str] = Counter()
             for kind, value in contexts or {("dict", "<<>>")}:
-                pdf.xref_set_key(probe.xref, "Resources", value if kind in ("dict", "xref") else "<<>>")
+                pdf.xref_set_key(
+                    probe.xref,
+                    "Resources",
+                    value if kind in ("dict", "xref") else "<<>>",
+                )
                 pdf.update_stream(stream, content)
                 # Reload the page so updated resource dictionaries are used.
                 probe = pdf.reload_page(probe)
                 counts |= _matches(_trace_text(probe), terms)
             occurrences[xref] = counts
 
-        retained = Counter()
+        retained: Counter[str] = Counter()
         for counts in occurrences.values():
             retained.update(counts)
         with pymupdf.open("pdf", data) as original:
-            payload_pages = verify_payloads(original, terms, forms | {xref for key in by_contents for xref in key})
+            payload_pages = verify_payloads(
+                original, terms, forms | {xref for key in by_contents for xref in key}
+            )
         excess = retained - visible
         if not excess:
             return data, payload_pages
 
-        page_counts = defaultdict(Counter)
-        removable_forms = {}
-        for key, counts in occurrences.items():
-            indices = owners[key] if isinstance(key, int) else by_contents[key]
+        page_counts: defaultdict[int, Counter[str]] = defaultdict(Counter)
+        removable_forms: dict[int, set[int]] = {}
+        for reference, counts in occurrences.items():
+            indices = (
+                owners[reference]
+                if isinstance(reference, int)
+                else by_contents[reference]
+            )
             if counts.keys() & excess.keys() and not indices:
                 raise SaveError("save.retained_content")
             for index in indices:
                 page_counts[index].update(counts)
-            if isinstance(key, int) and counts.keys() & excess.keys() and any(
-                visible_by_page[index].keys() & counts.keys() for index in indices
+            if (
+                isinstance(reference, int)
+                and counts.keys() & excess.keys()
+                and any(
+                    visible_by_page[index].keys() & counts.keys() for index in indices
+                )
             ):
-                removable_forms[key] = indices
+                removable_forms[reference] = indices
 
     if removable_forms:
         cleaned = _discard_clipped_forms(data, removable_forms)
         if cleaned is not None:
             return verify_stream_text(cleaned, terms, whiteouts)
-    pages = {index for index, counts in page_counts.items()
-             if (counts - visible_by_page[index]).keys() & excess.keys()}
+    pages = {
+        index
+        for index, counts in page_counts.items()
+        if (counts - visible_by_page[index]).keys() & excess.keys()
+    }
     if not pages:
         raise SaveError("save.retained_content")
     if any(visible_by_page[index].keys() & excess.keys() for index in pages):
@@ -212,11 +272,16 @@ def verify_stream_text(data: bytes, terms: set[str],
     return data, pages | payload_pages
 
 
-def _discard_clipped_forms(data: bytes, candidates: dict[int, set[int]]) -> bytes | None:
+def _discard_clipped_forms(
+    data: bytes, candidates: dict[int, set[int]]
+) -> bytes | None:
     with pymupdf.open("pdf", data) as pdf:
+
         def snapshot(indices: set[int]) -> list[tuple[str, bytes]]:
-            return [(pdf[index].get_text(), pdf[index].get_pixmap(dpi=200).digest)
-                    for index in sorted(indices)]
+            return [
+                (pdf[index].get_text(), pdf[index].get_pixmap(dpi=200).digest)
+                for index in sorted(indices)
+            ]
 
         changed = False
         for xref, indices in candidates.items():
@@ -228,5 +293,7 @@ def _discard_clipped_forms(data: bytes, candidates: dict[int, set[int]]) -> byte
             else:
                 pdf.update_stream(xref, old)
         if changed:
-            return pdf.tobytes(garbage=1, deflate=True, encryption=pymupdf.PDF_ENCRYPT_NONE)
+            return pdf.tobytes(  # type: ignore[no-any-return]  # PY-TYPE-4: PyMuPDF leaves the serialized bytes return untyped.
+                garbage=1, deflate=True, encryption=pymupdf.PDF_ENCRYPT_NONE
+            )
     return None

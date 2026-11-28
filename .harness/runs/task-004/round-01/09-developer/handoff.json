@@ -1,0 +1,457 @@
+{
+  "schema_version": 1,
+  "task_id": "task-004",
+  "round": 1,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Python quality checks pass for all application and test files, with 244 passing tests and unchanged saved PDF content apart from generated trailer IDs.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/__init__.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/__main__.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/app.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake_image.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/datefmt.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/fonts.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/links.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/render.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/whiteout_payloads.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/whiteout_raster.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/i18n.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/from_scan.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/hand_fonts.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/imaging.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/model.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/render_typed.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/scan_source.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/paths.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/themes.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/date_settings.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/editing.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/library_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/library_people.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/main_window.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_geometry.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_input.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_interaction.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_items.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_text.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/page_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/page_item.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/page_links.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/page_view.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/password_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/recent.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/render_queue.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/scan_controls.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/scan_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/scan_preview.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/scan_view.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/search_bar.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/search_highlights.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/settings_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/signature_menu.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/signature_paint.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/signature_tool.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/text_editor.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/thumbnail_delegate.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/thumbnail_layout.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/thumbnails.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/tools.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/typed_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/viewer_actions.py",
+      "action": "created"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "modified"
+    },
+    {
+      "path": "tests/conftest.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/scan_factory.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_adversarial_bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_bake_save.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_document.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_editing_save_ui.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_editing_ui.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_from_scan.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_geometry_literals.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_hand_fonts.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_i18n.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_library_private_group.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_library_storage_security.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_library_store.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_links.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_open_document_cutout.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_overlay_model.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_password_pdf.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_render_typed.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_scan_heif.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_scan_input_limit.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_scan_source.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_scan_ui.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_settings.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_signature_bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_signature_tall_ui.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_signature_ui.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_tester_adversarial.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_tester_heif_extra.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_tester_private_group.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_tester_round2_security.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_thumbnail_limits.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_thumbnail_panel.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_thumbnail_pixels.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_viewer.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_whiteout_adversarial2.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_whiteout_adversarial3.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_whiteout_side_channels.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_whiteout_verification.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_whiteout_wording.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/thumbnail_probe.py",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design/task-004.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "README.md",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

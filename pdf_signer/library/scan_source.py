@@ -1,15 +1,19 @@
+"""Decode scans and render PDF pages as scan sources."""
+
+from collections.abc import Iterator
 from contextlib import contextmanager
 from io import BytesIO
 from math import ceil, floor
 from pathlib import Path
 from stat import S_ISREG
+from typing import cast
 
 import pymupdf
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QImage, QImageReader, QPainter
 
-from ..core.document import PdfDocument
-from ..core.geometry import Rect
+from pdf_signer.core.document import PdfDocument
+from pdf_signer.core.geometry import Rect
 
 _PIXEL_LIMIT = 80_000_000
 _DOCUMENT_SELECTION_LIMIT = 25_000_000
@@ -19,12 +23,12 @@ _HEIF_EXTENSIONS = {"heic", "heif"}
 
 def _phone_formats() -> dict[str, str]:
     try:
-        from PIL import features
+        import PIL.features  # noqa: PLC0415  # PY-IMP-5: Probe AVIF support on demand.
     except ImportError:
         return {}
-    formats = {"avif": "AVIF"} if features.check("avif") else {}
+    formats = {"avif": "AVIF"} if PIL.features.check("avif") else {}
     try:
-        import pillow_heif
+        import pillow_heif  # noqa: PLC0415  # PY-IMP-5: Probe the optional HEIF codec on demand.
     except ImportError:
         return formats
     if callable(pillow_heif.register_heif_opener):
@@ -33,14 +37,21 @@ def _phone_formats() -> dict[str, str]:
 
 
 def image_file_patterns() -> str:
-    formats = {bytes(fmt).decode("ascii") for fmt in QImageReader.supportedImageFormats()} - {"pdf"}
+    """Return the file filters for supported image formats."""
+    formats = {
+        bytes(fmt.data()).decode("ascii")
+        for fmt in QImageReader.supportedImageFormats()
+    } - {"pdf"}
     formats.difference_update(_HEIF_EXTENSIONS)
     formats.update(_phone_formats())
     return " ".join(f"*.{fmt}" for fmt in sorted(formats))
 
 
 class ScanError(Exception):
+    """Report a scan loading or rendering failure."""
+
     def __init__(self, key: str) -> None:
+        """Record the translated error key."""
         self.key = key
         super().__init__(key)
 
@@ -57,7 +68,7 @@ def _check_input_size(path: Path) -> None:
 
 
 @contextmanager
-def _pdf(path: Path):
+def _pdf(path: Path) -> Iterator[pymupdf.Document]:
     _check_input_size(path)
     try:
         with pymupdf.open(path) as document:
@@ -66,15 +77,16 @@ def _pdf(path: Path):
             if document.needs_pass:
                 raise ScanError("scan.pdf_protected")
             yield document
-    except (FileNotFoundError, pymupdf.FileNotFoundError, PermissionError):
+    except FileNotFoundError, pymupdf.FileNotFoundError, PermissionError:
         raise ScanError("scan.unreadable") from None
-    except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase):
+    except OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase:
         raise ScanError("scan.bad_image") from None
 
 
 def pdf_page_count(path: Path) -> int:
+    """Return the number of pages available in the scan PDF."""
     with _pdf(path) as document:
-        return document.page_count
+        return cast(int, document.page_count)
 
 
 def _pdf_sheet(path: Path, index: int) -> QImage:
@@ -83,12 +95,20 @@ def _pdf_sheet(path: Path, index: int) -> QImage:
             raise ScanError("scan.bad_image")
         page = document[index]
         scale = min(200 / 72, 5000 / max(page.rect.width, page.rect.height))
-        pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csRGB)
-        return QImage(pixmap.samples, pixmap.width, pixmap.height, pixmap.stride,
-                      QImage.Format.Format_RGB888).convertToFormat(QImage.Format.Format_RGB32)
+        pixmap = page.get_pixmap(
+            matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csRGB
+        )
+        return QImage(
+            pixmap.samples,
+            pixmap.width,
+            pixmap.height,
+            pixmap.stride,
+            QImage.Format.Format_RGB888,
+        ).convertToFormat(QImage.Format.Format_RGB32)
 
 
 def load_sheet(path: Path, page: int = 0) -> QImage:
+    """Load a PDF page or an image as an opaque scan."""
     extension = path.suffix.lower()[1:]
     if extension == "pdf":
         return _pdf_sheet(path, page)
@@ -106,6 +126,7 @@ class OpenDocumentSheet:
     """Render the authenticated document in display coordinates."""
 
     def __init__(self, document: PdfDocument) -> None:
+        """Keep the authenticated PDF used for scan previews and selections."""
         self.document = document
 
     def _preview_scale(self, index: int) -> float:
@@ -114,19 +135,25 @@ class OpenDocumentSheet:
     def _render(self, index: int, scale: float, *, clip: Rect | None = None) -> QImage:
         try:
             return _opaque_sheet(self.document.render(index, scale, clip=clip))
-        except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase):
+        except OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase:
             raise ScanError("scan.bad_image") from None
         except MemoryError:
             raise ScanError("scan.too_large") from None
 
     def preview(self, index: int) -> QImage:
+        """Render a page at the preview scale."""
         return self._render(index, self._preview_scale(index))
 
     def selection(self, index: int, rect: QRectF) -> tuple[QImage, QRectF]:
+        """Render the selected region and return its local coordinates."""
         preview_scale = self._preview_scale(index)
         width, height = self.document.geometry(index).display_size
-        region = QRectF(rect.x() / preview_scale, rect.y() / preview_scale,
-                        rect.width() / preview_scale, rect.height() / preview_scale)
+        region = QRectF(
+            rect.x() / preview_scale,
+            rect.y() / preview_scale,
+            rect.width() / preview_scale,
+            rect.height() / preview_scale,
+        )
         region = region.intersected(QRectF(0, 0, width, height))
         if region.isEmpty():
             raise ScanError("scan.no_ink")
@@ -138,21 +165,28 @@ class OpenDocumentSheet:
             raise ScanError("scan.too_large")
         clip = (left / scale, top / scale, right / scale, bottom / scale)
         sheet = self._render(index, scale, clip=clip)
-        return sheet, QRectF(region.x() * scale - left, region.y() * scale - top,
-                             region.width() * scale, region.height() * scale)
+        return sheet, QRectF(
+            region.x() * scale - left,
+            region.y() * scale - top,
+            region.width() * scale,
+            region.height() * scale,
+        )
 
 
 def _phone_sheet(path: Path, codec: str) -> QImage:
-    from PIL import Image, ImageOps
+    from PIL import (  # noqa: PLC0415  # PY-IMP-5: Load Pillow only for phone image decoding.
+        Image,
+        ImageOps,
+    )
 
     if codec == "HEIF":
-        from pillow_heif import register_heif_opener
+        import pillow_heif  # noqa: PLC0415  # PY-IMP-5: Import only for HEIF decoding.
 
-        register_heif_opener()
+        pillow_heif.register_heif_opener()
     try:
         # A filename lets libheif read lazily. Pillow's AVIF decoder reads
         # the entire stream, so give it a bounded snapshot.
-        source = path
+        source: Path | BytesIO = path
         if codec == "AVIF":
             with path.open("rb") as stream:
                 data = stream.read(_INPUT_LIMIT + 1)
@@ -166,13 +200,18 @@ def _phone_sheet(path: Path, codec: str) -> QImage:
             if codec == "AVIF":
                 ImageOps.exif_transpose(image, in_place=True)
             rgba = image.convert("RGBA")
-            return QImage(rgba.tobytes(), rgba.width, rgba.height, rgba.width * 4,
-                          QImage.Format.Format_RGBA8888)
-    except (FileNotFoundError, PermissionError):
+            return QImage(
+                rgba.tobytes(),
+                rgba.width,
+                rgba.height,
+                rgba.width * 4,
+                QImage.Format.Format_RGBA8888,
+            )
+    except FileNotFoundError, PermissionError:
         raise ScanError("scan.unreadable") from None
-    except (Image.DecompressionBombError, MemoryError):
+    except Image.DecompressionBombError, MemoryError:
         raise ScanError("scan.too_large") from None
-    except (OSError, ValueError, RuntimeError, SyntaxError, EOFError):
+    except OSError, ValueError, RuntimeError, SyntaxError, EOFError:
         raise ScanError("scan.bad_image") from None
 
 
@@ -181,12 +220,14 @@ def _qt_sheet(path: Path) -> QImage:
     reader.setAutoTransform(True)
     # Let Qt use both the suffix and file contents. Some formats (e.g. TGA)
     # lack a reliable header signature.
-    detected_format = bytes(reader.format())
+    detected_format = reader.format().data()
     if detected_format == b"pdf":
         raise ScanError("scan.bad_image")
     size = reader.size()
-    if reader.error() in (QImageReader.ImageReaderError.FileNotFoundError,
-                          QImageReader.ImageReaderError.DeviceError):
+    if reader.error() in (
+        QImageReader.ImageReaderError.FileNotFoundError,
+        QImageReader.ImageReaderError.DeviceError,
+    ):
         raise ScanError("scan.unreadable")
     if not size.isValid():
         raise ScanError("scan.bad_image")

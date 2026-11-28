@@ -13,11 +13,11 @@ def render_page(
     clip: Rect | None = None,
 ) -> QImage:
     """Rasterize a page at pixels per point, optionally clipping in page space."""
-    matrix = pymupdf.Matrix(scale, scale)  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate Matrix construction.
+    matrix = pymupdf.Matrix(scale, scale)
     pixmap = page.get_pixmap(
         matrix=matrix,
         alpha=False,
-        clip=pymupdf.Rect(clip) if clip is not None else None,  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate Rect construction.
+        clip=pymupdf.Rect(clip) if clip is not None else None,
     )
     image = QImage(
         pixmap.samples,

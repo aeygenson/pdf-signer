@@ -46,14 +46,14 @@ class PdfDocument:
         ]
         self.order = tuple(range(len(self._geometry)))
         self.suggested_path: Path | None = None
-        self.was_encrypted = document.xref_get_key(-1, "Encrypt")[0] != "null"  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate xref_get_key.
+        self.was_encrypted = document.xref_get_key(-1, "Encrypt")[0] != "null"
 
     @classmethod
     def open(cls, path: str | Path, password: str | None = None) -> PdfDocument:
         """Open and authenticate a PDF, closing it if initialization fails."""
         path = Path(path).absolute()
         try:
-            document = pymupdf.open(path)  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate its Document constructor.
+            document = pymupdf.open(path)
         except (FileNotFoundError, pymupdf.FileNotFoundError) as error:
             raise PdfOpenError("error.missing") from error
         except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase) as error:
@@ -62,14 +62,14 @@ class PdfDocument:
             if document.needs_pass:
                 if password is None:
                     raise PdfPasswordError(wrong=False)  # noqa: TRY301  # PY-ERR-8: Share the open failure cleanup.
-                if not document.authenticate(password):  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate authenticate.
+                if not document.authenticate(password):
                     raise PdfPasswordError(wrong=True)  # noqa: TRY301  # PY-ERR-8: Share the open failure cleanup.
             return cls(document, path)
         except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase) as error:
-            document.close()  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate close.
+            document.close()
             raise PdfOpenError("error.invalid") from error
         except Exception:  # PY-ERR-2: Close the document, then propagate the failure.
-            document.close()  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate close.
+            document.close()
             raise
 
     @property
@@ -115,11 +115,11 @@ class PdfDocument:
         try:
             for source, geometry in updated.items():
                 if previous[source] != geometry:
-                    self._document[source].set_rotation(geometry.rotation)  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate set_rotation.
+                    self._document[source].set_rotation(geometry.rotation)
                     applied.append(source)
         except (RuntimeError, pymupdf.mupdf.FzErrorBase) as error:
             for source in reversed(applied):
-                self._document[source].set_rotation(previous[source].rotation)  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate set_rotation.
+                self._document[source].set_rotation(previous[source].rotation)
             raise RuntimeError("Could not rotate PDF pages") from error
         for source in applied:
             self._geometry[source] = updated[source]
@@ -148,9 +148,7 @@ class PdfDocument:
 
     def export_bytes(self) -> bytes:
         """Serialize the open PDF without encryption for the save pipeline."""
-        data = self._document.tobytes(  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate tobytes.
-            encryption=pymupdf.PDF_ENCRYPT_NONE, garbage=0
-        )
+        data = self._document.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE, garbage=0)
         return cast(bytes, data)
 
     def render(
@@ -192,4 +190,4 @@ class PdfDocument:
 
     def close(self) -> None:
         """Release the underlying PDF document."""
-        self._document.close()  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF does not annotate close.
+        self._document.close()

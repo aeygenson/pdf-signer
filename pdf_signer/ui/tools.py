@@ -1,3 +1,5 @@
+"""Manage overlay tools and shared style controls."""
+
 from dataclasses import replace
 from datetime import date
 from typing import TYPE_CHECKING
@@ -6,10 +8,11 @@ from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox
 
-from ..core.datefmt import format_date
-from ..core.overlay import DEFAULT_SIZE, TEXT_KINDS, Kind
-from ..core.undo import ChangeItem
-from ..i18n import tr
+from pdf_signer.core.datefmt import format_date
+from pdf_signer.core.overlay import DEFAULT_SIZE, TEXT_KINDS, Kind
+from pdf_signer.core.undo import ChangeItem
+from pdf_signer.i18n import tr
+
 from .overlay_geometry import reflow
 
 if TYPE_CHECKING:
@@ -20,7 +23,10 @@ TOOL_KINDS = (Kind.TEXT, Kind.DATE, Kind.CHECK, Kind.CROSS, Kind.WHITEOUT)
 
 
 class Tools:
-    def __init__(self, window: "MainWindow") -> None:
+    """Track armed overlay tools and selected item styles."""
+
+    def __init__(self, window: MainWindow) -> None:
+        """Create toolbar controls and connect their editing actions."""
         self.window = window
         self.kind: Kind | None = None
         self.signature_id: str | None = None
@@ -35,36 +41,48 @@ class Tools:
         self.group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
         self.actions = {}
         for kind in TOOL_KINDS:
-            action = window._action(f"tool.{kind}", lambda checked, k=kind: self.activate(k, checked),
-                                    checked=False)
+            action = window._action(
+                f"tool.{kind}",
+                lambda checked, k=kind: self.activate(k, checked),
+                checked=False,
+            )
             self.group.addAction(action)
             self.actions[kind] = action
             window.toolbar.insertAction(window.tool_slot, action)
         window.toolbar.insertWidget(window.tool_slot, self.size)
         window.toolbar.insertWidget(window.tool_slot, self.color)
         self.size.valueChanged.connect(lambda value: self.apply_style("size", value))
-        self.color.currentIndexChanged.connect(lambda _: self.apply_style("color", self.color.currentData()))
+        self.color.currentIndexChanged.connect(
+            lambda _: self.apply_style("color", self.color.currentData())
+        )
 
-    def activate(self, kind: Kind, checked: bool) -> None:
+    def activate(self, kind: Kind, checked: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Preserve the existing positional callback signature.
+        """Activate or clear the indicated overlay tool."""
         self.clear_signature()
-        if checked and not self.window.pages.overlay.finish_text(True):
+        if checked and not self.window.pages.editing_overlay.finish_text(commit=True):
             self.clear_tool()
             return
         self.kind = kind if checked else None
 
     def clear_tool(self) -> None:
+        """Clear the checked action and armed signature."""
         if action := self.group.checkedAction():
             action.setChecked(False)
         self.kind = None
         self.clear_signature()
 
     def clear_signature(self) -> None:
+        """Clear the pending signature and restore the viewer cursor."""
         if self.signature_id is not None:
             self.window.pages.viewport().unsetCursor()
             self.signature_id = None
 
     def arm_signature(self, image_id: str) -> bool:
-        if self.window.document is None or not self.window.pages.overlay.finish_text(True):
+        """Arm a signature after completing the current text edit."""
+        if (
+            self.window.document is None
+            or not self.window.pages.editing_overlay.finish_text(commit=True)
+        ):
             return False
         self.clear_tool()
         self.kind = Kind.SIGNATURE
@@ -74,28 +92,33 @@ class Tools:
         return True
 
     def today(self) -> str:
+        """Return today's date using the configured overlay format."""
         settings = self.window.settings
         return format_date(date.today(), settings.date_format, settings.language)
 
     def apply_style(self, name: str, value: float | str) -> None:
-        overlay = self.window.pages.overlay
-        if not overlay.finish_text(True):
+        """Apply a style to selected text overlays or store it as a default."""
+        overlay = self.window.pages.editing_overlay
+        if not overlay.finish_text(commit=True):
             self.sync_selection()
             return
-        selected = [graphic for graphic in overlay.selected() if graphic.item.kind in TEXT_KINDS]
+        selected = [
+            graphic for graphic in overlay.selected() if graphic.item.kind in TEXT_KINDS
+        ]
         if not selected:
             setattr(self, f"default_{name}", value)
             return
         changes = []
         for graphic in selected:
             item = graphic.item
-            new = replace(item, **{name: value})
+            new = replace(item, **{name: value})  # type: ignore[arg-type]  # PY-TYPE-4: Style controls supply their matching field name and value.
             if name == "size":
-                new = reflow(new, item.frame(graphic.geometry))
-                if new is None:
+                adjusted = reflow(new, item.frame(graphic.geometry))
+                if adjusted is None:
                     overlay.message("item.no_room")
                     self.sync_selection()
                     return
+                new = adjusted
             if item != new:
                 changes.append((item, new))
         if not changes:
@@ -109,13 +132,23 @@ class Tools:
             stack.endMacro()
 
     def sync_selection(self) -> None:
-        selected = [g.item for g in self.window.pages.overlay.selected() if g.item.kind in TEXT_KINDS]
-        size, color = (selected[0].size, selected[0].color) if selected else (self.default_size, self.default_color)
+        """Reflect the current selection in the style controls."""
+        selected = [
+            g.item
+            for g in self.window.pages.editing_overlay.selected()
+            if g.item.kind in TEXT_KINDS
+        ]
+        size, color = (
+            (selected[0].size, selected[0].color)
+            if selected
+            else (self.default_size, self.default_color)
+        )
         with QSignalBlocker(self.size), QSignalBlocker(self.color):
             self.size.setValue(size)
             self.color.setCurrentIndex(self.color.findData(color))
 
     def retranslate(self) -> None:
+        """Translate tool labels and update control availability."""
         whiteout = self.actions[Kind.WHITEOUT]
         description = tr("whiteout.description")
         whiteout.setToolTip(description)

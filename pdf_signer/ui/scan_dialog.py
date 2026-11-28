@@ -1,25 +1,67 @@
+"""Select and save an ink cutout from an image or PDF page."""
+
+from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, QTimer, Qt
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import (
-    QButtonGroup, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
-    QLabel, QLineEdit, QMessageBox, QPushButton, QRadioButton, QScrollArea, QSlider, QSpinBox, QVBoxLayout,
+    QButtonGroup,
+    QComboBox,
+    QDialog,
+    QDoubleSpinBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QRadioButton,
+    QScrollArea,
+    QSlider,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
 )
 
-from ..core.document import PdfDocument
-from ..i18n import tr, translator
-from ..library.from_scan import Cutout, cut_png
-from ..library.imaging import ink_image
-from ..library.model import INITIALS, SIGNATURE, LibraryError, clean_name
-from ..library.scan_source import OpenDocumentSheet, ScanError, image_file_patterns, load_sheet, pdf_page_count
-from ..library.store import Library
+from pdf_signer.core.document import PdfDocument
+from pdf_signer.i18n import tr, translator
+from pdf_signer.library.from_scan import Cutout, cut_png
+from pdf_signer.library.imaging import ink_image
+from pdf_signer.library.model import INITIALS, SIGNATURE, LibraryError, clean_name
+from pdf_signer.library.scan_source import (
+    OpenDocumentSheet,
+    ScanError,
+    image_file_patterns,
+    load_sheet,
+    pdf_page_count,
+)
+from pdf_signer.library.store import Library
+
+from .scan_controls import build_scan_footer, build_scan_form, build_scan_previews
 from .scan_preview import ScanPreview
 from .scan_view import ScanView
 
 
 class ScanDialog(QDialog):
-    def __init__(self, library: Library, person_id: str, parent=None) -> None:
+    """Preview extracted ink and add it to the signature library."""
+
+    angle: QDoubleSpinBox
+    angle_slider: QSlider
+    sensitivity: QSlider
+    ink: QButtonGroup
+    kind: QButtonGroup
+    person: QComboBox
+    name: QLineEdit
+    checkerboard: ScanPreview
+    white: ScanPreview
+    count: QLabel
+    add_button: QPushButton
+
+    def __init__(
+        self, library: Library, person_id: str, parent: QWidget | None = None
+    ) -> None:
+        """Build the scan controls and initialize the preview timer."""
         super().__init__(parent)
         self.library = library
         self._path: Path | None = None
@@ -33,10 +75,10 @@ class ScanDialog(QDialog):
         self.setWindowTitle(tr("scan.title"))
 
         self.view = ScanView()
-        self.scroll = QScrollArea()
-        self.scroll.setWidget(self.view)
-        self.scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.scroll.setMinimumSize(360, 245)
+        self._scroll_area = QScrollArea()
+        self._scroll_area.setWidget(self.view)
+        self._scroll_area.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._scroll_area.setMinimumSize(360, 245)
         self.view.selection_changed.connect(self.invalidate)
         self.view.zoom_requested.connect(self.zoom_by)
 
@@ -46,64 +88,33 @@ class ScanDialog(QDialog):
         self.page.hide()
         self.page_label.hide()
         source = QHBoxLayout()
-        for widget in (self._button("scan.open", self.open_sheet), self.page_label, self.page):
+        for widget in (
+            self._button("scan.open", self.open_sheet),
+            self.page_label,
+            self.page,
+        ):
             source.addWidget(widget)
         source.addStretch()
-        for key, callback in (("scan.zoom_out", lambda: self.zoom_by(.8)),
-                              ("scan.zoom_in", lambda: self.zoom_by(1.25)),
-                              ("scan.fit", self.fit), ("scan.reset", self.view.reset_selection)):
+        for key, callback in (
+            ("scan.zoom_out", lambda: self.zoom_by(0.8)),
+            ("scan.zoom_in", lambda: self.zoom_by(1.25)),
+            ("scan.fit", self.fit),
+            ("scan.reset", self.view.reset_selection),
+        ):
             source.addWidget(self._button(key, callback))
 
-        self.angle = QDoubleSpinBox(minimum=-15, maximum=15, singleStep=.5, decimals=1, suffix="°")
-        self.angle_slider = self._slider(-30, 30)
-        self.angle_slider.valueChanged.connect(lambda value: self.angle.setValue(value / 2))
-        self.angle.valueChanged.connect(self.angle_changed)
-        self.sensitivity = self._slider(-50, 50)
-        self.sensitivity.valueChanged.connect(self.schedule)
-        self.ink = QButtonGroup(self)
-        self.kind = QButtonGroup(self)
-        colors = self._choices(self.ink, ("scan.keep", "tool.black", "tool.blue"))
-        kinds = self._choices(self.kind, ("sig.signature", "sig.initials"))
-        self.ink.idToggled.connect(lambda _, checked: self.schedule() if checked else None)
-        self.person = QComboBox()
-        for person in library.people():
-            self.person.addItem(library.person_name(person), person.id)
-        self.person.setCurrentIndex(self.person.findData(person_id))
-        self.name = QLineEdit(tr("scan.default_label"), maxLength=60)
-        self.name.textChanged.connect(self.check_add)
-        form = QFormLayout()
-        form.addRow(self._label("scan.angle"), self._row(self.angle_slider, self.angle))
-        form.addRow(self._label("scan.background"), self._row(
-            self.sensitivity, self._button("scan.auto", lambda: self.sensitivity.setValue(0))))
-        form.addRow(self._label("tool.color"), colors)
-        form.addRow(self._label("typed.kind"), kinds)
-        form.addRow(self._label("typed.person"), self.person)
-        form.addRow(self._label("typed.name"), self.name)
-
-        self.checkerboard, self.white = ScanPreview(True), ScanPreview(False)
-        previews = QHBoxLayout()
-        for key, preview in (("scan.checkerboard", self.checkerboard), ("scan.white", self.white)):
-            column = QVBoxLayout()
-            column.addWidget(self._label(key))
-            column.addWidget(preview)
-            previews.addLayout(column, 1)
+        form = build_scan_form(self, person_id)
+        previews = build_scan_previews(self)
 
         self.notice = QLabel()
         self.notice.setWordWrap(True)
-        self.count = QLabel()
         self.hint = self._label("scan.hint")
         self.hint.setWordWrap(True)
-        self.add_button = self._button("typed.add", self.add_item)
-        self.add_button.setEnabled(False)
-        footer = QHBoxLayout()
-        footer.addWidget(self.count)
-        footer.addStretch()
-        footer.addWidget(self.add_button)
-        footer.addWidget(self._button("library.close", self.reject))
+        footer = build_scan_footer(self)
 
         layout = QVBoxLayout(self)
         layout.addLayout(source)
-        layout.addWidget(self.scroll, 1)
+        layout.addWidget(self._scroll_area, 1)
         layout.addLayout(form)
         layout.addLayout(previews)
         layout.addWidget(self.hint)
@@ -118,37 +129,14 @@ class ScanDialog(QDialog):
         self._labels.append((label, key))
         return label
 
-    def _button(self, key: str, callback) -> QPushButton:
+    def _button(self, key: str, callback: Callable[[], None]) -> QPushButton:
         button = QPushButton()
         button.clicked.connect(callback)
         self._labels.append((button, key))
         return button
 
-    @staticmethod
-    def _slider(low: int, high: int) -> QSlider:
-        slider = QSlider(Qt.Orientation.Horizontal)
-        slider.setRange(low, high)
-        slider.setValue(0)
-        return slider
-
-    @staticmethod
-    def _row(*widgets) -> QHBoxLayout:
-        row = QHBoxLayout()
-        for widget in widgets:
-            row.addWidget(widget)
-        return row
-
-    def _choices(self, group: QButtonGroup, keys: tuple[str, ...]) -> QHBoxLayout:
-        row = QHBoxLayout()
-        for index, key in enumerate(keys):
-            button = QRadioButton()
-            group.addButton(button, index)
-            row.addWidget(button)
-            self._labels.append((button, key))
-        group.button(0).setChecked(True)
-        return row
-
     def retranslate(self) -> None:
+        """Refresh scan controls and person labels in the current language."""
         self.setWindowTitle(tr("scan.title"))
         for widget, key in self._labels:
             widget.setText(tr(key))
@@ -161,9 +149,14 @@ class ScanDialog(QDialog):
         self.refresh_preview()
 
     def open_sheet(self) -> None:
+        """Choose a scan file and load its initial page."""
         filename, _ = QFileDialog.getOpenFileName(
-            self, tr("scan.open"), "", tr("scan.filter", images=image_file_patterns()),
-            options=QFileDialog.Option.DontUseNativeDialog)
+            self,
+            tr("scan.open"),
+            "",
+            tr("scan.filter", images=image_file_patterns()),
+            options=QFileDialog.Option.DontUseNativeDialog,
+        )
         if not filename:
             return
         path = Path(filename)
@@ -177,6 +170,7 @@ class ScanDialog(QDialog):
         self._set_source(sheet, count, 0)
 
     def open_document(self, document: PdfDocument, index: int) -> bool:
+        """Use the current PDF page as the cutout source."""
         source = OpenDocumentSheet(document)
         try:
             sheet = source.preview(index)
@@ -198,6 +192,7 @@ class ScanDialog(QDialog):
         self.fit()
 
     def change_page(self, value: int) -> None:
+        """Load another source page and update the selection."""
         try:
             if self._document_sheet is not None:
                 sheet = self._document_sheet.preview(value - 1)
@@ -215,21 +210,26 @@ class ScanDialog(QDialog):
         self.fit()
 
     def fit(self) -> None:
-        self.view.fit(self.scroll.maximumViewportSize())
+        """Fit the scan inside the available viewport."""
+        self.view.fit(self._scroll_area.maximumViewportSize())
 
     def zoom_by(self, factor: float) -> None:
+        """Scale the scan view by the supplied factor."""
         self.view.set_zoom(self.view.zoom * factor)
 
     def angle_changed(self, value: float) -> None:
+        """Synchronize rotation controls and refresh the cutout."""
         with QSignalBlocker(self.angle_slider):
             self.angle_slider.setValue(round(value * 2))
         self.invalidate()
 
     def invalidate(self) -> None:
+        """Discard the cached selection and schedule a preview refresh."""
         self._cut = None
         self.schedule()
 
     def schedule(self) -> None:
+        """Queue a preview refresh after the current input settles."""
         self._timer.start()
         self.add_button.setEnabled(False)
 
@@ -237,6 +237,7 @@ class ScanDialog(QDialog):
         return ("keep", "black", "blue")[self.ink.checkedId()]
 
     def refresh_preview(self) -> None:
+        """Show the current processed ink against both preview backgrounds."""
         self._timer.stop()
         rect = self.view.selection
         image, notice = QImage(), ""
@@ -259,24 +260,38 @@ class ScanDialog(QDialog):
         self.check_add()
 
     def check_add(self) -> None:
-        self.add_button.setEnabled(not self._timer.isActive() and not self.white.image.isNull()
-                                   and bool(clean_name(self.name.text())))
+        """Enable adding when the current selection and label are valid."""
+        self.add_button.setEnabled(
+            not self._timer.isActive()
+            and not self.white.image.isNull()
+            and bool(clean_name(self.name.text()))
+        )
 
     def warn(self, key: str) -> None:
+        """Display the translated scan warning."""
         QMessageBox.warning(self, tr("scan.title"), tr(key))
 
     def add_item(self) -> None:
+        """Encode the selected ink and save it to the chosen library group."""
         if not self.add_button.isEnabled():
             return
         try:
             sheet, rect = self.view.sheet, self.view.selection
             if self._document_sheet is not None:
                 sheet, rect = self._document_sheet.selection(self._page, rect)
-            png = cut_png(sheet, rect, self.angle.value(), self.sensitivity.value(), self._ink())
+            png = cut_png(
+                sheet, rect, self.angle.value(), self.sensitivity.value(), self._ink()
+            )
             if png is None:
-                raise ScanError("scan.no_ink")
+                raise ScanError("scan.no_ink")  # noqa: TRY301  # PY-ERR-8: Reuse the existing translated dialog warning path.
             kind = INITIALS if self.kind.checkedId() == 1 else SIGNATURE
-            self.library.add_item(self.person.currentData(), kind, png, label=self.name.text(), source="scan")
+            self.library.add_item(
+                self.person.currentData(),
+                kind,
+                png,
+                label=self.name.text(),
+                source="scan",
+            )
         except (LibraryError, ScanError) as error:
             self.warn(error.key)
             return

@@ -48,6 +48,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["D", "S101"]
+# PY-PRJ-3: Preserve intentional Cyrillic and typography in the translated UI.
+"pdf_signer/strings/*.py" = ["RUF001"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -65,4 +67,7 @@ strict = true
 enable_error_code = ["ignore-without-code"]
 
 # PySide6-Essentials 6.12.0 and PyMuPDF 2.2 both ship py.typed.
-# Keep their annotations enabled. Any stub correction needs specific evidence.
+# Keep their annotations enabled. Several PyMuPDF constructors and PDF object
+# methods are untyped (PY-TYPE-5). Still check annotated calls and local code.
+# pytest-qt leaves its QtBot input-event wrappers untyped.
+untyped_calls_exclude = ["pymupdf", "pytestqt.qtbot"]

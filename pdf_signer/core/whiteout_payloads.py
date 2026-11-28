@@ -2,7 +2,8 @@
 
 import html
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from typing import cast
 
 import pymupdf
 
@@ -10,12 +11,18 @@ from .save import SaveError
 
 
 def _is_image(pdf: pymupdf.Document, xref: int) -> bool:
-    return pdf.xref_is_stream(xref) and pdf.xref_get_key(xref, "Subtype") == ("name", "/Image")
+    return cast(bool, pdf.xref_is_stream(xref)) and pdf.xref_get_key(
+        xref, "Subtype"
+    ) == (
+        "name",
+        "/Image",
+    )
 
 
 def strip_previews(pdf: pymupdf.Document, whiteout_pages: set[int]) -> set[int]:
+    """Remove previews and related metadata and collect affected thumbnail xrefs."""
     previews = set()
-    for page in pdf:
+    for page in cast(Iterable[pymupdf.Page], pdf):
         kind, value = pdf.xref_get_key(page.xref, "Thumb")
         if kind == "xref" and page.number in whiteout_pages:
             previews.add(int(value.split()[0]))
@@ -31,6 +38,7 @@ def strip_previews(pdf: pymupdf.Document, whiteout_pages: set[int]) -> set[int]:
 
 
 def image_fingerprints(pdf: pymupdf.Document, images: set[int]) -> set[bytes]:
+    """Collect pixel digests for the specified images and their masks."""
     pending = list(images)
     visited = set()
     fingerprints = set()
@@ -47,31 +55,55 @@ def image_fingerprints(pdf: pymupdf.Document, images: set[int]) -> set[bytes]:
     return fingerprints
 
 
-def verify_images(pdf: pymupdf.Document, originals: set[int], fingerprints: set[bytes]) -> set[int]:
+def verify_images(
+    pdf: pymupdf.Document, originals: set[int], fingerprints: set[bytes]
+) -> set[int]:
+    """Find the pages that retain original, cloned, or unreferenced images."""
     # Look at all serialized image objects, even if no page interpreter can
     # discover them. Include clones with different object numbers or filters.
-    page_images = {xref for page in pdf for image, mask, *_ in page.get_images()
-                   for xref in (image, mask)}
-    remaining = {xref for xref in range(1, pdf.xref_length()) if _is_image(pdf, xref)
-                 and (xref in originals or xref not in page_images
-                      or (fingerprints and pymupdf.Pixmap(pdf, xref).digest in fingerprints))}
+    page_images = {
+        xref
+        for page in cast(Iterable[pymupdf.Page], pdf)
+        for image, mask, *_ in page.get_images()
+        for xref in (image, mask)
+    }
+    remaining = {
+        xref
+        for xref in range(1, pdf.xref_length())
+        if _is_image(pdf, xref)
+        and (
+            xref in originals
+            or xref not in page_images
+            or (fingerprints and pymupdf.Pixmap(pdf, xref).digest in fingerprints)
+        )
+    }
     if not remaining:
         return set()
     return _owner_pages(pdf, remaining, "save.retained_image")
 
 
 def uses_optional_content(page: pymupdf.Page) -> bool:
+    """Check whether the page or its resources use optional content."""
     pdf = page.parent
-    objects = {page.xref, *(form[0] for form in page.get_xobjects()),
-               *(image[0] for image in page.get_images()),
-               *(xref for xref, _, _ in page.annot_xrefs())}
-    if any(pdf.xref_get_key(xref, key)[0] != "null"
-           for xref in objects for key in ("OC", "Resources/Properties")):
+    objects = {
+        page.xref,
+        *(form[0] for form in page.get_xobjects()),
+        *(image[0] for image in page.get_images()),
+        *(xref for xref, _, _ in page.annot_xrefs()),
+    }
+    if any(
+        pdf.xref_get_key(xref, key)[0] != "null"
+        for xref in objects
+        for key in ("OC", "Resources/Properties")
+    ):
         return True
     # Marked content can use a direct membership dictionary or inherited
     # resources. Include Form streams, which may have their own configuration.
-    return any(re.search(rb"/OC(?=[\x00\s/<\[])", pdf.xref_stream(xref) or b"")
-               for xref in objects | set(page.get_contents()) if pdf.xref_is_stream(xref))
+    return any(
+        re.search(rb"/OC(?=[\x00\s/<\[])", pdf.xref_stream(xref) or b"")
+        for xref in objects | set(page.get_contents())
+        if pdf.xref_is_stream(xref)
+    )
 
 
 def _leaves(obj: pymupdf.mupdf.PdfObj) -> Iterator[pymupdf.mupdf.PdfObj]:
@@ -82,9 +114,14 @@ def _leaves(obj: pymupdf.mupdf.PdfObj) -> Iterator[pymupdf.mupdf.PdfObj]:
         if mupdf.pdf_is_indirect(value):
             yield value
         elif mupdf.pdf_is_array(value):
-            stack.extend(mupdf.pdf_array_get(value, i) for i in range(mupdf.pdf_array_len(value)))
+            stack.extend(
+                mupdf.pdf_array_get(value, i) for i in range(mupdf.pdf_array_len(value))
+            )
         elif mupdf.pdf_is_dict(value):
-            stack.extend(mupdf.pdf_dict_get_val(value, i) for i in range(mupdf.pdf_dict_len(value)))
+            stack.extend(
+                mupdf.pdf_dict_get_val(value, i)
+                for i in range(mupdf.pdf_dict_len(value))
+            )
         else:
             yield value
 
@@ -93,7 +130,7 @@ def _owner_pages(pdf: pymupdf.Document, xrefs: set[int], error_key: str) -> set[
     """Find page-local routes through private dictionaries as well as resources."""
     mupdf = pymupdf.mupdf
     document = mupdf.pdf_document_from_fz_document(pdf.this)
-    page_xrefs = {page.xref: page.number for page in pdf}
+    page_xrefs = {page.xref: page.number for page in cast(Iterable[pymupdf.Page], pdf)}
     pages = set()
     found = set()
     references: dict[int, set[int]] = {}
@@ -110,8 +147,11 @@ def _owner_pages(pdf: pymupdf.Document, xrefs: set[int], error_key: str) -> set[
                 if pdf.xref_get_key(xref, "Type")[1] in ("/Pages", "/Catalog"):
                     references[xref] = set()
                 else:
-                    references[xref] = {mupdf.pdf_to_num(leaf) for leaf in _leaves(obj)
-                                        if mupdf.pdf_is_indirect(leaf)}
+                    references[xref] = {
+                        mupdf.pdf_to_num(leaf)
+                        for leaf in _leaves(obj)
+                        if mupdf.pdf_is_indirect(leaf)
+                    }
             pending.extend(references[xref] - visited)
         if matched := visited & xrefs:
             found.update(matched)
@@ -123,13 +163,27 @@ def _owner_pages(pdf: pymupdf.Document, xrefs: set[int], error_key: str) -> set[
 
 def _font_streams(pdf: pymupdf.Document) -> set[int]:
     streams = set()
-    fonts = {font[0] for page in pdf for font in page.get_fonts() if font[0]}
+    fonts = {
+        font[0]
+        for page in cast(Iterable[pymupdf.Page], pdf)
+        for font in page.get_fonts()
+        if font[0]
+    }
     for font in fonts:
         kind, value = pdf.xref_get_key(font, "DescendantFonts")
-        descendants = {int(xref) for xref in re.findall(r"(\d+)\s+\d+\s+R\b", value)} if kind == "array" else set()
+        descendants = (
+            {int(xref) for xref in re.findall(r"(\d+)\s+\d+\s+R\b", value)}
+            if kind == "array"
+            else set()
+        )
         for xref in descendants | {font}:
-            for key in ("ToUnicode", "CIDToGIDMap", "FontDescriptor/FontFile",
-                        "FontDescriptor/FontFile2", "FontDescriptor/FontFile3"):
+            for key in (
+                "ToUnicode",
+                "CIDToGIDMap",
+                "FontDescriptor/FontFile",
+                "FontDescriptor/FontFile2",
+                "FontDescriptor/FontFile3",
+            ):
                 kind, value = pdf.xref_get_key(xref, key)
                 if kind == "xref":
                     streams.add(int(value.split()[0]))
@@ -138,25 +192,42 @@ def _font_streams(pdf: pymupdf.Document) -> set[int]:
 
 def _color_profiles(pdf: pymupdf.Document) -> set[int]:
     references = re.compile(r"/ICCBased\s+(\d+)\s+\d+\s+R\b")
-    candidates = {int(match) for xref in range(1, pdf.xref_length())
-                  for key in ("ColorSpace", "Resources/ColorSpace")
-                  for kind, value in (pdf.xref_get_key(xref, key),)
-                  if kind in ("array", "dict") for match in references.findall(value)}
-    candidates.update(int(match) for xref in range(1, pdf.xref_length())
-                      if (value := pdf.xref_object(xref)).startswith("[")
-                      for match in references.findall(value))
-    return {xref for xref in candidates if pdf.xref_is_stream(xref)
-            and pdf.xref_stream(xref)[36:40] == b"acsp"}
+    candidates = {
+        int(match)
+        for xref in range(1, pdf.xref_length())
+        for key in ("ColorSpace", "Resources/ColorSpace")
+        for kind, value in (pdf.xref_get_key(xref, key),)
+        if kind in ("array", "dict")
+        for match in references.findall(value)
+    }
+    candidates.update(
+        int(match)
+        for xref in range(1, pdf.xref_length())
+        if (value := pdf.xref_object(xref)).startswith("[")
+        for match in references.findall(value)
+    )
+    return {
+        xref
+        for xref in candidates
+        if pdf.xref_is_stream(xref) and pdf.xref_stream(xref)[36:40] == b"acsp"
+    }
 
 
-def verify_payloads(pdf: pymupdf.Document, terms: set[str], interpreted: set[int]) -> set[int]:
+def verify_payloads(
+    pdf: pymupdf.Document, terms: set[str], interpreted: set[int]
+) -> set[int]:
     """A text copy outside page operators cannot count as a visible repeat."""
     mupdf = pymupdf.mupdf
     document = mupdf.pdf_document_from_fz_document(pdf.this)
     encodings = ("utf-8", "utf-16-be", "utf-16-le", "latin-1")
     pattern = (
-        re.compile(r"(?<!\w)(?:" + "|".join(re.escape(term) for term in sorted(terms)) + r")(?!\w)")
-        if terms else None
+        re.compile(
+            r"(?<!\w)(?:"
+            + "|".join(re.escape(term) for term in sorted(terms))
+            + r")(?!\w)"
+        )
+        if terms
+        else None
     )
     resources = _font_streams(pdf) | _color_profiles(pdf)
     retained = set()
@@ -164,9 +235,11 @@ def verify_payloads(pdf: pymupdf.Document, terms: set[str], interpreted: set[int
         if not pdf.xref_object(xref):
             continue
         obj = mupdf.pdf_load_object(document, xref)
-        if pattern and any(pattern.search(" ".join(mupdf.pdf_to_text_string(leaf).split()))
-                           for leaf in _leaves(obj)
-                           if not mupdf.pdf_is_indirect(leaf) and mupdf.pdf_is_string(leaf)):
+        if pattern and any(
+            pattern.search(" ".join(mupdf.pdf_to_text_string(leaf).split()))
+            for leaf in _leaves(obj)
+            if not mupdf.pdf_is_indirect(leaf) and mupdf.pdf_is_string(leaf)
+        ):
             retained.add(xref)
         if pdf.xref_get_key(xref, "EF")[0] != "null":
             retained.add(xref)
@@ -186,7 +259,13 @@ def verify_payloads(pdf: pymupdf.Document, terms: set[str], interpreted: set[int
         if not pattern:
             continue
         stream = pdf.xref_stream(xref)
-        if any(pattern.search(" ".join(html.unescape(stream.decode(encoding, errors="replace")).split()))
-               for encoding in encodings):
+        if any(
+            pattern.search(
+                " ".join(
+                    html.unescape(stream.decode(encoding, errors="replace")).split()
+                )
+            )
+            for encoding in encodings
+        ):
             retained.add(xref)
     return _owner_pages(pdf, retained, "save.retained_content") if retained else set()

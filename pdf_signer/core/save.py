@@ -27,7 +27,7 @@ def default_save_name(document: PdfDocument) -> Path:
 def verify_pdf(path: Path, expected_pages: int) -> None:
     """Check that the staged output is an unencrypted PDF of the expected size."""
     try:
-        with pymupdf.open(path) as pdf:  # type: ignore[no-untyped-call]  # PY-TYPE-4: PyMuPDF lacks a typed Document constructor.
+        with pymupdf.open(path) as pdf:
             if (
                 not pdf.is_pdf
                 or pdf.needs_pass

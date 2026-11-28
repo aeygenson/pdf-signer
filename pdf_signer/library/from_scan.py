@@ -1,7 +1,10 @@
+"""Extract signature images from selected scan regions."""
+
 from PySide6.QtCore import QPoint, QRectF, QSize, Qt
 from PySide6.QtGui import QImage, QPainter, QTransform
 
-from ..core.overlay import COLORS
+from pdf_signer.core.overlay import COLORS
+
 from .imaging import crop_alpha, make_png, pad_alpha, rescale_alpha
 from .model import MAX_SIDE, MIN_WIDTH
 from .scan_source import ScanError
@@ -12,7 +15,9 @@ _RGB = QImage.Format.Format_RGB32
 
 def _gray_bytes(image: QImage) -> bytes:
     data, stride = image.constBits(), image.bytesPerLine()
-    return b"".join(data[y * stride:y * stride + image.width()] for y in range(image.height()))
+    return b"".join(
+        data[y * stride : y * stride + image.width()] for y in range(image.height())
+    )
 
 
 def _paper(gray: QImage) -> QImage:
@@ -24,7 +29,12 @@ def _paper(gray: QImage) -> QImage:
     painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Lighten)
     for dx, dy in ((gap, 0), (0, gap), (gap, gap), (gap, -gap)):
         step = QPoint(dx, dy)
-        overlap = gray.rect().translated(step).intersected(gray.rect().translated(-step)).intersected(gray.rect())
+        overlap = (
+            gray.rect()
+            .translated(step)
+            .intersected(gray.rect().translated(-step))
+            .intersected(gray.rect())
+        )
         if overlap.isEmpty():
             continue
         pair = QImage(overlap.size(), _RGB)
@@ -39,15 +49,22 @@ def _paper(gray: QImage) -> QImage:
 
 
 def _bounds(rect: QRectF, angle: float) -> QRectF:
-    return QTransform().rotate(max(-15., min(15., angle))).mapRect(rect)
+    return QTransform().rotate(max(-15.0, min(15.0, angle))).mapRect(rect)
 
 
-def _render(sheet: QImage, rect: QRectF, angle: float, limit: int, *, selection: bool = False) -> QImage:
-    angle = max(-15., min(15., angle))
+def _render(
+    sheet: QImage, rect: QRectF, angle: float, limit: int, *, selection: bool = False
+) -> QImage:
+    angle = max(-15.0, min(15.0, angle))
     bounds = _bounds(rect, angle)
-    scale = min(1., limit / max(bounds.width(), bounds.height()))
-    output = QImage(QSize(max(1, round(bounds.width() * scale)),
-                          max(1, round(bounds.height() * scale))), _RGB)
+    scale = min(1.0, limit / max(bounds.width(), bounds.height()))
+    output = QImage(
+        QSize(
+            max(1, round(bounds.width() * scale)),
+            max(1, round(bounds.height() * scale)),
+        ),
+        _RGB,
+    )
     # Pixels outside the sheet cannot supply bright samples to the estimator.
     output.fill(Qt.GlobalColor.black)
     painter = QPainter(output)
@@ -65,14 +82,25 @@ def _render(sheet: QImage, rect: QRectF, angle: float, limit: int, *, selection:
 
 
 class Cutout:
-    def __init__(self, sheet: QImage, rect: QRectF, angle: float, *, max_width: int | None = 900) -> None:
+    """Hold a scan selection and its computed ink mask."""
+
+    def __init__(
+        self, sheet: QImage, rect: QRectF, angle: float, *, max_width: int | None = 900
+    ) -> None:
+        """Render the selection and estimate its paper background."""
         self._image = QImage()
         self._strength = b""
         self._cutoff = 12
-        self._source_scale = 1.
-        if rect.width() < 20 or rect.height() < 20 or not rect.intersects(QRectF(sheet.rect())):
+        self._source_scale = 1.0
+        if (
+            rect.width() < 20
+            or rect.height() < 20
+            or not rect.intersects(QRectF(sheet.rect()))
+        ):
             return
-        self._image = _render(sheet, rect, angle, max_width or 3000).convertToFormat(QImage.Format.Format_RGBA8888)
+        self._image = _render(sheet, rect, angle, max_width or 3000).convertToFormat(
+            QImage.Format.Format_RGBA8888
+        )
         self._source_scale = _bounds(rect, angle).width() / self._image.width()
         gray = self._image.convertToFormat(_GRAY)
         paper = _paper(gray)
@@ -83,7 +111,9 @@ class Cutout:
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Difference)
         painter.drawImage(0, 0, paper)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
-        painter.drawImage(0, 0, _render(sheet, rect, angle, max_width or 3000, selection=True))
+        painter.drawImage(
+            0, 0, _render(sheet, rect, angle, max_width or 3000, selection=True)
+        )
         painter.end()
         self._strength = _gray_bytes(strength.convertToFormat(_GRAY))
         sample = self._strength[::7]
@@ -96,21 +126,32 @@ class Cutout:
             if count == target:
                 break
         if count:
-            self._cutoff = max(12, round(.45 * total / count))
+            self._cutoff = max(12, round(0.45 * total / count))
 
     def auto_cut(self) -> int:
+        """Return the automatically selected cutoff."""
         return self._cutoff
 
     def source_width(self, width: int) -> float:
+        """Convert a processed width to source coordinates."""
         return width * self._source_scale
 
     def alpha(self, sensitivity: int = 0) -> tuple[bytes, int, int]:
+        """Return the ink alpha mask and its dimensions."""
         sensitivity = max(-50, min(50, sensitivity))
         cutoff = max(20, min(250, self.auto_cut() - sensitivity))
-        table = bytes(max(0, min(255, round(255 * (value / cutoff - .5)))) for value in range(256))
-        return self._strength.translate(table), self._image.width(), self._image.height()
+        table = bytes(
+            max(0, min(255, round(255 * (value / cutoff - 0.5))))
+            for value in range(256)
+        )
+        return (
+            self._strength.translate(table),
+            self._image.width(),
+            self._image.height(),
+        )
 
     def ink_color(self, alpha: bytes) -> tuple[int, int, int]:
+        """Estimate the scan ink color using the alpha mask."""
         if not alpha:
             return 0, 0, 0
         # The high-strength samples avoid averaging antialiased paper into the pen.
@@ -133,18 +174,32 @@ class Cutout:
         return round(red / count), round(green / count), round(blue / count)
 
     def cropped(
-        self, sensitivity: int, ink: str, *, margin: int = 4,
+        self,
+        sensitivity: int,
+        ink: str,
+        *,
+        margin: int = 4,
     ) -> tuple[bytes, int, int, tuple[int, int, int]] | None:
+        """Return the cropped ink mask and selected color, if ink remains."""
         alpha, w, h = self.alpha(sensitivity)
         result = crop_alpha(alpha, w, h, margin)
         if result is None:
             return None
-        rgb = self.ink_color(alpha) if ink == "keep" else tuple(round(c * 255) for c in COLORS[ink])
+        if ink == "keep":
+            rgb = self.ink_color(alpha)
+        else:
+            red, green, blue = COLORS[ink]
+            rgb = round(red * 255), round(green * 255), round(blue * 255)
         return *result, rgb
 
 
-def cut_png(sheet: QImage, rect: QRectF, angle: float, sensitivity: int, ink: str) -> bytes | None:
-    result = Cutout(sheet, rect, angle, max_width=None).cropped(sensitivity, ink, margin=0)
+def cut_png(
+    sheet: QImage, rect: QRectF, angle: float, sensitivity: int, ink: str
+) -> bytes | None:
+    """Encode the selected scan ink as a PNG."""
+    result = Cutout(sheet, rect, angle, max_width=None).cropped(
+        sensitivity, ink, margin=0
+    )
     if result is None:
         return None
     alpha, w, h, rgb = result

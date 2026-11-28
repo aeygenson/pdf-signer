@@ -1,17 +1,29 @@
+"""Present application preferences and apply edits."""
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QFormLayout, QLabel, QPushButton, QWidget,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFormLayout,
+    QLabel,
+    QPushButton,
+    QWidget,
 )
 
-from ..i18n import tr, translator
-from ..settings import Settings
+from pdf_signer.i18n import tr, translator
+from pdf_signer.settings import Settings
+
 from .date_settings import DateSettings
 
 
 class SettingsDialog(QDialog):
+    """Expose language, theme, and date preferences."""
+
     changed = Signal()
 
     def __init__(self, settings: Settings, parent: QWidget) -> None:
+        """Build the preferences controls and connect change signals."""
         super().__init__(parent)
         self.settings = settings
         self.language_label = QLabel()
@@ -40,6 +52,7 @@ class SettingsDialog(QDialog):
         self.retranslate()
 
     def retranslate(self) -> None:
+        """Translate the labels and populate the available settings."""
         self.setWindowTitle(tr("settings"))
         self.language_label.setText(tr("language"))
         self.theme_label.setText(tr("theme"))
@@ -47,28 +60,41 @@ class SettingsDialog(QDialog):
         self.dark_pages.setText(tr("dark_pages"))
         self.date_label.setText(tr("date.format"))
         self.date_settings.retranslate()
-        self.dark_pages.blockSignals(True)
+        self.dark_pages.blockSignals(True)  # noqa: FBT003  # PY-DEF-3: Qt's blockSignals argument is positional-only.
         self.dark_pages.setChecked(self.settings.dark_pages)
-        self.dark_pages.blockSignals(False)
+        self.dark_pages.blockSignals(False)  # noqa: FBT003  # PY-DEF-3: Qt's blockSignals argument is positional-only.
         for combo, selected, items in (
-            (self.language, self.settings.language, (("en", tr("language_en")), ("ru", tr("language_ru")))),
-            (self.theme, self.settings.theme, (("system", tr("theme_system")),
-                                              ("light", tr("theme_light")), ("dark", tr("theme_dark")))),
+            (
+                self.language,
+                self.settings.language,
+                (("en", tr("language_en")), ("ru", tr("language_ru"))),
+            ),
+            (
+                self.theme,
+                self.settings.theme,
+                (
+                    ("system", tr("theme_system")),
+                    ("light", tr("theme_light")),
+                    ("dark", tr("theme_dark")),
+                ),
+            ),
         ):
-            combo.blockSignals(True)
+            combo.blockSignals(True)  # noqa: FBT003  # PY-DEF-3: Qt's blockSignals argument is positional-only.
             combo.clear()
             for value, label in items:
                 combo.addItem(label, value)
             combo.setCurrentIndex(max(0, combo.findData(selected)))
-            combo.blockSignals(False)
+            combo.blockSignals(False)  # noqa: FBT003  # PY-DEF-3: Qt's blockSignals argument is positional-only.
 
     def update_settings(self) -> None:
+        """Read selected preferences into the current settings."""
         self.settings.language = self.language.currentData()
         self.settings.theme = self.theme.currentData()
         self.settings.dark_pages = self.dark_pages.isChecked()
         self.changed.emit()
 
     def update_date(self) -> None:
+        """Apply the current date format when it is valid."""
         value = self.date_settings.value()
         if value is not None:
             self.settings.date_format = value

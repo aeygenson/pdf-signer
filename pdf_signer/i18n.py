@@ -1,3 +1,5 @@
+"""Select and format translated application strings."""
+
 import logging
 
 from PySide6.QtCore import QCoreApplication, QLibraryInfo, QObject, QTranslator, Signal
@@ -9,6 +11,9 @@ TABLES = {"ru": ru.STRINGS, "en": en.STRINGS}
 
 
 class Translator(QObject):
+    """Track the current language and notify Qt widgets of language changes."""
+
+    qt_catalog: QTranslator | None
     changed = Signal()
     language = "en"
 
@@ -18,6 +23,7 @@ translator.qt_catalog = None
 
 
 def tr(key: str, **fmt: object) -> str:
+    """Translate a key and substitute its named format arguments."""
     table = TABLES[translator.language]
     if key not in table:
         log.warning("Missing translation: %s", key)
@@ -25,6 +31,7 @@ def tr(key: str, **fmt: object) -> str:
 
 
 def set_language(lang: str) -> None:
+    """Select the language and update the corresponding Qt catalog."""
     if lang not in TABLES:
         raise ValueError("Unsupported language")
     app = QCoreApplication.instance()
@@ -44,6 +51,7 @@ def set_language(lang: str) -> None:
 
 
 def plural(lang: str, n: int) -> str:
+    """Return the plural category for a count in the selected language."""
     if lang == "ru":
         if n % 10 == 1 and n % 100 != 11:
             return "one"

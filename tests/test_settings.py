@@ -5,7 +5,9 @@ import pytest
 from pdf_signer.settings import Settings
 
 
-@pytest.mark.parametrize("content", ["", "{", "[]", '{"theme":"unknown","dark_pages":3,"language":"ru"}'])
+@pytest.mark.parametrize(
+    "content", ["", "{", "[]", '{"theme":"unknown","dark_pages":3,"language":"ru"}']
+)
 def test_broken_settings(tmp_path: Path, content: str) -> None:
     path = tmp_path / "settings.json"
     path.write_text(content)

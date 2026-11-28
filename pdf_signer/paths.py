@@ -1,3 +1,5 @@
+"""Resolve application directories and signature library paths."""
+
 import os
 from pathlib import Path
 
@@ -8,20 +10,25 @@ def _directory(variable: str, fallback: str) -> Path:
 
 
 def config_dir() -> Path:
+    """Return the application configuration directory."""
     return _directory("XDG_CONFIG_HOME", ".config")
 
 
 def data_dir() -> Path:
+    """Return the application data directory."""
     return _directory("XDG_DATA_HOME", ".local/share")
 
 
 def library_dir() -> Path:
+    """Return the default library root."""
     return data_dir()
 
 
 def library_index(root: Path) -> Path:
+    """Return the index path under the given library root."""
     return root / "library.json"
 
 
 def signature_dir(root: Path) -> Path:
+    """Return the image directory under the given library root."""
     return root / "signatures"

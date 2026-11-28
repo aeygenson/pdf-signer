@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QLabel
+from pytestqt.qtbot import QtBot
 
 from pdf_signer.i18n import set_language, tr, translator
 from pdf_signer.library.imaging import make_png
@@ -15,10 +16,14 @@ from pdf_signer.ui.main_window import MainWindow
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX group permissions")
-@pytest.mark.parametrize("group_case", ["private", "shared", "extra_member", "extra_primary"])
-def test_library_behind_group_writable_ancestors(tmp_path, monkeypatch, qtbot, group_case):
-    import grp
-    import pwd
+@pytest.mark.parametrize(
+    "group_case", ["private", "shared", "extra_member", "extra_primary"]
+)
+def test_library_behind_group_writable_ancestors(  # noqa: PLR0915  # PY-DEF-2: Keep this existing integration scenario and its ordered assertions together.
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, qtbot: QtBot, group_case: str
+) -> None:
+    import grp  # noqa: PLC0415  # PY-IMP-5: Import POSIX-only modules after pytest applies the platform guard.
+    import pwd  # noqa: PLC0415  # PY-IMP-5: Import POSIX-only modules after pytest applies the platform guard.
 
     home = tmp_path / "home"
     local, share = home / ".local", home / ".local" / "share"
@@ -30,7 +35,10 @@ def test_library_behind_group_writable_ancestors(tmp_path, monkeypatch, qtbot, g
     Settings(theme="dark").save()
     root = share / "pdf-signer"
     files = [root / "library.json", root / "signatures" / f"{item.id}.png"]
-    before = [(file.read_bytes(), file.stat().st_mode, file.stat().st_mtime_ns) for file in files]
+    before = [
+        (file.read_bytes(), file.stat().st_mode, file.stat().st_mtime_ns)
+        for file in files
+    ]
 
     uid, gid = os.geteuid(), share.stat().st_gid
     account = pwd.struct_passwd(("signer", "", uid, gid, "", str(home), ""))
@@ -71,10 +79,14 @@ def test_library_behind_group_writable_ancestors(tmp_path, monkeypatch, qtbot, g
                 assert message != "library.open_permissions"
                 assert menu.button.isEnabled()
                 assert any(action.text() == message for action in menu.menu.actions())
-                assert any(label.isVisible() and label.text() == message
-                           for label in window.statusBar().findChildren(QLabel))
-                assert any(label.isVisible() and label.text() == message
-                           for label in dialog.findChildren(QLabel))
+                assert any(
+                    label.isVisible() and label.text() == message
+                    for label in window.statusBar().findChildren(QLabel)
+                )
+                assert any(
+                    label.isVisible() and label.text() == message
+                    for label in dialog.findChildren(QLabel)
+                )
         finally:
             set_language(previous)
             dialog.close()
@@ -82,4 +94,7 @@ def test_library_behind_group_writable_ancestors(tmp_path, monkeypatch, qtbot, g
         assert Settings.load().theme == "system"
         with pytest.raises(PermissionError):
             Settings(theme="light").save()
-    assert [(file.read_bytes(), file.stat().st_mode, file.stat().st_mtime_ns) for file in files] == before
+    assert [
+        (file.read_bytes(), file.stat().st_mode, file.stat().st_mtime_ns)
+        for file in files
+    ] == before

@@ -42,7 +42,7 @@ def validate_pattern(pattern: str) -> bool:
     return 1 <= len(pattern) <= 40 and bool(_TOKENS.search(pattern))
 
 
-def format_date(day: date, fmt: str, language: str) -> str:
+def format_date(day: date, fmt: str, language: str | None) -> str:
     """Format a day using a preset or a validated custom pattern."""
     year, month, day_number = day.year, day.month, day.day
     match fmt:
@@ -62,7 +62,7 @@ def format_date(day: date, fmt: str, language: str) -> str:
         "YY": f"{year % 100:02}",
         "MM": f"{month:02}",
         "DD": f"{day_number:02}",
-        "MMMM": _MONTHS.get(language, _MONTHS["en"])[month - 1],
+        "MMMM": _MONTHS.get(language or "en", _MONTHS["en"])[month - 1],
     }
     latin = str.maketrans("ГМД", "YMD")
     return _TOKENS.sub(lambda match: values[match[0].translate(latin)], pattern)
