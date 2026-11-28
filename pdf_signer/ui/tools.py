@@ -95,6 +95,10 @@ class Tools:
             self.color.setCurrentIndex(self.color.findData(color))
 
     def retranslate(self) -> None:
+        whiteout = self.actions[Kind.WHITEOUT]
+        description = tr("whiteout.description")
+        whiteout.setToolTip(description)
+        whiteout.setStatusTip(description)
         self.size.setToolTip(tr("tool.size"))
         self.size.setAccessibleName(tr("tool.size"))
         self.color.setAccessibleName(tr("tool.color"))

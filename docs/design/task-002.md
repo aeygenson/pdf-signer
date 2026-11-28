@@ -442,8 +442,11 @@ Okular/Firefox and compare positions and sizes; rotate and delete a page and sav
 bank-style restricted PDF.
 
 ## Risks
-- **Whiteout removes covered content.** Test that the word under it is neither extractable nor searchable,
-  the covered area renders white, adjacent words on the same line remain extractable, and overlays survive.
+- **Whiteout removes the text and images under it.** In rare PDFs, traces may remain: vector outlines
+  (text converted to paths) that cross the Whiteout edge, document metadata strings that contain the
+  covered word inside a longer value, and accessibility replacement text inside page streams.
+  Test that the word under it is neither extractable nor searchable, the covered area renders white,
+  adjacent words on the same line remain extractable, and overlays survive.
 - **PyMuPDF rotated-page insert space** is the main technical risk; hence the single `to_insert_space` function and
   rotation tests on 90/270 and cropbox pages. If PyMuPDF behaves differently for `insert_text` and `draw_*`, the
   developer may handle them separately, but the observable result in Tests §2 is the contract.

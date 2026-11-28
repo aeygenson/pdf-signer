@@ -30,10 +30,7 @@ class SaveActions:
             return False
         if document.path is None:
             return self.save_as()
-        message = tr("save.overwrite", name=document.path.name)
-        if document.was_encrypted:
-            message += "\n\n" + tr("save.unencrypted")
-        if not self.confirm_overwrite(message):
+        if not self.confirm_overwrite(document.path.name, encrypted=document.was_encrypted):
             return False
         return self.write(document.path, overwrite=True)
 
@@ -51,14 +48,20 @@ class SaveActions:
             target = Path(name)
             if target.suffix.lower() != ".pdf":
                 target = target.with_name(target.name + ".pdf")
-                if target.exists() and not self.confirm_overwrite(tr("save.overwrite", name=target.name)):
+                if target.exists() and not self.confirm_overwrite(target.name):
                     continue
             try:
                 return self.write(target, overwrite=False)
             except SaveError as error:
                 window._open_error(error.key)
 
-    def confirm_overwrite(self, message: str) -> bool:
+    def confirm_overwrite(self, name: str, *, encrypted: bool = False) -> bool:
+        message = tr("save.overwrite", name=name) + "\n\n" + tr("whiteout.description")
+        if encrypted:
+            message += "\n\n" + tr("save.unencrypted")
+        return self.confirm(message)
+
+    def confirm(self, message: str) -> bool:
         return QMessageBox.question(self.window, tr("save.title"), message,
                                     Button.Yes | Button.No, Button.No) == Button.Yes
 
@@ -71,7 +74,7 @@ class SaveActions:
                 data = bake(document, items)
             except WhiteoutFallback as fallback:
                 pages = ", ".join(str(index + 1) for index in sorted(fallback.pages))
-                if not self.confirm_overwrite(tr("save.whiteout_fallback", pages=pages)):
+                if not self.confirm(tr("save.whiteout_fallback", pages=pages)):
                     return False
                 data = bake(document, items, raster_pages=frozenset(fallback.pages))
             save_pdf(data, target, source=document.path, expected_pages=document.page_count,

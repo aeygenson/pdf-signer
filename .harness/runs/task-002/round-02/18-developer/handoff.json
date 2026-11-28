@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Aligned the Whiteout documentation and bilingual UI with the approved text-and-image removal promise.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design/task-002.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/tools.py",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}
