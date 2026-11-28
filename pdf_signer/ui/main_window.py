@@ -48,6 +48,7 @@ class MainWindow(QMainWindow):
         self.thumbnails.page_selected.connect(self.pages.go_to)
         self.pages.page_changed.connect(self.update_page)
         self.pages.zoom_changed.connect(self.update_zoom)
+        self.pages.link_message.connect(lambda message: self.statusBar().showMessage(message, 5000))
         self.page_status = QLabel()
         self.statusBar().addWidget(self.page_status)
         self.zoom_status = QLabel()

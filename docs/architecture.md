@@ -39,10 +39,12 @@ pdf_signer/
     document.py             PdfDocument wrapper around pymupdf.Document
     geometry.py             coordinate mapping (§3)
     search.py               text search -> list of (page, rects in PDF points)
+    links.py                PDF link hotspots in canonical coordinates and local destinations
     render.py               page -> QImage (needs QtGui only)
   ui/
     main_window.py          menus, toolbar (with free slot), status bar, dock layout
     page_view.py            continuous strip: QGraphicsView + lazy PageItem
+    page_links.py           page link hit testing and desktop URL handoff
     thumbnails.py           thumbnails dock
     search_bar.py           Ctrl+F bar
     settings_dialog.py      language, theme, dark-page option
@@ -136,6 +138,7 @@ class PdfDocument:
     def geometry(i) -> PageGeometry
     def render(i, scale, dark=False) -> QImage     # lazy, no caching here
     def search(text) -> list[SearchHit]            # (page, [rects canonical])
+    def links(i) -> list[PageLink]                 # canonical hotspots for one page
     def thumbnail(i, max_edge) -> QImage
     def close()
 ```
@@ -160,6 +163,14 @@ Scene has fixed z-layers for later tasks: 0 page, 10 form widgets, 20 overlay it
 `FitPage`; the mode is remembered and re-applied on window resize. Range 10%–800%.
 Ctrl+wheel zooms around the cursor. Search highlights are drawn from canonical rects
 via `PageGeometry`.
+
+Each page reads its link annotations lazily on interaction and caches them for the
+life of its page item. Link hotspots use the same canonical coordinates as search.
+Qt maps the pointer through the view transform and `PageGeometry` converts from
+rotated page coordinates before hit testing. Internal destinations navigate in the
+strip. An explicit left click on an HTTP, HTTPS, or mailto link hands the address to
+the system handler through `QDesktopServices`. Other actions show a translated
+status message. The viewer makes no network requests.
 
 Dark page mode: `render(..., dark=True)` inverts the pixmap in the QImage
 (`QImage.invertPixels`), only for on-screen cache; the cache key includes `dark`.

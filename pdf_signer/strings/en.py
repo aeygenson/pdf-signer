@@ -39,4 +39,6 @@ STRINGS = {
     "error.password": "The PDF requires a password to open.",
     "error.empty": "The PDF contains no pages.",
     "error.render": "This page could not be displayed.",
+    "link.blocked": "This PDF link is blocked.",
+    "link.failed": "The system could not open this link.",
 }

@@ -19,6 +19,7 @@ SELECTION_LAYER = 40
 class PageView(QGraphicsView):
     page_changed = Signal(int)
     zoom_changed = Signal(float)
+    link_message = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()

@@ -6,6 +6,7 @@ import pymupdf
 from PySide6.QtGui import QImage
 
 from .geometry import PageGeometry, Rect
+from .links import PageLink, read_links
 from .render import render_page
 from .search import SearchHit, find_text
 
@@ -57,6 +58,9 @@ class PdfDocument:
 
     def search(self, text: str) -> list[SearchHit]:
         return find_text(self._document, text)
+
+    def links(self, index: int) -> list[PageLink]:
+        return read_links(self._document[index], self.geometry(index), self.page_count)
 
     def thumbnail(self, index: int, max_edge: float) -> QImage:
         return self.render(index, max_edge / max(self.geometry(index).display_size))
