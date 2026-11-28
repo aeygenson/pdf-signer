@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 1,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Verified two disclosure risks involving recoverable whiteout pixels and readable decrypted staging files.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-002.md",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/password_dialog.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_adversarial_bake.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_thumbnail_pixels.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/bake.py:55",
+      "description": "New in task 2. Reuse an image on a second page that clips out its sensitive half, then white out that half on the first page and save. All pages render without those pixels, but a recipient can decode the original shared bitmap from the saved PDF. Remove recoverable covered pixels from retained image objects or refuse to save when that guarantee cannot be met. Regress against saved image data."
+    },
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/fsutil.py:23",
+      "description": "Task 2 uses existing mode inheritance for decrypted data. With an AES-256 source at 0644, a forced verify failure observed a complete plaintext temporary PDF at 0644. In a traversable directory, another local account can copy it before cleanup even though the original stays encrypted. Successful overwrite likewise produces plaintext at 0644. Keep staging private before and throughout verification and default decrypted destinations to restrictive permissions."
+    }
+  ]
+}
