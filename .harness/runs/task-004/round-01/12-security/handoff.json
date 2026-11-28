@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "task_id": "task-004",
+  "round": 1,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "No high or critical security findings, with 244 tests passing and three PDF outputs matching apart from trailer IDs.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-004.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/model.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/scan_source.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/page_links.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_scan_heif.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_bake_save.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_signature_bake.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-004/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-004/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "low",
+      "location": "pdf_signer/ui/page_links.py:45",
+      "description": "The new docstring says external links are confirmed. A user clicking a permitted HTTP, HTTPS or mailto link in a PDF triggers the existing direct OS handoff. Describe the click and direct handoff in the docstring without changing activation."
+    }
+  ]
+}
