@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Round 2 fixes (retained image check, private decrypted saves) match the design; the skipped test is a legitimate POSIX-only guard.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
