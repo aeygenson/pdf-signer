@@ -317,6 +317,14 @@ reopen the menu: Mail disappears and the web-mail hint appears. Edit the PDF wit
 press Share: Save as is offered first and Cancel sends nothing.
 
 ## Risks
+The user accepted that a delayed consumer such as Mail, Telegram, or KDE Connect can
+reopen the original saved path after Share checks its file identity before dispatch or
+clipboard publication. For this decision, the user assumed the file is in their own
+folder and can be replaced only by a process running with their privileges. A private
+snapshot would offer no protection against that process and could interfere with
+Snap or Flatpak access and attachment naming. Share therefore retains the original
+saved path and both identity checks.
+
 - `xdg-email --attach` behaviour differs between desktops (KDE passes through the mailto
   handler; GNOME/XFCE use their own paths). It is what the user specified; the tester's note
   and the live check decide. No fallback to a named program (user rule).
