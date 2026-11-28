@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PDF Signer
+Name[ru]=Просмотр и подпись PDF
+Exec="@LAUNCHER@" %f
+Icon=pdf-signer
+MimeType=application/pdf;
+Categories=Office;Viewer;
+Terminal=false

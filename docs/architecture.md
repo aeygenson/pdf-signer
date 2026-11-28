@@ -1,22 +1,21 @@
 # PDF Signer: architecture (v1)
 
 Based on `docs/design.md` v0.2 (product design, Russian). This file is the technical
-contract for all five tasks. Later tasks **add** modules and hook into the extension
-points named here; they do not restructure what task 1 builds.
+contract for the five feature tasks and the final acceptance pass in design §10.
+Later tasks add modules and register their actions with the existing window.
 
 ## 1. Stack and licences
 
 | Component | Version policy | Licence | Note |
 |---|---|---|---|
 | Python | 3.14 (`requires-python = ">=3.14,<3.15"`) | PSF | |
-| PySide6 (Qt 6) | `PySide6-Essentials`, exact pin `==6.12.*` line, final exact `==X.Y.Z` taken from the working `.venv` (`pip freeze`) | LGPL-3.0 | dynamic linking via pip wheels is fine |
-| PyMuPDF | exact `==X.Y.Z` from the working `.venv` | AGPL-3.0 | personal use, no distribution; the project itself is AGPL-3.0 (see LICENSE) |
+| PySide6 (Qt 6) | `PySide6-Essentials==6.12.0` | LGPL-3.0 | Qt and Shiboken from the wheels |
+| PyMuPDF | `PyMuPDF==2.2` | AGPL-3.0 | See LICENSE for the project licence |
 | pytest, pytest-qt | dev extras, exact pins | MIT | `[project.optional-dependencies] dev` |
 | Fonts (task 4) | bundled files in `pdf_signer/resources/fonts/` | SIL OFL 1.1 | each font keeps its `OFL.txt` next to it |
 
-Rules: all runtime dependencies are pinned with `==` (the developer reads the real
-versions from the `.venv` and writes them; the architect could not run `pip` in this
-step, so the exact numbers are NOT written here). Licence table is repeated in
+Direct runtime dependencies use exact pins. Pip resolves the transitive dependencies
+declared by those wheels. The licence table is repeated in
 `THIRD_PARTY.md` (developer creates it). No other runtime dependency without the
 user's approval (see design file "Ask first"). No network access at runtime: no
 `QtNetwork`, no `urllib`/`requests` imports anywhere in `pdf_signer/`.
@@ -56,10 +55,11 @@ Added by later tasks (new files only):
 
 | Task | New modules | Hooks used from task 1 |
 |---|---|---|
-| 2 overlay + save + page ops | `core/overlay.py` (item models), `ui/overlay_items.py` (QGraphicsItems), `core/bake.py`, `core/save.py`, `core/undo.py` (QUndoStack), `core/pageops.py`, `ui/tools.py`, date formats in `core/datefmt.py` | `PageView` scene layers, `geometry`, toolbar slot, `PdfDocument.replace_with()` |
+| 2 overlay + save + page ops | `core/overlay.py` (item models), `ui/overlay_items.py` (QGraphicsItems), `core/bake.py`, `core/save.py`, `core/undo.py` (QUndoStack), `core/pageops.py`, `ui/tools.py`, date formats in `core/datefmt.py` | `PageView` scene layers, `geometry`, toolbar slot, `MainWindow.set_document()` |
 | 3 forms | `core/forms.py`, `ui/form_widgets.py` | `PageView` overlay layer, `bake` pipeline stages |
 | 4 signature library | `library/store.py`, `library/render_typed.py`, `library/from_scan.py`, `ui/library_dialog.py`, `ui/signature_menu.py`, fonts | `paths.library_dir()`, `settings` (hotkeys), i18n, overlay items |
-| 5 polish | tests and fixes only; recent files already exist from task 1 | |
+| 5 Word/LibreOffice | `core/convert.py`, `ui/conversion_dialog.py` | Open the temporary conversion result as a pathless `PdfDocument` via `MainWindow.set_document()`. Retain the original path in the conversion workflow for the proposed save name. |
+| 6 acceptance | Full design §9 acceptance pass | Existing viewer and editing entry points |
 
 New keys go into the existing `strings/*.py`; new settings fields get defaults in
 `Settings` (§5). Neither needs a migration.
@@ -76,7 +76,11 @@ Three spaces:
 2. **Display space**: the page as the user sees it (after `/Rotate` of 0/90/180/270),
    in points, origin top-left of the displayed page. `page.rect` in PyMuPDF is the
    displayed (rotated) rect, `page.rotation` the angle.
-3. **Scene/pixel space**: display space times `zoom * dpr` (device pixel ratio).
+3. **Scene and screen**: scene coordinates are display points plus the page item's
+   strip offset. `mapToScene` undoes scrolling and logical zoom for a viewport point.
+   Use `PageItem.mapFromScene` to subtract the offset and
+   `PageGeometry.to_canonical` to undo page rotation. Raster dimensions use
+   `zoom * dpr` where DPR is the device pixel ratio.
 
 `core/geometry.py` provides (pure functions, no Qt):
 
@@ -113,7 +117,9 @@ Rendering: `page.get_pixmap(matrix=Matrix(s, s), alpha=False)` with `s = zoom * 
 renders the *displayed* (rotated) page, so display space → pixels is a uniform scale.
 Items in the scene are laid out in display points and the view applies `zoom`; images
 are rendered at `zoom * dpr` pixels and tagged `setDevicePixelRatio(dpr)`, so they are
-sharp on HiDPI. Overlay items (task 2) live in display space on screen but their
+sharp on HiDPI. For a page whose full raster exceeds its share of the render
+budget, the queue rasterizes the visible portion at the requested resolution.
+Overlay items (task 2) live in display space on screen but their
 **model** stores canonical coordinates, converted with `PageGeometry`; this makes them
 immune to later page rotation by the user (task 2 recomputes display only).
 
@@ -199,8 +205,9 @@ helper `atomic_write_bytes` lives in `paths.py`/`core/fsutil.py` and is reused b
 
 ## 6. Translations
 
-No Qt Linguist/`.ts` files (no extra build step). `strings/ru.py` and `strings/en.py`
-are dicts `{"menu.file.open": "…"}`. API:
+No project Qt Linguist files or translation build step. `strings/ru.py` and
+`strings/en.py` are dictionaries. Standard Qt controls use Qt's bundled Russian
+catalog when Russian is selected. API:
 
 ```python
 def tr(key: str, **fmt) -> str            # looks up current language; format with str.format
