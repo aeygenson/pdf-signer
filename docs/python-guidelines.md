@@ -30,7 +30,6 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
 | Typing syntax | Built-in generics and `X \| None`, no `typing.List/Optional` | Python 3.14 supports PEP 585/604 syntax directly. AZ `python-codestyle-union-optional` prefers `Optional` and `Union` for older Python versions. |
 | Logging format | `logger.info("x %s", v)` lazy `%` args (GG, stdlib docs), not f-strings | Avoids building strings when disabled; ruff `G`. |
 | Exceptions | Built-ins for bad arguments (AZ), project exceptions only for domain errors | Callers can catch narrowly. |
-
 | Public exports | Reserve `__all__` for package re-exports. AZ `python-codestyle-public-api` uses it for all public names. | Module naming already marks private names. |
 | Static methods | Allow them when the operation belongs to the class and needs neither class nor instance state. AZ `python-codestyle-static-methods` bans them. | Preserve clear associations and existing callable interfaces. |
 | Lint and format tools | Use Ruff in place of MS's Flake8, Pylint, Black and Bandit recommendations. | Ruff implements relevant E/W/F/N/D/PL/S checks and formats code in the same tool. |
@@ -43,7 +42,7 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
   SEC (bandit subset), and the size limit (`tests/test_file_size.py`).
 - Enforced by a project test: PY-PRJ-1 (size), PY-PRJ-3 (i18n key parity, existing
   `tests/test_i18n.py`).
-- **Review only** (no tool can decide): PY-NAME-5, PY-FUNC-4, PY-DOC-4, PY-ERR-6, PY-ERR-7,
+- **Review only** (no tool can decide): PY-NAME-5, PY-DEF-4, PY-DOC-4, PY-ERR-6, PY-ERR-7,
   PY-LOG-3, PY-LOG-4, PY-PRJ-2, PY-PRJ-4, PY-PRJ-5, PY-PRJ-6, PY-DES-*. Reviewers (architect,
   security) check these and name the rule ID in an issue.
 
@@ -114,7 +113,7 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
 |---|---|---|---|---|
 | PY-DEF-1 | No mutable default arguments (`[]`, `{}`, `set()`); use `None` and create inside, or `field(default_factory=...)`. | Shared state between calls. | GG §2.12, PEP8 | ruff B006, B008 |
 | PY-DEF-2 | A function does one thing, about 40 lines at most, at most 5 positional parameters; more parameters become a dataclass or keyword-only (`*`). | Short functions are the project rule. | GG, PRJ, AZ `python-codestyle-long-args`, `python-codestyle-optional-args` | ruff PLR0913 (max-args 6), PLR0915 (max-statements 50), C901 (complexity 12) |
-| PY-DEF-3 | Boolean flags are keyword-only. | `f(x, True)` is unreadable. | AZ `python-codestyle-optional-args`, `python-client-optional-arguments-keyword-only`; GG | ruff FBT001, FBT002 |
+| PY-DEF-3 | New Boolean flags are keyword-only. Preserve existing public signatures that accept positional flags with a same-line rule-ID suppression and reason. Pass flags by keyword where the interface allows. | Named arguments make the flag's purpose clear and existing callers keep working. | AZ `python-codestyle-optional-args`, `python-client-optional-arguments-keyword-only`; GG; PRJ | ruff FBT001, FBT002, FBT003 |
 | PY-DEF-4 | Keep `__init__` simple: no I/O, no heavy work; put that in a function or a `load()` constructor. | Testability. | GG | review |
 | PY-DEF-5 | No lambdas longer than one expression; no assigned lambdas. | Named functions read better and show in tracebacks. | GG, PEP8 | ruff E731 |
 | PY-DEF-6 | `return` consistently: either every path returns a value or none; no `else` after `return`/`raise`. | Simple flow. | GG | ruff RET |
@@ -127,7 +126,7 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
 | ID | Rule | Reason | Source | Check |
 |---|---|---|---|---|
 | PY-ERR-1 | No bare `except:`. | Hides `KeyboardInterrupt` and bugs. | PEP8, GG | ruff E722 |
-| PY-ERR-2 | No `except Exception:` unless it is the last line of defence (UI event boundary, worker thread top) and it logs with `logger.exception` and tells the user. A suppression needs an ID and reason: `# noqa: BLE001  # PY-ERR-2: <reason>`. | The project's "no unwrap-like silent failure" rule. | GG, AZ, PRJ | ruff BLE001 |
+| PY-ERR-2 | Catch `Exception` only at a UI or worker boundary that logs with `logger.exception` and informs the user, or to clean up and immediately re-raise with bare `raise`. Mark broad handlers on the same line with this rule ID and a reason, using `noqa: BLE001` when Ruff flags the handler. | Cleanup preserves resources and callers still see the original failure. | GG, AZ, PRJ | ruff BLE001 and review |
 | PY-ERR-3 | Never swallow silently: no `except X: pass`; at least log at `debug`, or return a defined fallback and say why in a comment. `contextlib.suppress` only for one named, harmless exception. | Silent failures are the worst bugs. | GG, AZ, PRJ | ruff S110, S112, SIM105 |
 | PY-ERR-4 | Raise built-ins (`ValueError`, `TypeError`, `FileNotFoundError`, `OSError`) for bad input; domain failures use a project exception derived from one base `PdfSignerError`. | Callers can catch narrowly. | AZ `python-params-client-validation`, `python-errors-use-standard-exceptions`; GG §2.4 | ruff TRY004; review |
 | PY-ERR-5 | Re-raise with `raise NewError(...) from err` (or `from None` on purpose); keep the traceback. | Root cause stays visible. | AZ `python-errors-use-chaining`, GG §2.4 | ruff B904 |
@@ -162,7 +161,7 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
 | PY-PRJ-1 | No `.py` file in `pdf_signer/` or `tests/` over 300 lines; split by responsibility, never raise the limit. | design.md 8a, architecture.md 11. | PRJ | test `tests/test_file_size.py` |
 | PY-PRJ-2 | No Linux-only code outside `paths.py`, `core/platform.py` and `packaging/`: no `~/.config` strings, no string path joins, no shell commands, no POSIX-only call without a fallback. | Windows/macOS in task 8. | PRJ | ruff PTH, S605; review |
 | PY-PRJ-3 | Every UI string goes through `tr()`, with the key in both `strings/ru.py` and `strings/en.py`. No literal user text in widgets. | Full ru/en interface. | PRJ | test `tests/test_i18n.py`; review for literals |
-| PY-PRJ-4 | Never log or save signature images or full library paths outside the library itself. | Privacy. | PRJ | review |
+| PY-PRJ-4 | Embed signatures in PDFs the user saves. Keep standalone signature image files inside the library and never log signature images or full library paths. | Keep signing functional and protect private library data. | PRJ | review |
 | PY-PRJ-5 | No unwrap-like shortcuts: no unchecked `[0]`, `next(it)`, `dict[key]` on outside data where a missing value is possible; check, or catch the specific error (see PY-ERR-2, PY-ERR-3). | Silent failures. | PRJ | review; ruff B (partly) |
 | PY-PRJ-6 | Do not edit the bundled fonts or licence files (`THIRD_PARTY.md`, font folder). | Legal. | PRJ | review |
 | PY-PRJ-7 | Dev tools are dev-only (`[project.optional-dependencies] dev`), pinned; no new runtime dependency without the user. | Small install. | PRJ | review |

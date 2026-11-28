@@ -100,7 +100,7 @@ class RenderQueue(QObject):
         if 4 * (math.ceil(width * scale) + 1) * (math.ceil(height * scale) + 1) > self.budget:
             scale = min(scale, math.sqrt(self.budget / (8 * width * height)))
         try:
-            image = self.view.document.render(index, scale, dark, clip=clip)
+            image = self.view.document.render(index, scale, dark=dark, clip=clip)
             pixmap = QPixmap.fromImage(image)
             if pixmap.isNull():
                 raise ValueError("Empty page raster")
