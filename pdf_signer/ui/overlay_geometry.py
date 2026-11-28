@@ -50,6 +50,8 @@ def resize(item: OverlayItem, frame: PageGeometry, target: QPointF, corner: int)
         scale = QPointF.dotProduct(offset, diagonal) / QPointF.dotProduct(diagonal, diagonal)
         unit = item.size if item.kind in TEXT_KINDS else rect.width()
         low, high = (4, 200) if item.kind in TEXT_KINDS else (6, 400)
+        if item.kind is Kind.SIGNATURE:
+            low, high = 12, 600
         maximum = min(high / unit, limit_x / abs(diagonal.x()), limit_y / abs(diagonal.y()))
         if maximum < low / unit:
             return item

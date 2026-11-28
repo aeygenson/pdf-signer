@@ -48,7 +48,7 @@ def test_place_all_tools_and_edit_text(editing_window, qtbot, row, zoom, qapp):
     window = editing_window
     view = window.pages
     overlay = view.overlay
-    assert set(window.editing.tools.actions) == set(Kind)
+    assert set(window.editing.tools.actions) == {Kind.TEXT, Kind.DATE, Kind.CHECK, Kind.CROSS, Kind.WHITEOUT}
     window.toggle_thumbnails(False)
     view.zoom_by(zoom / view.zoom)
     view.go_to(row)
@@ -267,7 +267,7 @@ def test_save_failure_leaves_edits_and_existing_target(editing_window, qtbot, mo
     monkeypatch.setattr(window, "_open_error", errors.append)
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **kw: (str(target), ""))
     with monkeypatch.context() as patch:
-        def fail(*args):
+        def fail(*args, **kwargs):
             raise SaveError("save.failed")
         patch.setattr("pdf_signer.ui.save_actions.bake", fail)
         assert not window.editing.saving.save_as()

@@ -8,6 +8,19 @@ from tempfile import NamedTemporaryFile
 log = logging.getLogger(__name__)
 
 
+def tighten_permissions(path: Path, mode: int) -> None:
+    if os.name == "posix":
+        try:
+            path.chmod(mode)
+        except OSError as error:
+            log.warning("Could not tighten permissions (%s)", type(error).__name__)
+
+
+def ensure_private_dir(path: Path) -> None:
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tighten_permissions(path, 0o700)
+
+
 def atomic_write_bytes(target: Path, data: bytes, *, mode: int | None = None,
                        verify: Callable[[Path], None] | None = None) -> None:
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

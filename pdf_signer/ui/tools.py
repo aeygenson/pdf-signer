@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import date
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox
 
@@ -16,10 +16,14 @@ if TYPE_CHECKING:
     from .main_window import MainWindow
 
 
+TOOL_KINDS = (Kind.TEXT, Kind.DATE, Kind.CHECK, Kind.CROSS, Kind.WHITEOUT)
+
+
 class Tools:
     def __init__(self, window: "MainWindow") -> None:
         self.window = window
         self.kind: Kind | None = None
+        self.signature_id: str | None = None
         self.default_size = DEFAULT_SIZE
         self.default_color = "black"
         self.size = QDoubleSpinBox()
@@ -30,7 +34,7 @@ class Tools:
         self.group = QActionGroup(window)
         self.group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
         self.actions = {}
-        for kind in Kind:
+        for kind in TOOL_KINDS:
             action = window._action(f"tool.{kind}", lambda checked, k=kind: self.activate(k, checked),
                                     checked=False)
             self.group.addAction(action)
@@ -42,6 +46,7 @@ class Tools:
         self.color.currentIndexChanged.connect(lambda _: self.apply_style("color", self.color.currentData()))
 
     def activate(self, kind: Kind, checked: bool) -> None:
+        self.clear_signature()
         if checked and not self.window.pages.overlay.finish_text(True):
             self.clear_tool()
             return
@@ -51,6 +56,22 @@ class Tools:
         if action := self.group.checkedAction():
             action.setChecked(False)
         self.kind = None
+        self.clear_signature()
+
+    def clear_signature(self) -> None:
+        if self.signature_id is not None:
+            self.window.pages.viewport().unsetCursor()
+            self.signature_id = None
+
+    def arm_signature(self, image_id: str) -> bool:
+        if self.window.document is None or not self.window.pages.overlay.finish_text(True):
+            return False
+        self.clear_tool()
+        self.kind = Kind.SIGNATURE
+        self.signature_id = image_id
+        self.window.pages.viewport().setCursor(Qt.CursorShape.CrossCursor)
+        self.window.pages.setFocus()
+        return True
 
     def today(self) -> str:
         settings = self.window.settings
