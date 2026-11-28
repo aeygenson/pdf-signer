@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "task-005",
+  "round": 1,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Share tests all pass (275), gate clean, added real-process e2e tests; mutations were caught.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_share_e2e.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_mail.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/linux.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
