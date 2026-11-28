@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from ..core.bake import bake
 from ..core.document import PdfDocument, PdfOpenError
 from ..core.save import SaveError, default_save_name, save_pdf
+from ..core.whiteout import WhiteoutFallback
 from ..i18n import tr
 
 if TYPE_CHECKING:
@@ -65,7 +66,14 @@ class SaveActions:
         window = self.window
         document = window.document
         try:
-            data = bake(document, window.pages.overlay.model.items())
+            items = tuple(window.pages.overlay.model.items())
+            try:
+                data = bake(document, items)
+            except WhiteoutFallback as fallback:
+                pages = ", ".join(str(index + 1) for index in sorted(fallback.pages))
+                if not self.confirm_overwrite(tr("save.whiteout_fallback", pages=pages)):
+                    return False
+                data = bake(document, items, raster_pages=frozenset(fallback.pages))
             save_pdf(data, target, source=document.path, expected_pages=document.page_count,
                      overwrite=overwrite, decrypted=document.was_encrypted)
         except SaveError as error:

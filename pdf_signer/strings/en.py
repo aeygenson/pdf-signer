@@ -25,6 +25,8 @@ STRINGS = {
     "save.verify": "Could not verify the saved PDF.",
     "save.pending_redactions": "A page with whiteout already has unapplied PDF redactions. Remove the whiteout from that page to save.",
     "save.retained_image": "Could not save safely because the PDF still contains an original image covered by a whiteout.",
+    "save.retained_content": "Could not save safely because the PDF still contains content covered by a whiteout.",
+    "save.whiteout_fallback": "To remove covered content, convert the original content of these pages to 200 dpi images? Your added items stay sharp, but original text on these pages will no longer be searchable.\n\nPages: {pages}",
     "save.reload_failed": "The PDF was saved, but could not be reopened. Your edits are still open.",
     "save.done": "PDF saved.",
     "save.unsaved": "Save your changes before continuing?",

@@ -6,6 +6,7 @@ from pdf_signer.core.bake import bake
 from pdf_signer.core.document import PdfDocument, PdfPasswordError
 from pdf_signer.core.overlay import Kind, OverlayItem, text_size
 from pdf_signer.core.save import SaveError
+from pdf_signer.core.whiteout import WhiteoutFallback
 
 
 def make(path, pages=2):
@@ -111,7 +112,8 @@ def test_whiteout_does_not_export_original_shared_bitmap(keep_shared_page):
             data = bake(document, [whiteout])
         except SaveError as error:
             assert keep_shared_page and error.key == "save.retained_image"
-            return
+            assert isinstance(error, WhiteoutFallback) and error.pages == {1}
+            data = bake(document, [whiteout], raster_pages=frozenset(error.pages))
     with pymupdf.open("pdf", data) as saved:
         assert all(min(page.get_pixmap().samples) == 255 for page in saved)
         for xref in range(1, saved.xref_length()):
