@@ -10,6 +10,24 @@ from typing import BinaryIO, Iterator
 log = logging.getLogger(__name__)
 
 
+def _private_primary_group(uid: int, gid: int) -> bool:
+    import grp
+    import pwd
+
+    try:
+        account = pwd.getpwuid(uid)
+        if gid != account.pw_gid:
+            return False
+        group = grp.getgrgid(gid)
+        return (
+            group.gr_name == account.pw_name
+            and all(member == account.pw_name for member in group.gr_mem)
+            and all(entry.pw_gid != gid or entry.pw_uid == uid for entry in pwd.getpwall())
+        )
+    except (KeyError, OSError):
+        return False
+
+
 def ensure_safe_parent(path: Path, *, create: bool) -> None:
     path = path.absolute()
     if ".." in path.parts:
@@ -21,6 +39,7 @@ def ensure_safe_parent(path: Path, *, create: bool) -> None:
     posix = os.name == "posix"
     system_owners = {0, parents[0].lstat().st_uid} if posix else set()
     trusted = system_owners | {os.geteuid()} if posix else set()
+    private_groups: dict[int, bool] = {}
     for parent in parents:
         try:
             info = parent.lstat()
@@ -34,9 +53,17 @@ def ensure_safe_parent(path: Path, *, create: bool) -> None:
         protected_shared = info.st_uid in system_owners and info.st_mode & stat.S_ISVTX
         if (not stat.S_ISDIR(info.st_mode)
                 or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-                or (posix and (info.st_uid not in trusted
-                               or (info.st_mode & 0o022 and not protected_shared)))):
+                or (posix and info.st_uid not in trusted)):
             raise PermissionError("Unsafe private storage parent")
+        if not posix or protected_shared:
+            continue
+        if info.st_mode & stat.S_IWOTH:
+            raise PermissionError("Unsafe private storage parent")
+        if info.st_mode & stat.S_IWGRP:
+            if info.st_gid not in private_groups:
+                private_groups[info.st_gid] = _private_primary_group(os.geteuid(), info.st_gid)
+            if not private_groups[info.st_gid]:
+                raise PermissionError("Unsafe private storage parent")
 
 
 def _check_private_entry(info: os.stat_result, *, directory: bool) -> None:

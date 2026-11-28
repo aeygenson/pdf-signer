@@ -45,10 +45,9 @@ class Library(QObject):
         self._root = (library_dir() if root is None else root).absolute()
         self._index = library_index(self._root)
         self._directory = signature_dir(self._root)
-        self._people = defaults()
-        self._items: list[LibraryItem] = []
-        self._extra: dict = {}
+        self._people, self._items, self._extra = defaults(), [], {}
         self._readonly = False
+        self.open_error: str | None = None
         self._load()
 
     def _png(self, item_id: str) -> Path:
@@ -81,16 +80,19 @@ class Library(QObject):
         except (ValueError, RecursionError):
             self._recover()
         except OSError as error:
-            self._readonly = True
-            log.warning("Could not read library (%s)", type(error).__name__)
+            self._open_failed(error)
+
+    def _open_failed(self, error: OSError) -> None:
+        self._readonly = True
+        self.open_error = "library.open_permissions" if isinstance(error, PermissionError) else "library.open_io"
+        log.warning("Could not open library (%s)", type(error).__name__)
 
     def _recover(self) -> None:
         log.warning("Invalid signature library index")
         try:
             self._index.replace(self._index.with_suffix(".json.bad"))
         except OSError as error:
-            self._readonly = True
-            log.warning("Could not preserve broken library index (%s)", type(error).__name__)
+            self._open_failed(error)
             return
         items = []
         for path in sorted(islice(self._directory.glob("*.png"), 500)):
@@ -283,9 +285,7 @@ class Library(QObject):
         return True
 
     def by_hotkey(self, key: str) -> LibraryItem | None:
-        if key in HOTKEYS:
-            return next((item for item in self._items if item.hotkey == key), None)
-        return None
+        return next((item for item in self._items if item.hotkey == key), None) if key in HOTKEYS else None
 
     def png_bytes(self, item_id: str) -> bytes:
         item = self.get(item_id)

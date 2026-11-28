@@ -98,6 +98,8 @@ class SignatureMenu:
         self.menu = QMenu(self.button)
         self.button.setMenu(self.menu)
         self.button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.status = QLabel()
+        window.statusBar().addPermanentWidget(self.status)
         window.toolbar.insertWidget(window.tool_slot, self.button)
         window.edit_menu.addAction(window._action("library.manage", self.manage))
         self.menu.aboutToShow.connect(self.rebuild)
@@ -120,11 +122,19 @@ class SignatureMenu:
 
     def retranslate(self) -> None:
         self.button.setText(tr("tool.signature"))
-        self.button.setEnabled(self.window.document is not None)
+        error = self.library.open_error
+        self.button.setEnabled(self.window.document is not None or error is not None)
+        self.status.setText(tr(error) if error else "")
+        self.status.setVisible(error is not None)
         self.rebuild()
 
     def rebuild(self) -> None:
         self.menu.clear()
+        if error := self.library.open_error:
+            self.menu.addAction(tr(error)).setEnabled(False)
+            self.menu.addSeparator()
+            self.menu.addAction(tr("library.manage"), self.manage)
+            return
         for person in self.library.people():
             self.menu.addSection(self.library.person_name(person))
             items = self.library.items(person.id)

@@ -104,6 +104,8 @@ STRINGS = {
     "library.initials_number": "Initials {n}",
     "library.bad_image": "This image cannot be stored as a signature.",
     "library.save_failed": "Could not save the signature library.",
+    "library.open_permissions": "Could not open the signature library because its file or folder permissions are unsafe or deny access.",
+    "library.open_io": "Could not open the signature library because its files could not be accessed.",
     "library.missing_image": "The signature image is missing or unreadable.",
     "library.last_person": "Keep at least one person in the library.",
     "library.not_found": "This library entry could not be found.",

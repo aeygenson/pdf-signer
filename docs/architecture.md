@@ -206,6 +206,16 @@ HOME):
 
 `$XDG_CONFIG_HOME` / `$XDG_DATA_HOME` are honoured when set and absolute.
 
+On POSIX, settings and the signature library share the same ancestor checks.
+A group-writable ancestor is allowed when owned by the current user or root
+and its group is the user's primary group, has the user's name, and has no
+other listed members or primary accounts. Symlinked ancestors, foreign owners,
+and world-writable ancestors are rejected, with the existing exception for
+system-owned sticky directories such as `/tmp`. The app still enforces 0700 on
+private storage directories and 0600 on library files. If the library cannot
+be opened, the status bar, Signature menu and Manage signatures dialog explain
+the failure.
+
 `settings.json` (versioned, unknown keys preserved on save):
 
 ```json

@@ -56,6 +56,9 @@ class LibraryDialog(QDialog):
         columns = QHBoxLayout()
         columns.addLayout(people_layout, 1)
         columns.addLayout(items_layout, 2)
+        if self.library.open_error:
+            for button, _ in self._labels:
+                button.setEnabled(False)
         layout = QVBoxLayout(self)
         layout.addLayout(columns)
         layout.addWidget(self.hint)
@@ -90,7 +93,8 @@ class LibraryDialog(QDialog):
         for button, key in self._labels:
             button.setText(tr(key))
         for label, key in ((self.owner_label, "library.move_to"), (self.hotkey_label, "library.hotkey"),
-                           (self.hint, "library.hotkey_hint"), (self.people_label, "library.people"),
+                           (self.hint, self.library.open_error or "library.hotkey_hint"),
+                           (self.people_label, "library.people"),
                            (self.items_label, "library.items")):
             label.setText(tr(key))
         self.refresh()
@@ -115,7 +119,7 @@ class LibraryDialog(QDialog):
         selected = self.person_id()
         with QSignalBlocker(self.people):
             self.people.clear()
-            for person in self.library.people():
+            for person in self.library.people() if self.library.open_error is None else ():
                 row = QListWidgetItem(self.library.person_name(person), self.people)
                 row.setData(_ID, person.id)
             self._select(self.people, selected)
