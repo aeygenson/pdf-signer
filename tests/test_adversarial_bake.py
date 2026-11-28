@@ -1,0 +1,91 @@
+"""Tester's extra checks: unrelated content must survive the bake, passwords must not leak."""
+import pymupdf
+import pytest
+
+from pdf_signer.core.bake import bake
+from pdf_signer.core.document import PdfDocument, PdfPasswordError
+from pdf_signer.core.overlay import Kind, OverlayItem, text_size
+
+
+def make(path, pages=2):
+    with pymupdf.open() as pdf:
+        for index in range(pages):
+            page = pdf.new_page(width=500, height=700)
+            page.insert_text((50, 100), f"Times line {index}", fontname="tiro", fontsize=16)
+            page.insert_text((50, 140), f"Courier {index}", fontname="cour", fontsize=12)
+            page.insert_text((50, 180), "alpha beta gamma", fontname="helv", fontsize=14)
+        pdf.set_toc([[1, "Chapter", 1]])
+        pdf.set_metadata({"title": "Keep me"})
+        page = pdf[pages - 1]
+        page.insert_link({"kind": pymupdf.LINK_GOTO, "from": pymupdf.Rect(50, 300, 150, 320),
+                          "page": 0, "to": pymupdf.Point(0, 0)})
+        page.add_highlight_annot(pymupdf.Rect(50, 85, 120, 105))
+        pdf.save(path)
+    return path
+
+
+def test_unrelated_pages_fonts_links_annots_toc_survive(tmp_path):
+    path = make(tmp_path / "s.pdf")
+    document = PdfDocument.open(path)
+    items = [OverlayItem(1, Kind.TEXT, 0, (100, 400, 100 + text_size("Hi Привет", 14)[0], 400 + text_size("Hi", 14)[1]), 0, "Hi Привет"),
+             OverlayItem(2, Kind.WHITEOUT, 0, (45, 125, 200, 145))]
+    data = bake(document, items)
+    with pymupdf.open(path) as before, pymupdf.open("pdf", data) as after:
+        assert after.page_count == 2
+        assert after[1].get_text() == before[1].get_text()
+        assert [f[3] for f in after[1].get_fonts()] == [f[3] for f in before[1].get_fonts()]
+        assert len(after[1].get_links()) == 1
+        assert [a.type[0] for a in after[1].annots()] == [pymupdf.PDF_ANNOT_HIGHLIGHT]
+        assert after.get_toc() == before.get_toc()
+        assert after.metadata["title"] == "Keep me"
+        text = after[0].get_text()
+        assert "Courier" not in text and "Times line 0" in text and "alpha beta gamma" in text
+        assert "Hi" in text and "Привет" in text
+    document.close()
+
+
+def test_whiteout_partial_word_leaves_neighbours(tmp_path):
+    path = make(tmp_path / "s.pdf", 1)
+    with pymupdf.open(path) as pdf:
+        beta = pdf[0].search_for("beta")[0]
+    document = PdfDocument.open(path)
+    data = bake(document, [OverlayItem(1, Kind.WHITEOUT, 0, tuple(beta))])
+    with pymupdf.open("pdf", data) as after:
+        words = [w[4] for w in after[0].get_text("words")]
+        assert "alpha" in words and "gamma" in words and "beta" not in words
+        pix = after[0].get_pixmap(clip=pymupdf.Rect(beta) + (3, 1, -3, -1), colorspace=pymupdf.csGRAY)
+        assert min(pix.samples) > 250
+    document.close()
+
+
+def test_restricted_encrypted_source_saves_unrestricted(tmp_path):
+    path = tmp_path / "r.pdf"
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((50, 100), "secret text")
+        pdf.save(path, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="userpw", owner_pw="ownerpw",
+                 permissions=pymupdf.PDF_PERM_ACCESSIBILITY)
+    with pytest.raises(PdfPasswordError) as info:
+        PdfDocument.open(path)
+    assert info.value.wrong is False
+    with pytest.raises(PdfPasswordError) as info:
+        PdfDocument.open(path, "")
+    assert info.value.wrong is True
+    document = PdfDocument.open(path, "userpw")
+    data = bake(document, [OverlayItem(1, Kind.CHECK, 0, (100, 100, 118, 118))])
+    document.close()
+    assert b"userpw" not in data and b"/Encrypt" not in data
+    with pymupdf.open("pdf", data) as after:
+        assert not after.needs_pass and not after.is_encrypted
+        assert after.permissions & pymupdf.PDF_PERM_PRINT and after.permissions & pymupdf.PDF_PERM_MODIFY
+        assert "secret text" in after[0].get_text()
+
+
+def test_password_not_kept_on_document(tmp_path):
+    path = tmp_path / "r.pdf"
+    with pymupdf.open() as pdf:
+        pdf.new_page()
+        pdf.save(path, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="uniquepw123", owner_pw="o")
+    document = PdfDocument.open(path, "uniquepw123")
+    for value in vars(document).values():
+        assert "uniquepw123" not in repr(value)
+    document.close()
