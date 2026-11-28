@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 2,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Qt image import and PDF cutouts pass verification, with a codec decision pending for HEIC, HEIF and AVIF.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/library/scan_source.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/scan_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_scan_source.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_scan_ui.py",
+      "action": "modified"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/library/scan_source.py:14",
+      "description": "The pinned Linux Qt runtime lists no HEIC, HEIF or AVIF decoder, so direct import of those formats requires a codec decision."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The decision determines whether the importer needs an additional runtime codec."
+  }
+}

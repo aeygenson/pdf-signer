@@ -1,5 +1,5 @@
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QImage, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QStyleOptionGraphicsItem, QWidget
 
 from ..core.fonts import ASCENT, overlay_font_path, text_width
@@ -31,10 +31,12 @@ class CornerHandle(QGraphicsRectItem):
 
 class OverlayGraphic(QGraphicsItem):
     def __init__(self, page: QGraphicsItem, geometry: PageGeometry,
-                 item: OverlayItem, font: QFont) -> None:
+                 item: OverlayItem, font: QFont, image: QImage | None = None) -> None:
         super().__init__(page)
         self.geometry = geometry
         self.font = font
+        self.image = image
+        self._scaled = QImage()
         self.box = QRectF()
         self.selected = False
         self.editing = False
@@ -75,6 +77,8 @@ class OverlayGraphic(QGraphicsItem):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.item.kind is Kind.WHITEOUT:
             painter.fillRect(self.box, Qt.GlobalColor.white)
+        elif self.image is not None:
+            self._paint_image(painter)
         elif not self.editing:
             color = QColor.fromRgbF(*COLORS[self.item.color])
             if self.item.kind in TEXT_KINDS:
@@ -85,6 +89,20 @@ class OverlayGraphic(QGraphicsItem):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor("#2878bd"), 0))
             painter.drawRect(self.box)
+
+    def _paint_image(self, painter: QPainter) -> None:
+        device = painter.deviceTransform()
+        size = device.mapRect(self.box).size().toSize()
+        if self.rotation() % 180:
+            size.transpose()
+        image = self.image
+        if 0 < size.width() < image.width() / 2 and 0 < size.height() < image.height() / 2:
+            if self._scaled.size() != size:
+                self._scaled = image.scaled(size, Qt.AspectRatioMode.IgnoreAspectRatio,
+                                            Qt.TransformationMode.SmoothTransformation)
+            image = self._scaled
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawImage(self.box, image)
 
     def _paint_text(self, painter: QPainter, color: QColor) -> None:
         size = self.item.size

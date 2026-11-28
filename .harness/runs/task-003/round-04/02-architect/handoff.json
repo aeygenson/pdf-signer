@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 4,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "POSIX-only test imports are now function-local, so collection no longer breaks; the work matches the design.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "tests/test_tester_private_group.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_private_group.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

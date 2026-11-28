@@ -1,9 +1,10 @@
 import logging
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 import pymupdf
 
+from .bake_image import insert_signature
 from .document import PdfDocument
 from .fonts import ASCENT, overlay_font_path
 from .geometry import PageGeometry, Point
@@ -17,10 +18,12 @@ from .whiteout_payloads import image_fingerprints, strip_previews, uses_optional
 log = logging.getLogger(__name__)
 
 
-def bake(document: PdfDocument, items: Iterable[OverlayItem], *, raster_pages: frozenset[int] = frozenset()) -> bytes:
+def bake(document: PdfDocument, items: Iterable[OverlayItem], *, raster_pages: frozenset[int] = frozenset(),
+         images: Mapping[str, bytes] | None = None) -> bytes:
     by_page = defaultdict(list)
     for item in items:
         by_page[item.page].append(item)
+    known: dict[str, int] = {}
     try:
         with pymupdf.open("pdf", document.export_bytes()) as out:
             out.select(list(document.order))
@@ -65,16 +68,16 @@ def bake(document: PdfDocument, items: Iterable[OverlayItem], *, raster_pages: f
                             annotation_objects.update(annotations | appearance_forms(out, annotations))
                             if index not in raster_pages:
                                 affected_annotations.add(index)
-                        images = _covered_image_xrefs(page, whiteouts)
-                        redacted_images.update(images)
-                        fingerprints.update(image_fingerprints(out, images))
+                        covered_images = _covered_image_xrefs(page, whiteouts)
+                        redacted_images.update(covered_images)
+                        fingerprints.update(image_fingerprints(out, covered_images))
                         if index not in raster_pages:
                             _apply_whiteouts(page, whiteouts)
                         else:
                             _check_pending_redactions(page)
                     if index in raster_pages:
                         page = rasterize(page, whiteouts)
-                    text_added |= _bake_page(page, geometry, items_on_page, font_name)
+                    text_added |= _bake_page(page, geometry, items_on_page, font_name, images or {}, known)
                     page.set_rotation(geometry.rotation)
                 elif index in raster_pages:
                     page = out[index]
@@ -145,10 +148,17 @@ def _covered_image_xrefs(page: pymupdf.Page, whiteouts: list[pymupdf.Rect]) -> s
     return xrefs | {resources[xref] for xref in xrefs if resources[xref]}
 
 
-def _bake_page(page: pymupdf.Page, geometry: PageGeometry, items: list[OverlayItem], font_name: str) -> bool:
+def _bake_page(page: pymupdf.Page, geometry: PageGeometry, items: list[OverlayItem], font_name: str,
+               images: Mapping[str, bytes], known: dict[str, int]) -> bool:
     text_added = False
     for item in items:
         if item.kind is Kind.WHITEOUT:
+            continue
+        if item.kind is Kind.SIGNATURE:
+            png = images.get(item.image)
+            if not png:
+                raise SaveError("save.failed")
+            insert_signature(page, item, png, known)
             continue
         frame = item.frame(geometry)
         box = frame.rect_to_display(item.rect)

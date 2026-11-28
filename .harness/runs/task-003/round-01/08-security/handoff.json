@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 1,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "The library accepts untrusted filesystem links and can continue after failing to secure its storage.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": ".harness/runs/task-003/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-003/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/library/store.py:61",
+      "description": "New in task 003. Inspect startup permission repair at lines 61–70 and the fail-open chmod in pdf_signer/core/fsutil.py:11. If a local account can pre-create the library under a shared XDG data base, the app accepts an attacker-controlled directory after chmod fails, so that account can substitute signature records or image entries. Permission repair also follows file symlinks outside the library. Validate directory and file types and POSIX ownership without following untrusted links, enforce private modes, and fail closed while preserving existing PNGs."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/library/store.py:37",
+      "description": "New in task 003. A nonregular index or PNG, such as a FIFO left by a restore or placed by a local library writer, can block the GUI when the bounded reader opens it. The startup is_file guard only gates chmod. Check that the opened object is a regular file and prevent blocking while opening special files."
+    }
+  ]
+}

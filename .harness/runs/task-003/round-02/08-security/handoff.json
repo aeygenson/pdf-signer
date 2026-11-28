@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 2,
+  "role": "security",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "The configured library path can still be redirected through an untrusted ancestor.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": ".harness/runs/task-003/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-003/inbox/handoff.json",
+      "action": "created"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-003.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/scan_source.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_storage_security.py",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "THIRD_PARTY.md",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/library/store.py:58",
+      "description": "New round 2 variant of the round 1 filesystem trust issue. With a configured XDG data base under a locally attacker-controlled ancestor, resolving symlinks before the parent check lets that account select another user-owned pdf-signer directory as the library. Only the resolved destination is checked, so the app can read or update the wrong private library. Check trust along the configured path before resolving links and fail closed on untrusted ancestors."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/library/scan_source.py:96",
+      "description": "New in round 2. The installed Pillow AVIF plugin and the stream-based pillow-heif plugin read the entire compressed input during Image.open, before the pixel check. A user opening a sufficiently large HEIC, HEIF or AVIF file can run the app out of memory or stall it despite the dimension limit. Bound compressed input before calling the decoder and report the localized size error."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The decision determines whether to change library ancestor validation or accept the shared XDG path limitation."
+  }
+}

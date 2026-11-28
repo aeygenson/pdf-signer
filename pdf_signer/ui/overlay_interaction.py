@@ -10,19 +10,25 @@ from ..core.undo import AddItem, ChangeItem, RemoveItems
 from ..i18n import tr
 from .overlay_geometry import bounded, frame_box, in_frame, reflow, resize
 from .overlay_items import CornerHandle, OverlayGraphic, corners, overlay_font
+from .signature_paint import ImageStore
+from .signature_tool import SignatureTool
 from .text_editor import TextEditor
 
 if TYPE_CHECKING:
     from .page_item import PageItem
     from .page_view import PageView
     from .tools import Tools
+    from ..library.store import Library
 
 
 class OverlayInteraction(QObject):
-    def __init__(self, view: "PageView", model: OverlayModel, stack: QUndoStack, tools: "Tools") -> None:
+    def __init__(self, view: "PageView", model: OverlayModel, stack: QUndoStack,
+                 tools: "Tools", library: "Library") -> None:
         super().__init__(view)
         self.view, self.model, self.stack, self.tools = view, model, stack, tools
         self.font = overlay_font()
+        self.images = ImageStore(model.images)
+        self.signatures = SignatureTool(self, library)
         self.graphics: dict[int, OverlayGraphic] = {}
         self.editor: TextEditor | None = None
         self.draft: OverlayGraphic | None = None
@@ -43,7 +49,7 @@ class OverlayInteraction(QObject):
         index = document.display_index(item.page) if document else None
         if index is not None:
             self.graphics[item.id] = OverlayGraphic(self.view.pages[index], document.geometry(index),
-                                                     item, self.font)
+                                                     item, self.font, self.images.get(item.image) if item.image else None)
 
     def remove(self, item_id: int) -> None:
         graphic = self.graphics.pop(item_id, None)
@@ -97,6 +103,8 @@ class OverlayInteraction(QObject):
                 point = page.mapFromScene(scene_pos)
                 if self.tools.kind is Kind.WHITEOUT:
                     self.whiteout = page, point
+                elif self.tools.kind is Kind.SIGNATURE:
+                    self.signatures.place(page, point)
                 else:
                     self.place(page, point)
             return True
@@ -172,6 +180,8 @@ class OverlayInteraction(QObject):
     def key(self, event: QKeyEvent) -> bool:
         if self.editor:
             return False
+        if self.signatures.hotkey(event):
+            return True
         if event.key() == Qt.Key.Key_Escape:
             if self.drag:
                 graphic, old, _, _ = self.drag

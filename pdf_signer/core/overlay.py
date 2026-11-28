@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from math import isfinite
+import re
 from unicodedata import category, normalize
 
 from PySide6.QtCore import QObject, Signal
@@ -15,6 +16,7 @@ class Kind(StrEnum):
     CHECK = "check"
     CROSS = "cross"
     WHITEOUT = "whiteout"
+    SIGNATURE = "signature"
 
 
 TEXT_KINDS = (Kind.TEXT, Kind.DATE)
@@ -56,6 +58,7 @@ class OverlayItem:
     text: str = ""
     size: float = DEFAULT_SIZE
     color: str = "black"
+    image: str = ""
 
     def frame(self, page: PageGeometry) -> PageGeometry:
         return PageGeometry(page.width, page.height, self.turn)
@@ -70,6 +73,12 @@ class OverlayModel(QObject):
         super().__init__(parent)
         self._items: dict[int, OverlayItem] = {}
         self._last_id = 0
+        self.images: dict[str, bytes] = {}
+
+    def register_image(self, image_id: str, png: bytes) -> None:
+        if not re.fullmatch(r"[0-9a-z_]{1,42}", image_id) or not png:
+            raise ValueError("Invalid signature image")
+        self.images.setdefault(image_id, png)
 
     def next_id(self) -> int:
         self._last_id += 1
@@ -107,14 +116,17 @@ class OverlayModel(QObject):
     def clear(self) -> None:
         for item_id in tuple(self._items):
             self.remove(item_id)
+        self.images.clear()
 
-    @staticmethod
-    def _validate(item: OverlayItem) -> None:
+    def _validate(self, item: OverlayItem) -> None:
         x0, y0, x1, y1 = item.rect
         if (item.id < 1 or item.page < 0 or not isinstance(item.kind, Kind)
                 or item.turn not in (0, 90, 180, 270) or item.color not in COLORS
                 or not 4 <= item.size <= 200 or not all(map(isfinite, item.rect))
                 or not (0 <= x0 < x1 and 0 <= y0 < y1)
                 or sanitize_text(item.text) != (item.text, False)
-                or (item.kind not in TEXT_KINDS and item.text)):
+                or (item.kind not in TEXT_KINDS and item.text)
+                or (item.kind is Kind.SIGNATURE and (
+                    not re.fullmatch(r"[0-9a-z_]{1,42}", item.image) or item.image not in self.images))
+                or (item.kind is not Kind.SIGNATURE and item.image)):
             raise ValueError("Invalid overlay item")

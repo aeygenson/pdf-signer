@@ -6,9 +6,11 @@ from PySide6.QtGui import QUndoStack
 
 from ..core.overlay import OverlayModel
 from ..i18n import tr
+from ..library.store import Library
 from .overlay_interaction import OverlayInteraction
 from .page_actions import PageActions
 from .save_actions import SaveActions
+from .signature_menu import SignatureMenu
 from .tools import Tools
 
 if TYPE_CHECKING:
@@ -23,7 +25,9 @@ class Editing(QObject):
         self.saving = SaveActions(window)
         self.tools = Tools(window)
         self.pages = PageActions(window)
-        window.pages.overlay = OverlayInteraction(window.pages, OverlayModel(window), stack, self.tools)
+        self.library = Library()
+        window.pages.overlay = OverlayInteraction(window.pages, OverlayModel(window), stack, self.tools, self.library)
+        self.signature_menu = SignatureMenu(window, self.library, window.pages.overlay.signatures)
         for key, handler, shortcuts in (("undo", lambda: self.history(stack.undo), ("Ctrl+Z",)),
                                         ("redo", lambda: self.history(stack.redo), ("Ctrl+Shift+Z", "Ctrl+Y"))):
             action = window._action(key, handler, shortcuts)
@@ -43,6 +47,7 @@ class Editing(QObject):
     def clear(self) -> None:
         self.window.pages.overlay.finish_text(False)
         self.window.pages.overlay.model.clear()
+        self.window.pages.overlay.images.decoded.clear()
         self.tools.clear_tool()
         self.window.undo_stack.clear()
         self.window.undo_stack.setClean()
@@ -63,4 +68,5 @@ class Editing(QObject):
     def retranslate(self) -> None:
         self.pages.retranslate()
         self.tools.retranslate()
+        self.signature_menu.retranslate()
         self.refresh()

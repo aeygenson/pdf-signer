@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Added read-only HEIC, HEIF and AVIF scan import with the approved codec pins and verified the wheel and all 204 tests.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "THIRD_PARTY.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/scan_source.py",
+      "action": "modified"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_scan_heif.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

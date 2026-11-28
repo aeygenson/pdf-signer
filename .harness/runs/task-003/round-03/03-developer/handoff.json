@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 3,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Restored signature libraries behind private-group directories and added visible open errors, with all 233 tests passing.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/architecture.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/library_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/signature_menu.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_library_private_group.py",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-003/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-003/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

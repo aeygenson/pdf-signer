@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 3,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "REGRESSION found by the user on his real machine (high priority, fix first): after the round-2 ancestor-path hardening, the user's signature library shows EMPTY.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

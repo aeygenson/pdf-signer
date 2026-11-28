@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Design approved by the user, including the three deviations (hotkeys per library item, one Signature menu, scanned sheet never stored). One addition: an intermediate live check by the user. After step 7 (typed signatures can be created, placed on a page and saved), stop with needs_human for the user's KDE/Wayland check on his CV before starting step 8 (scan dialog). Keep one careful step at a time.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

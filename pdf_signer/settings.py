@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .core.fsutil import atomic_write_bytes
+from .core.fsutil import atomic_write_bytes, ensure_private_dir, ensure_safe_parent
 from .paths import config_dir
 
 log = logging.getLogger(__name__)
@@ -31,6 +31,7 @@ class Settings:
 
     @classmethod
     def load(cls, path: Path | None = None) -> Settings:
+        app_path = path is None
         path = path or config_dir() / "settings.json"
         settings = cls()
         checks = {
@@ -49,6 +50,10 @@ class Settings:
         }
         broken = False
         try:
+            if app_path:
+                ensure_private_dir(path.parent, create=False)
+            else:
+                ensure_safe_parent(path, create=False)
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 raise ValueError("Expected an object")
@@ -88,9 +93,14 @@ class Settings:
         self.recent_files = list(dict.fromkeys([str(path.absolute()), *self.recent_files]))[:10]
 
     def save(self, path: Path | None = None) -> None:
+        if path is None:
+            path = config_dir() / "settings.json"
+            ensure_private_dir(path.parent)
+        else:
+            ensure_safe_parent(path, create=True)
         self.recent_files = list(dict.fromkeys(
             name for name in self.recent_files if Path(name).is_file()
         ))[:10]
         fields = {key: value for key, value in vars(self).items() if key != "_extra"}
         payload = json.dumps(self._extra | fields, ensure_ascii=False, indent=2) + "\n"
-        atomic_write_bytes(path or config_dir() / "settings.json", payload.encode(), mode=0o600)
+        atomic_write_bytes(path, payload.encode(), mode=0o600)

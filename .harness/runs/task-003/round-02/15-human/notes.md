@@ -1,0 +1,6 @@
+User live check: signatures work well (menu, typed, scan dialog). One item from the user's round-02/02-human addition is MISSING and was not caught by the reviews: point 3, 'Cut out from the open document'. Add it now:
+- An entry in the Signature menu and in the Manage signatures dialog ('Cut out from the open document' / 'Вырезать из открытого документа'), enabled only when a document is open.
+- It opens the scan dialog directly on the page currently shown in the main window (no file dialog), rendered from the in-memory document at >= 300 dpi for the selection (works for password PDFs already opened, without asking again, and never writes the decrypted page to disk), with page navigation inside the dialog to pick another page of the same document.
+- Same selection / straighten / background / colour flow and the same output rules as the other sources.
+- Tests: the entry is disabled with no document; with a document it opens on the current page (also after scrolling to page 2 and on a 90-degree page); a vector signature and an image signature cut from the open document give a tight transparent PNG >= 600 px wide; no temp file containing page content is written.
+Reviewers: check this item explicitly against round-02/02-human points 1-5.

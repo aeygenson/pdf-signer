@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 4,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "done",
+  "summary": "User live check passed on KDE/Wayland: saved signatures appear in the Signature menu, signing and saving work. User: 'Yes, accept'.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

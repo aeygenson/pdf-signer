@@ -17,3 +17,11 @@ def data_dir() -> Path:
 
 def library_dir() -> Path:
     return data_dir()
+
+
+def library_index(root: Path) -> Path:
+    return root / "library.json"
+
+
+def signature_dir(root: Path) -> Path:
+    return root / "signatures"

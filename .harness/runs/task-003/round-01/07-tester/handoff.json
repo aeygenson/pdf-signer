@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 1,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "170 existing tests pass; added 11 adversarial tests (fonts, hostile library.json, deletion) that pass; no defects found.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "tests/test_tester_adversarial.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

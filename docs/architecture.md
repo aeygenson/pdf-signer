@@ -12,7 +12,7 @@ Later tasks add modules and register their actions with the existing window.
 | PySide6 (Qt 6) | `PySide6-Essentials==6.12.0` | LGPL-3.0 | Qt and Shiboken from the wheels |
 | PyMuPDF | `PyMuPDF==2.2` | AGPL-3.0 | See LICENSE for the project licence |
 | pytest, pytest-qt | dev extras, exact pins | MIT | `[project.optional-dependencies] dev` |
-| Fonts (task 4) | bundled files in `pdf_signer/resources/fonts/` | SIL OFL 1.1 | each font keeps its `OFL.txt` next to it |
+| Fonts (task 3) | bundled files in `pdf_signer/resources/fonts/` | SIL OFL 1.1 | each font keeps its `OFL.txt` next to it |
 
 Direct runtime dependencies use exact pins. Pip resolves the transitive dependencies
 declared by those wheels. The licence table is repeated in
@@ -58,8 +58,8 @@ Added by later tasks (new files only):
 | Task | New modules | Hooks used from task 1 |
 |---|---|---|
 | 2 overlay + save + page ops + passwords | Full list and interfaces in `docs/design/task-002.md`: `core/{overlay,undo,pageops,bake,save,datefmt,fonts}.py`, `ui/{overlay_items,text_editor,tools,save_actions,page_actions,password_dialog,thumbnail_delegate,date_settings}.py`; overlay font DejaVu Sans (Bitstream Vera licence, not OFL) in `resources/fonts/` | `PageView` scene layers, `geometry`, toolbar slot, `MainWindow.set_document()` |
-| 3 signature library | `library/store.py`, `library/render_typed.py`, `library/from_scan.py`, `ui/library_dialog.py`, `ui/signature_menu.py`, fonts | `paths.library_dir()`, `settings` (hotkeys), i18n, overlay items |
-| 4 forms | `core/forms.py`, `ui/form_widgets.py` | `PageView` overlay layer, `bake` pipeline stages |
+| 3 signature library | Full list and interfaces in `docs/design/task-003.md`: `library/{model,store,hand_fonts,imaging,render_typed,scan_source,from_scan}.py`, `core/bake_image.py`, `ui/{signature_menu,signature_paint,signature_tool,library_dialog,library_people,typed_dialog,scan_dialog,scan_view,scan_preview}.py`, handwriting fonts in `resources/fonts/handwriting/` | `paths.library_dir()`, i18n, overlay items, bake. Hotkeys are stored per item in `library.json` (not in `settings`) |
+| 4 forms | `core/forms.py`, `ui/form_widgets.py` | `PageView` overlay layer, `bake` pipeline stages (form fields are written before overlays) |
 | 5 Word/LibreOffice | `core/convert.py`, `ui/conversion_dialog.py` | Open the temporary conversion result as a pathless `PdfDocument` via `MainWindow.set_document()`. Retain the original path in the conversion workflow for the proposed save name. |
 | 6 Windows + macOS | per-OS branches in `paths.py`, `core/platform.py` (LibreOffice lookup, open-with), `packaging/windows/`, `packaging/macos/`, CI workflow for Linux, Windows, macOS (Intel and Apple Silicon) | `paths.*` as the only place that knows OS directories |
 | 7 acceptance | Full design §9 acceptance pass on all three systems | Existing viewer and editing entry points |
@@ -199,12 +199,22 @@ HOME):
 | What | Path | Perms |
 |---|---|---|
 | Settings | `~/.config/pdf-signer/settings.json` | dir 0700, file 0600 |
-| Library (task 4) | `~/.local/share/pdf-signer/library.json`, `signatures/*.png` | dir 0700, file 0600 |
+| Library (task 3) | `~/.local/share/pdf-signer/library.json`, `signatures/*.png` | dir 0700, file 0600 |
 | venv, fonts, icon (installer) | `~/.local/share/pdf-signer/venv`, … | |
 | Launcher | `~/.local/bin/pdf-signer` | 0755 |
 | Desktop file | `~/.local/share/applications/pdf-signer.desktop` | |
 
 `$XDG_CONFIG_HOME` / `$XDG_DATA_HOME` are honoured when set and absolute.
+
+On POSIX, settings and the signature library share the same ancestor checks.
+A group-writable ancestor is allowed when owned by the current user or root
+and its group is the user's primary group, has the user's name, and has no
+other listed members or primary accounts. Symlinked ancestors, foreign owners,
+and world-writable ancestors are rejected, with the existing exception for
+system-owned sticky directories such as `/tmp`. The app still enforces 0700 on
+private storage directories and 0600 on library files. If the library cannot
+be opened, the status bar, Signature menu and Manage signatures dialog explain
+the failure.
 
 `settings.json` (versioned, unknown keys preserved on save):
 

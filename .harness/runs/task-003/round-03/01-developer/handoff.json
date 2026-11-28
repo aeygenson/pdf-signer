@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 3,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Added cutouts from the open PDF through both signature entry points and verified the wheel and all 229 tests.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/library/scan_source.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/library_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/scan_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/signature_menu.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_open_document_cutout.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

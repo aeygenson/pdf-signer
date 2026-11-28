@@ -69,14 +69,15 @@ class SaveActions:
         window = self.window
         document = window.document
         try:
-            items = tuple(window.pages.overlay.model.items())
+            model = window.pages.overlay.model
+            items = tuple(model.items())
             try:
-                data = bake(document, items)
+                data = bake(document, items, images=model.images)
             except WhiteoutFallback as fallback:
                 pages = ", ".join(str(index + 1) for index in sorted(fallback.pages))
                 if not self.confirm(tr("save.whiteout_fallback", pages=pages)):
                     return False
-                data = bake(document, items, raster_pages=frozenset(fallback.pages))
+                data = bake(document, items, raster_pages=frozenset(fallback.pages), images=model.images)
             save_pdf(data, target, source=document.path, expected_pages=document.page_count,
                      overwrite=overwrite, decrypted=document.was_encrypted)
         except SaveError as error:

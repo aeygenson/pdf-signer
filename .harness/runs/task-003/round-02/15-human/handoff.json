@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 2,
+  "role": "human",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "User live check: signatures work well (menu, typed, scan dialog). One item from the user's round-02/02-human addition is MISSING and was not caught by the reviews: point 3, 'Cut out from the open document'. Add it now:",
+  "skills_used": [],
+  "files": [],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": null,
+      "description": "User live check: signatures work well (menu, typed, scan dialog). One item from the user's round-02/02-human addition is MISSING and was not caught by the reviews: point 3, 'Cut out from the open document'. Add it now:"
+    }
+  ]
+}

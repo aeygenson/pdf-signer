@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 1,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Typed signatures can be created, placed and saved, and the KDE/Wayland CV check and scan design decisions are pending.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "THIRD_PARTY.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake_image.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/overlay.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/hand_fonts.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/library/imaging.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/library/model.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/library/render_typed.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/library/scan_source.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/paths.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Alex Brush/AlexBrush-Regular.ttf",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Alex Brush/OFL.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Allura/Allura-Regular.ttf",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Allura/OFL.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Bad Script/BadScript-Regular.ttf",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Bad Script/OFL.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Caveat/Caveat[wght].ttf",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Caveat/OFL.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Dancing Script/DancingScript[wght].ttf",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Dancing Script/OFL.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Great Vibes/GreatVibes-Regular.ttf",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Great Vibes/OFL.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Marck Script/MarckScript-Regular.ttf",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Marck Script/OFL.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Sacramento/OFL.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/fonts/handwriting/Sacramento/Sacramento-Regular.ttf",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/editing.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/library_dialog.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/library_people.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_geometry.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_interaction.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_items.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/signature_menu.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/signature_paint.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/signature_tool.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/tools.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/typed_dialog.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_editing_ui.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_hand_fonts.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_library_store.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_render_typed.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_scan_source.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_signature_bake.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_signature_ui.py",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "docs/design/task-003.md:238",
+      "description": "The interface takes +4° to straighten a clockwise +4° scan, while the acceptance example at line 390 passes −4°. Decide which sign the slider and Cutout accept."
+    },
+    {
+      "severity": "low",
+      "location": "docs/design/task-003.md:148",
+      "description": "A valid library ID with 39–40 suffix characters loads but exceeds the overlay limit at line 77. Placement reports an error while retaining the record. Align the two limits."
+    },
+    {
+      "severity": "low",
+      "location": "docs/design/task-003.md:305",
+      "description": "A valid 600×4000 initials PNG computes a 6 pt initial width under the default box, below 12 pt even on a large page. Specify how the initial-height target interacts with the width floor."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The designer should record the scan and placement decisions after the user reports the KDE/Wayland check."
+  }
+}

@@ -1,0 +1,1 @@
+User live check passed on KDE/Wayland: saved signatures appear in the Signature menu, signing and saving work. User: 'Yes, accept'.
