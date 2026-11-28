@@ -53,11 +53,11 @@ def test_long_strip_and_search(qtbot, pdf_factory, monkeypatch, tmp_path: Path) 
     assert window.document.page_count == 120
     assert {index for index, _ in calls} <= set(window.pages.nearby_pages())
     assert len(calls) < 10
-    qtbot.waitUntil(lambda: 0 in window.thumbnails.model.icons)
+    qtbot.waitUntil(lambda: 0 in window.thumbnails.model.pixmaps)
     window.pages.go_to(110)
     qtbot.waitUntil(lambda: 110 in window.pages.renders.cache)
-    qtbot.waitUntil(lambda: 110 in window.thumbnails.model.icons)
-    assert window.thumbnails.view.currentIndex().row() == window.pages.current_page
+    qtbot.waitUntil(lambda: 110 in window.thumbnails.model.pixmaps)
+    assert window.thumbnails.model.current_row == window.pages.current_page
     window.pages.zoom_by(1.2)
     expected = window.pages.zoom * window.pages.viewport().devicePixelRatioF()
     qtbot.waitUntil(lambda: any(index == 110 and abs(scale - expected) < 1e-6
@@ -95,10 +95,10 @@ def test_thumbnail_size_follows_divider(qtbot, pdf_factory, monkeypatch, tmp_pat
         qtbot.mouseRelease(handle, Qt.MouseButton.LeftButton)
         qtbot.waitUntil(lambda: direction * (view.iconSize().width() - initial_size) > 0)
         size = view.iconSize().width()
-        qtbot.waitUntil(lambda: 0 in model.icons and model.icons[0].availableSizes()[0].height()
+        qtbot.waitUntil(lambda: 0 in model.pixmaps and model.pixmaps[0].height()
                         >= size * view.viewport().devicePixelRatioF())
-        assert model.icons[0].availableSizes()[0].height() <= size * view.viewport().devicePixelRatioF() + 1
-        assert view.gridSize().width() <= view.viewport().width()
+        assert model.pixmaps[0].height() <= size * view.viewport().devicePixelRatioF() + 1
+        assert view.visualRect(model.index(0)).width() == view.viewport().width()
 
     qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton,
                      pos=view.visualRect(model.index(1)).center())

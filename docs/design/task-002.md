@@ -12,8 +12,8 @@ live-check after step 1 (thumbnails) before the rest is built.
 
 ## Out of scope
 Signatures and initials (no toolbar buttons for them), form fields, Word/LibreOffice, Windows/macOS code, page
-reordering/insertion, multi-line text, bold/italic, other fonts or colours than black and dark blue, real
-redaction (a whiteout only covers, see Risks), worker threads, new settings keys, new dependencies, restyling
+reordering/insertion, bold/italic, other fonts or colours than black and dark blue,
+worker threads, new settings keys, new dependencies, restyling
 of task-1 code that this task does not need.
 
 ## Part 0 design: why thumbnails are not painted, and the fix
@@ -120,13 +120,14 @@ placed on a page shown at 90 degrees reads upright, and if the user rotates the 
 with the page content (design 3.6 "stay in place on the page content"). Display rect for the scene =
 `PageGeometry(W, H, current_rotation).rect_to_display(rect)`. No other conversion exists anywhere; view and bake
 both use these two lines.
-*Text box.* TEXT/DATE `rect` is always derived, never free: frame width `text_width(text, size)` (min 0.5*size for
-empty text), frame height `size * (ASCENT - DESCENT)`; the frame top-left is the anchor and stays fixed when
-text or size change. Baseline (frame space) = `y0 + size * ASCENT`. CHECK/CROSS: square, default 18 pt.
+*Text box.* TEXT/DATE `rect` is always derived. Its width is the widest line (min 0.5*size for empty text).
+Its height is the line count times `size * (ASCENT - DESCENT) * 1.15`, shared by view and bake.
+The frame top-left stays fixed when text or size change. The first baseline is `y0 + size * ASCENT`.
+Each next baseline advances by one line height. CHECK/CROSS: square, default 18 pt.
 WHITEOUT: free rectangle, minimum 4 x 4 pt.
 Colours: `COLORS = {"black": (0, 0, 0), "blue": (0.04, 0.13, 0.45)}` (0..1 floats, used by view and bake).
 Text sanitising (`sanitize_text(s) -> tuple[str, bool]`, bool = something was dropped): NFC, drop control
-characters and characters for which `has_glyph` is False, max 500 chars, single line (newlines removed). A dropped
+characters other than newlines and characters for which `has_glyph` is False, max 500 chars and 20 lines. A dropped
 character shows a status-bar message `item.unsupported_char`.
 
 ```python
@@ -204,8 +205,10 @@ result.
    canonical rect/points -> PyMuPDF insert space. PyMuPDF's drawing methods on a page with `/Rotate` do not
    necessarily use the canonical frame, so the developer wraps this in ONE function `to_insert_space(page, x, y)`
    and proves it with the rotated-page tests (Tests §2); the contract is only the observable result.
-   - WHITEOUT: `draw_rect(fill=(1,1,1), color=None, overlay=True)`.
-   - TEXT/DATE: `insert_text(baseline_point, text, fontsize=size, fontname="ovl", fontfile=overlay_font_path(),
+   - WHITEOUT: add a redaction annotation per rectangle with white fill, then apply redactions once per page
+     before drawing overlays. Remove covered text and blank only the covered pixels of images. Record the
+     vector line art option and rationale. Localized tool text and Save confirmation can describe removal.
+   - TEXT/DATE: for each line, `insert_text(baseline_point, line, fontsize=size, fontname="ovl", fontfile=overlay_font_path(),
      color=..., rotate=<angle so that the text is upright in the item frame>)`; no textbox, so nothing can be
      silently clipped. Text is embedded, not outlined.
    - CHECK/CROSS: `draw_polyline` with round caps and joins, stroke width `0.10 * side`; fractions in the frame
@@ -239,7 +242,7 @@ shortcut). Tools are single-shot: after placing one item the tool returns to Sel
 clears the selection.
 | Action | Behaviour |
 |---|---|
-| Text tool, click on a page | item at the click (frame left edge at the click x, vertically centred on the click y, clamped inside the page), `turn` = page rotation, inline editor opens; Enter or focus loss commits, Esc cancels; an empty commit removes the item and pushes nothing |
+| Text tool, click on a page | item at the click (frame left edge at the click x, vertically centred on the click y, clamped inside the page), `turn` = page rotation, inline editor opens; Enter inserts a line, Ctrl+Enter or clicking outside commits, Esc cancels; an empty commit removes the item and pushes nothing |
 | Date tool, click | item with `format_date(today, settings.date_format, language)` at the click, no editor |
 | Check / Cross, click | 18 pt square centred on the click, clamped |
 | Whiteout, press-drag-release | rectangle between press and release, min 4 x 4 pt, clamped; a click without drag creates nothing |
@@ -350,7 +353,8 @@ The probe must FAIL on the pre-fix code (recorded in notes.md) and pass after.
 `November 28, 2026`), single-digit days/months (`2026-01-05`, `5 января 2026`, `January 5, 2026`), custom `DD/MM/YY`,
 `ДД/ММ/ГГ`, `YYYY.MM.DD`, `MMMM` in both languages, invalid (`""`, no token, 41 chars, unknown key -> iso).
 `overlay`: frame/canonical round trip for the four rotations and the offset cropbox; text box size uses the
-bundled font; `sanitize_text` (control chars, missing glyph, length, Cyrillic kept); model add/remove/replace/ids;
+bundled font; `sanitize_text` (control chars, missing glyph, 500 chars and 20 lines, Cyrillic and newlines kept);
+undo/redo of a multiline text edit; model add/remove/replace/ids;
 `fonts` file exists, has Cyrillic glyphs, no `pymupdf.Font("helv")`/system lookup in `pdf_signer/` (source scan).
 `undo`: for every command type (`AddItem`, `RemoveItems`, `ChangeItem` for move/resize/text/size/colour,
 `RotatePages`, `DeletePages`): do, undo, redo -> model and document state equal at each step; undo twice in a row
@@ -362,15 +366,17 @@ TEXT "Привет, мир" (Cyrillic), DATE (`2026-11-28`), CHECK, CROSS and WH
 - each text is extracted (`get_text("words")`), its word bbox, in displayed page coordinates, within 2 pt of the
   expected box computed from the model through the display conversion (x0, y0 and x1, y1 each within 2 pt; the
   baseline reference is the frame box from the text metrics), and the text is upright (word bboxes are wider than
-  tall on the 90/270 pages too, i.e. the displayed orientation is horizontal);
-- the whiteout rect renders white (`page.get_pixmap(clip=rect)` all samples >= 250) while the original word
-  text was under it, and a text item placed over the whiteout stays visible; whiteout drawn before text even if
-  created after it;
+  tall on the 90/270 pages too, i.e. the displayed orientation is horizontal). Also check every line of a
+  three-line Latin and Cyrillic block on unrotated and 90-degree pages against the same 2 pt tolerance;
+- the whiteout renders white away from new overlays; the original word is absent from extracted text and
+  search, adjacent words on the same line remain extractable, and an item over the whiteout stays visible
+  even if it was added before the whiteout;
 - check and cross: rendered pixmap of the item rect has dark pixels forming the expected diagonal extents (bbox of
   dark pixels within 10% of the item rect) on every page rotation; drawings via `page.get_drawings()` lie inside
   the item rect +- 1 pt;
 - fonts embedded: `page.get_fonts()` lists a font whose `extract_font(xref)` has non-empty bytes and name contains
-  `DejaVu`; font embedded once for several items/pages (output size of a 3-page, 6-item file < 1.2 MB);
+  `DejaVu`; font embedded once for several items/pages (output size of a 3-page, 6-item file < 1.2 MB with
+  full embedding, or a tighter bound if native subsetting is available);
 - content stream of unrelated pages unchanged text-wise (`get_text()` equal to the source for a page without items).
 Save as: source bytes (SHA-256) unchanged; default name `<stem>_signed.pdf`; target equal to source ->
 `save.same_file`, nothing written; existing different target overwritten only through `overwrite=True` path of
@@ -418,9 +424,8 @@ Okular/Firefox and compare positions and sizes; rotate and delete a page and sav
 bank-style restricted PDF.
 
 ## Risks
-- **Whiteout only covers.** The original text stays in the file under the white rectangle and can still be copied or
-  searched. That is what design 3.3 describes; real redaction is out of scope. The Save confirmation and the status
-  text must not claim that the content is removed. Decision for the user, later: add redaction in a later task.
+- **Whiteout removes covered content.** Test that the word under it is neither extractable nor searchable,
+  the covered area renders white, adjacent words on the same line remain extractable, and overlays survive.
 - **PyMuPDF rotated-page insert space** is the main technical risk; hence the single `to_insert_space` function and
   rotation tests on 90/270 and cropbox pages. If PyMuPDF behaves differently for `insert_text` and `draw_*`, the
   developer may handle them separately, but the observable result in Tests §2 is the contract.
@@ -429,8 +434,8 @@ bank-style restricted PDF.
   model width (`setScale` on the path, not on the font), so no visible difference.
 - **Memory**: `export_bytes` + bake keep the file twice in memory while saving; acceptable for personal use.
 - **Password in memory** cannot be wiped in Python; it only lives in one local variable for the open call.
-- **Full-font embedding** (about 750 KB) per saved file that has text; no subsetting (it would need fontTools, a
-  new dependency: Ask first).
+- **Font embedding.** Check native PyMuPDF 2.2 subsetting without fontTools. If available, subset once on save
+  and tighten the output size test. Otherwise keep full embedding and record the result.
 - `fsutil` still uses POSIX-only `O_DIRECTORY`/`fchmod`; unchanged here (task 6).
 - Task 1 files may grow: `main_window.py` and `page_view.py` are near the limit, so new logic must go into the new
   helper modules, not into them.
@@ -438,7 +443,7 @@ bank-style restricted PDF.
 ## Ask first
 Developer stops with `needs_human` before: adding any dependency (fontTools, pikepdf, ...), adding or changing
 `settings.json` keys, storing the password anywhere, adding toolbar buttons beyond those listed, touching
-install scripts or packaging, starting worker threads, implementing real redaction, changing `PageGeometry` or the
+install scripts or packaging, starting worker threads, changing `PageGeometry` or the
 canonical convention, raising the 300-line limit, or finding that `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` or its licence text is
 missing on the machine (then the font source is the user's decision, e.g. Noto Sans).
 
