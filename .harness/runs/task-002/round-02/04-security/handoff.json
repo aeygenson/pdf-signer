@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "task_id": "task-002",
+  "round": 2,
+  "role": "security",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Whiteout can retain recoverable covered text in shared PDF form streams despite the round 2 image fix.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-002.md",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/password_dialog.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_password_pdf.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_adversarial_bake.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-002/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/bake.py:38",
+      "description": "New in task 2. In a two-page PDF with a shared Form XObject, Whiteout on the page showing the sample text yielded empty page extraction on both pages, yet the original text survived in a decoded form stream referenced by the other page. A recipient can recover covered private text. Remove covered data from retained objects or refuse to save when removal cannot be verified. Round 1 found this retained-content mechanism for shared image objects."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "Keeping the approved Whiteout guarantee requires a code change that removes covered data from retained PDF objects or refuses the save."
+  }
+}
