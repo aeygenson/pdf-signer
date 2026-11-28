@@ -257,6 +257,9 @@ macOS: `mail` via the default mail app (`open -a` / `osascript` with an argument
 first in task 8**), Telegram and WhatsApp via `open -a`, `show_in_folder` is `open -R P`.
 Both backends reuse `ShareTarget`/`ShareResult`, the service cache, the worker and the
 clipboard code unchanged; `whatsapp_web` simply is not listed where the real app is.
+`evernote_web` (task 6) is Linux-only in the same way: on Windows and macOS the real Evernote
+desktop app or the system share sheet is used, and the web target is not listed where the
+app is installed.
 
 ## Behaviour on failure
 - Unsaved/no path: Save/Save as/Cancel first; cancel or failed save sends nothing. If the

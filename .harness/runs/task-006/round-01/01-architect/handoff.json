@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "task-006",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Design for Evernote (web) share target via shared web_target helper; task-005 Windows/macOS note added.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-006.md",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-005.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/linux_files.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/linux.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
