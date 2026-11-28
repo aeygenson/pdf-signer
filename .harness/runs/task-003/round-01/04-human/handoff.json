@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-003",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "User's live check on KDE/Wayland (HiDPI) of the intermediate checkpoint: placing typed signatures works very well; the Manage signatures dialog is good. One defect, fix it first:",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
