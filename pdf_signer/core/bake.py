@@ -12,6 +12,7 @@ from .save import SaveError
 from .whiteout import (
     WhiteoutFallback, appearance_forms, covered_annotations, covered_text, rasterize, verify_stream_text,
 )
+from .whiteout_payloads import image_fingerprints, strip_previews, uses_optional_content, verify_images
 
 log = logging.getLogger(__name__)
 
@@ -23,12 +24,30 @@ def bake(document: PdfDocument, items: Iterable[OverlayItem], *, raster_pages: f
     try:
         with pymupdf.open("pdf", document.export_bytes()) as out:
             out.select(list(document.order))
+            whiteouts_by_page = {
+                index: rects for index, source in enumerate(document.order)
+                if (rects := [pymupdf.Rect(item.rect) for item in by_page[source] if item.kind is Kind.WHITEOUT])
+            }
             text_added = False
-            redacted_images = set()
+            redacted_images = strip_previews(out, set(whiteouts_by_page))
+            fingerprints = image_fingerprints(out, redacted_images)
             terms = set()
-            whiteouts_by_page = {}
             affected_annotations = set()
             annotation_objects = set()
+            layered_pages = {index for index in whiteouts_by_page if uses_optional_content(out[index])}
+            if layered_pages:
+                with pymupdf.open("pdf", out.tobytes()) as layer_copy:
+                    if layers := layer_copy.get_ocgs():
+                        layer_copy.set_layer(-1, basestate="ON", on=list(layers), off=[])
+                    layer_data = layer_copy.tobytes()
+                with pymupdf.open("pdf", layer_data) as audit:
+                    for index in layered_pages:
+                        page = audit[index]
+                        page.set_rotation(0)
+                        rects = whiteouts_by_page[index]
+                        terms.update(covered_text(page, rects))
+                        redacted_images.update(_covered_image_xrefs(page, rects))
+                fingerprints.update(image_fingerprints(out, redacted_images))
             font_name = _unused_font_name(out) if any(item.kind in TEXT_KINDS
                                                       for group in by_page.values() for item in group) else ""
             for index, source in enumerate(document.order):
@@ -38,16 +57,21 @@ def bake(document: PdfDocument, items: Iterable[OverlayItem], *, raster_pages: f
                     # Redaction and image bounds must both use the unrotated frame.
                     page.set_rotation(0)
                     items_on_page = by_page[source]
-                    whiteouts = [pymupdf.Rect(item.rect) for item in items_on_page if item.kind is Kind.WHITEOUT]
+                    whiteouts = whiteouts_by_page.get(index, [])
                     if whiteouts:
-                        whiteouts_by_page[index] = whiteouts
                         terms.update(covered_text(page, whiteouts))
                         annotations = covered_annotations(page, whiteouts)
                         if annotations:
                             annotation_objects.update(annotations | appearance_forms(out, annotations))
                             if index not in raster_pages:
                                 affected_annotations.add(index)
-                        redacted_images.update(_apply_whiteouts(page, whiteouts))
+                        images = _covered_image_xrefs(page, whiteouts)
+                        redacted_images.update(images)
+                        fingerprints.update(image_fingerprints(out, images))
+                        if index not in raster_pages:
+                            _apply_whiteouts(page, whiteouts)
+                        else:
+                            _check_pending_redactions(page)
                     if index in raster_pages:
                         page = rasterize(page, whiteouts)
                     text_added |= _bake_page(page, geometry, items_on_page, font_name)
@@ -64,22 +88,14 @@ def bake(document: PdfDocument, items: Iterable[OverlayItem], *, raster_pages: f
             data = out.tobytes(garbage=1 if whiteouts_by_page else 3, deflate=True,
                                encryption=pymupdf.PDF_ENCRYPT_NONE)
             affected_images = set()
-            if redacted_images or annotation_objects:
+            if whiteouts_by_page:
                 with pymupdf.open("pdf", data) as saved:
-                    remaining = {xref for xref in redacted_images if saved.xref_is_stream(xref)}
-                    referenced_images = set()
-                    for page in saved:
-                        referenced = {xref for image, mask, *_ in page.get_images() for xref in (image, mask)}
-                        if remaining & referenced:
-                            affected_images.add(page.number)
-                            referenced_images.update(referenced)
-                    if remaining - referenced_images:
-                        raise SaveError("save.retained_image")
+                    affected_images = verify_images(saved, redacted_images, fingerprints)
                     if raster_pages and any(saved.xref_object(xref) not in ("", "null")
                                             for xref in annotation_objects):
                         raise SaveError("save.retained_content")
             data, affected_text = verify_stream_text(data, terms, whiteouts_by_page)
-            affected = affected_text | affected_images | affected_annotations
+            affected = affected_text | affected_images | affected_annotations | (layered_pages - raster_pages)
             if affected:
                 key = "save.retained_image" if affected == affected_images else "save.retained_content"
                 if raster_pages:
@@ -99,12 +115,13 @@ def _unused_font_name(pdf: pymupdf.Document) -> str:
     return name
 
 
-def _apply_whiteouts(page: pymupdf.Page, whiteouts: list[pymupdf.Rect]) -> set[int]:
-    if not whiteouts:
-        return set()
+def _check_pending_redactions(page: pymupdf.Page) -> None:
     if any(kind == pymupdf.PDF_ANNOT_REDACT for _, kind, _ in page.annot_xrefs()):
         raise SaveError("save.pending_redactions")
-    images = _covered_image_xrefs(page, whiteouts)
+
+
+def _apply_whiteouts(page: pymupdf.Page, whiteouts: list[pymupdf.Rect]) -> None:
+    _check_pending_redactions(page)
     for rect in whiteouts:
         page.add_redact_annot(rect, fill=(1, 1, 1), cross_out=False)
     # Preserve line art outside the region, including paths that cross its edge.
@@ -112,7 +129,6 @@ def _apply_whiteouts(page: pymupdf.Page, whiteouts: list[pymupdf.Rect]) -> set[i
                                  graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
                                  text=pymupdf.PDF_REDACT_TEXT_REMOVE):
         raise SaveError("save.failed")
-    return images
 
 
 def _covered_image_xrefs(page: pymupdf.Page, whiteouts: list[pymupdf.Rect]) -> set[int]:

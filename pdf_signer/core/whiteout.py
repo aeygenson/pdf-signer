@@ -5,6 +5,7 @@ from collections.abc import Iterable
 import pymupdf
 
 from .save import SaveError
+from .whiteout_payloads import verify_payloads
 
 TEXT_FLAGS = pymupdf.TEXTFLAGS_RAWDICT & ~pymupdf.TEXT_PRESERVE_IMAGES
 REFERENCE = re.compile(r"(\d+)\s+\d+\s+R\b")
@@ -46,20 +47,25 @@ def covered_text(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> set[str]:
 
 def covered_annotations(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> set[int]:
     annotations = ((annot.xref, annot.rect) for annot in (*page.annots(), *page.widgets()))
-    return {xref for xref, bounds in annotations if any(rect.intersects(bounds) for rect in rects)}
+    covered = {xref for xref, bounds in annotations if any(rect.intersects(bounds) for rect in rects)}
+    links = (page.parent.xref_get_key(xref, "Popup") for xref in covered)
+    popups = {int(value.split()[0]) for kind, value in links if kind == "xref"}
+    return covered | popups
 
 
 def rasterize(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> pymupdf.Page:
-    scale = pymupdf.Matrix(200 / 72, 200 / 72)
     pixmap = page.get_pixmap(dpi=200)
+    scale = pymupdf.Matrix(pixmap.width / page.rect.width, pixmap.height / page.rect.height)
     for rect in rects:
         pixmap.set_rect((rect * scale).irect, (255, 255, 255))
     pdf = page.parent
     index = page.number
-    # Detach originals, including inherited resources and annotation appearances.
-    for key, value in (("Contents", "null"), ("Resources", "<<>>"), ("Annots", "[]"),
-                       ("Thumb", "null"), ("PieceInfo", "null"), ("StructParents", "null")):
-        pdf.xref_set_key(page.xref, key, value)
+    # Preserve page geometry and identity only. Extra dictionaries may still
+    # refer to the original content, including through private extension keys.
+    geometry = {"Type", "Parent", "MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox", "Rotate", "UserUnit"}
+    for key in set(pdf.xref_get_keys(page.xref)) - geometry:
+        pdf.xref_set_key(page.xref, key, "null")
+    pdf.xref_set_key(page.xref, "Resources", "<<>>")
     page = pdf.load_page(index)
     page.insert_image(page.rect, pixmap=pixmap)
     return page
@@ -68,17 +74,6 @@ def rasterize(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> pymupdf.Page:
 def _matches(text: str, terms: set[str]) -> Counter[str]:
     text = "\n".join(" ".join(line.split()) for line in text.splitlines())
     return Counter({term: count for term in terms if (count := text.count(term))})
-
-
-def _payload_matches(pdf: pymupdf.Document, xref: int, terms: set[str]) -> Counter[str]:
-    # File attachments and metadata are not passed through the page interpreter.
-    if pdf.xref_get_key(xref, "Type")[1] not in ("/Metadata", "/EmbeddedFile"):
-        return Counter()
-    data = pdf.xref_stream(xref)
-    counts = Counter()
-    for encoding in ("utf-8", "utf-16-be", "utf-16-le"):
-        counts |= _matches(data.decode(encoding, errors="replace"), terms)
-    return counts
 
 
 def _trace_text(page: pymupdf.Page) -> str:
@@ -119,6 +114,13 @@ def appearance_forms(pdf: pymupdf.Document, xrefs: Iterable[int]) -> set[int]:
 def verify_stream_text(data: bytes, terms: set[str],
                        whiteouts: dict[int, list[pymupdf.Rect]]) -> tuple[bytes, set[int]]:
     if not terms:
+        if whiteouts:
+            with pymupdf.open("pdf", data) as pdf:
+                interpreted = {xref for page in pdf for xref in page.get_contents()}
+                for page in pdf:
+                    interpreted.update(form[0] for form in page.get_xobjects())
+                    interpreted.update(appearance_forms(pdf, (xref for xref, _, _ in page.annot_xrefs())))
+                return data, verify_payloads(pdf, terms, interpreted)
         return data, set()
     with pymupdf.open("pdf", data) as pdf:
         visible = Counter()
@@ -177,16 +179,11 @@ def verify_stream_text(data: bytes, terms: set[str],
         retained = Counter()
         for counts in occurrences.values():
             retained.update(counts)
-        payloads = Counter()
-        for xref in range(1, pdf.xref_length()):
-            if pdf.xref_is_stream(xref) and xref not in forms:
-                payloads.update(_payload_matches(pdf, xref, terms))
-        retained.update(payloads)
+        with pymupdf.open("pdf", data) as original:
+            payload_pages = verify_payloads(original, terms, forms | {xref for key in by_contents for xref in key})
         excess = retained - visible
         if not excess:
-            return data, set()
-        if payloads.keys() & excess.keys():
-            raise SaveError("save.retained_content")
+            return data, payload_pages
 
         page_counts = defaultdict(Counter)
         removable_forms = {}
@@ -212,7 +209,7 @@ def verify_stream_text(data: bytes, terms: set[str],
     if any(visible_by_page[index].keys() & excess.keys() for index in pages):
         # The approved image fallback must preserve legitimate repeated text.
         raise SaveError("save.retained_content")
-    return data, pages
+    return data, pages | payload_pages
 
 
 def _discard_clipped_forms(data: bytes, candidates: dict[int, set[int]]) -> bytes | None:

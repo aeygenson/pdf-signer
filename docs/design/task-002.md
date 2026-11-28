@@ -218,6 +218,24 @@ result.
 The font must be embedded once per file, not once per page or per item (a test bounds the output size).
 Cropbox pages: canonical space is relative to the cropbox top-left (A§3); one test page has an offset cropbox.
 
+#### Whiteout retention audit (round 2 user decisions)
+
+| PDF location | Policy |
+|---|---|
+| Page thumbnail `/Thumb`, application data `/PieceInfo`, image `/Alternates` | Strip on every save, prune unreachable objects, and audit retained images on whiteout saves. |
+| Page `/Metadata` (XMP) | Strip on the page with a whiteout. Audit retained streams on other pages. |
+| Page contents, nested or shared Form XObjects, image resources, inline images, masks | Apply redaction; verify covered text and known affected image data in the serialized result. Audit every image xref, including images outside page resources. |
+| Annotations, widgets, appearance states, popups and replies | Overlap triggers the approved page-image fallback. The replacement detaches annotation dictionaries and appearances. Audit any retained objects on other routes. |
+| Optional-content `/OC`, resource properties and marked content | Use the approved page-image fallback on a whiteout page that uses optional content. The image preserves the current view with the whiteout applied and detaches the original layers. Inspect enabled-layer text and images for shared copies. |
+| Outline titles, document Info and XMP, annotations' text and form data, tagged PDF and accessibility strings (including `/ActualText`), actions, name trees, and private dictionaries and streams | Audit PDF strings and decoded payloads for covered text. A page-owned retained copy triggers the fallback. Refuse the save if a document-level retained copy cannot be cleared by replacing a page. |
+| Attachments, associated files and file specifications with embedded data | Treat the embedded contents as opaque on a whiteout save. Use the fallback if page-owned and refuse the save while a document-level embedded file remains. |
+| Unclassified streams | Treat as opaque. A page-owned stream triggers fallback. A retained document-level stream blocks saving. |
+| Prior revisions and orphaned objects | Write a new non-incremental file with garbage collection before the final audit. |
+
+The verifier checks extractable text, PDF strings, decoded payloads and known image fingerprints. These checks
+cannot establish that arbitrary transformed copies, such as a separately re-rendered image or an encoded payload
+inside another format, depict or encode the same underlying content.
+
 ### Save (`core/save.py`, `core/fsutil.py`)
 ```python
 class SaveError(Exception): key: str      # "save.failed" | "save.verify" | "save.same_file"
