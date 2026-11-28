@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-001",
+  "round": 2,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "29 tests pass; install with -I launcher verified against a planted cwd module; uninstall cleans up.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "install.sh",
+      "action": "read"
+    },
+    {
+      "path": "uninstall.sh",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
