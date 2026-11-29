@@ -1,6 +1,6 @@
 PDF Signer, task 10a: Windows and macOS support in the code, with tests on all three systems in CI (docs/design.md 3.8, 3.9, 8a, section 10 item 10a; docs/architecture.md "Cross-platform from the start").
 
-Why: the user will use the program on Windows and macOS (Intel and Apple Silicon) as well as Linux. The user has a Windows machine and a Mac for the live check. Installers (.exe / .app) are NOT part of this task: they are task 10b. Here the program must run from source on Windows and macOS with every feature working.
+Why: the user will use the program on Windows and macOS (Intel and Apple Silicon) as well as Linux. The user has NO Windows machine or Mac for now (user decision, 2026-11-29: do the work now, test on real machines later). So this task is accepted on tests and green CI only; the live check on Windows and macOS is deferred. Installers (.exe / .app) are NOT part of this task: they are task 10b. Here the program must run from source on Windows and macOS with every feature working.
 
 Source of truth: docs/design.md 3.8 (converter list per OS), 3.9 (share per OS, mail = default mail program), 8a; docs/architecture.md cross-platform rule (only paths.py, core/platform.py, core/share/, packaging/ may know the OS); docs/python-guidelines.md (gate stays clean). Tasks 1-9 are done and merged. Build on them and do not restructure them.
 
@@ -22,6 +22,7 @@ Source of truth: docs/design.md 3.8 (converter list per OS), 3.9 (share per OS, 
 
 ## CI (new)
 - GitHub Actions workflow: the full pytest suite plus the ruff/mypy gate, on ubuntu, windows and macos (Apple Silicon, and Intel if a runner is available; the architect checks the current runner labels), Python 3.14, offscreen Qt. Tests that need a real Word, Pages or LibreOffice skip with a reason when it is missing. The workflow uses no secrets, does not publish anything, and runs on pull requests and on pushes to main.
+- Screenshots (user wish: use GitHub's virtual Windows and Mac): on the windows and macos runners, start the real program on their desktop session (not offscreen) with a sample PDF and take screenshots of the main window in light and dark theme, with the toolbar and one open menu if practical. Upload them as workflow artifacts so the user can look at them on GitHub. Linux may use offscreen. A screenshot step that fails must fail the job, not pass silently.
 - The harness cannot see CI results. The developer and tester run what they can locally, using fakes for the per-OS code. The orchestrator checks the CI run on the PR before the live check.
 
 ## Rules
@@ -33,6 +34,7 @@ Source of truth: docs/design.md 3.8 (converter list per OS), 3.9 (share per OS, 
 
 ## Acceptance (tests, CI and the user's live check)
 - Tests: path selection per OS; the converter order and detection per OS with fakes; exact argv or script for every converter, with paths that contain spaces, Cyrillic, quotes and apostrophes, and no injection; cancel and time-out kill the tree; share-method detection per OS with fakes; the macOS open-file event opens the document; i18n parity. CI is green on all runners.
-- The user's live check, in short steps the architect writes into docs (for example docs/run-from-source.md: install Python 3.14, clone, venv, pip install, run):
+- No live check by the user in this task (no Windows/Mac machine yet). The CI runners are the real-OS evidence: CI must actually run the per-OS backends' real-API smoke tests where a runner allows it (for example the path selection, process-tree kill, Show in folder command building, the macOS open-file event, and LibreOffice conversion if the architect installs it on the runner), not only fakes. The architect lists which real-OS behaviour CI proves and which stays unproven until the deferred live check.
+- Still write the deferred live-check steps, in short steps the architect writes into docs (for example docs/run-from-source.md: install Python 3.14, clone, venv, pip install, run):
   - on Windows: run from source; open a PDF and sign it; save; open a .docx through Word (and through LibreOffice if it is installed); share by mail and through the system Share dialog; Show in folder; light/dark theme;
   - on the Mac, the same, plus Pages and the share sheet, and opening a file by dropping it on the Dock icon while the program is running.
