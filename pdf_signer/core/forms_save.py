@@ -3,18 +3,38 @@
 import pymupdf
 from pymupdf import mupdf
 
+from .forms_audit import deleted_form_objects
 from .save import SaveError
 
 
-def select_form_pages(document: pymupdf.Document, order: tuple[int, ...]) -> None:
-    """Select pages while preserving form and action dictionaries stripped by MuPDF."""
+def select_form_pages(document: pymupdf.Document, order: tuple[int, ...]) -> set[int]:
+    """Select pages, preserve form metadata and return xrefs to audit after save."""
+    deleted_pages, deleted_fields = deleted_form_objects(document, order)
     catalog = document.pdf_catalog()
     keys = ("AcroForm", "Names/JavaScript", "OpenAction", "AA")
     saved = {key: document.xref_get_key(catalog, key) for key in keys}
+    if deleted_pages and _opens_deleted_page(document, deleted_pages):
+        del saved["OpenAction"]
     document.select(list(order))
     for key, (kind, value) in saved.items():
-        if kind in ("dict", "xref"):
+        if kind in ("array", "dict", "xref"):
             document.xref_set_key(document.pdf_catalog(), key, value)
+    return deleted_pages | deleted_fields
+
+
+def _opens_deleted_page(document: pymupdf.Document, deleted_pages: set[int]) -> bool:
+    pdf = mupdf.pdf_document_from_fz_document(document.this)
+    action = pdf.pdf_load_object(document.pdf_catalog()).pdf_dict_gets("OpenAction")
+    destination = action
+    if action.pdf_dict_gets("S").pdf_to_name() == "GoTo":
+        # Preserve chains for the serialized audit. Dropping one could discard JS.
+        if not action.pdf_dict_gets("Next").pdf_is_null():
+            return False
+        destination = action.pdf_dict_gets("D")
+    return (
+        bool(destination.pdf_array_len())
+        and int(destination.pdf_array_get(0).pdf_to_num()) in deleted_pages
+    )
 
 
 def has_widgets(page: pymupdf.Page) -> bool:

@@ -7,10 +7,10 @@ from typing import cast
 
 import pymupdf
 
+from . import forms_audit
 from .bake_image import insert_signature
 from .document import PdfDocument
 from .fonts import ASCENT, overlay_font_path
-from .forms_audit import covered_form_objects, prune_resources, verify_form_objects
 from .forms_save import has_widgets, prepare_forms, select_form_pages
 from .geometry import PageGeometry, Point
 from .overlay import COLORS, MARK_PATHS, TEXT_KINDS, Kind, OverlayItem, line_height
@@ -48,7 +48,7 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
     known: dict[str, int] = {}
     try:
         with pymupdf.open("pdf", document.export_bytes()) as out:
-            select_form_pages(out, document.order)
+            deleted_objects = select_form_pages(out, document.order)
             whiteouts_by_page = {
                 index: rects
                 for index, source in enumerate(document.order)
@@ -61,7 +61,9 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
                 )
             }
             covered_fields = (
-                covered_form_objects(out, whiteouts_by_page) if flatten else set()
+                forms_audit.covered_form_objects(out, whiteouts_by_page)
+                if flatten
+                else set()
             )
             text_added = prepare_forms(out, flatten=flatten)
             redacted_images = strip_previews(out, set(whiteouts_by_page))
@@ -140,18 +142,16 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
             if text_added:
                 out.subset_fonts(fallback=False)
             if covered_fields:
-                prune_resources(out)
-            # Keep object IDs stable for the image audit. Prune unreachable
-            # content before checking the actual serialized candidate.
-            data = out.tobytes(
-                garbage=1 if whiteouts_by_page else 3,
-                deflate=True,
-                encryption=pymupdf.PDF_ENCRYPT_NONE,
+                forms_audit.prune_resources(out)
+            data = forms_audit.serialize_form_output(
+                out,
+                deleted_objects,
+                covered_fields,
+                stable_xrefs=bool(whiteouts_by_page),
             )
             affected_images = set()
             if whiteouts_by_page:
                 with pymupdf.open("pdf", data) as saved:
-                    verify_form_objects(saved, covered_fields)
                     affected_images = verify_images(
                         saved, redacted_images, fingerprints
                     )
