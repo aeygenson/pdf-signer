@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-008",
+  "round": 3,
+  "role": "architect",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Security findings are valid; offline enforcement needs a design decision before the developer fixes it.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-008.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "read"
+    }
+  ],
+  "issues": [],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The decision adds an offline-isolation mechanism to the design, which the architect must write before the developer fixes the code."
+  }
+}
