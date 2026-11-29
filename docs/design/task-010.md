@@ -116,13 +116,14 @@ silently on Windows (already the case; only the mypy guards change, see fact 4).
   captured through a temp file, limit 64 KiB, decoded UTF-8 `replace`; stderr always discarded.
 - POSIX (Linux, macOS): unchanged (`start_new_session`, `killpg`).
 - Windows: `process_windows.py` (ctypes, `kernel32`, imported lazily, `sys.platform == "win32"` guard):
-  `Popen(creationflags=CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW)`, then
+  `Popen(creationflags=CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | CREATE_SUSPENDED)`, then
   `CreateJobObjectW` + `SetInformationJobObject(JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-  JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)` + `AssignProcessToJobObject`. Kill = `TerminateJobObject`,
-  then `taskkill /PID <pid> /T /F` as belt and braces (argv list), then `wait()`.
-  If the job cannot be created, use `taskkill /T /F` alone (logged as outcome only).
+  JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)` + `AssignProcessToJobObject` BEFORE the main thread is resumed.
+  Kill = `TerminateJobObject`, then `taskkill /PID <pid> /T /F` as belt and braces (argv list), then `wait()`.
+  If the job cannot be created or assigned, the suspended helper is terminated without ever being resumed
+  (outcome-only log); it never runs outside a job (security fix, round 3).
   Descendants of a job member join the job, so a wrapper that exits early (soffice launcher)
-  does not leak its child. The small gap between `Popen` and the assignment is accepted.
+  does not leak its child. There is no pre-assignment gap.
 - `launch()`: POSIX unchanged. Windows: `creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`
   instead of `start_new_session`. New keyword `ignore_exit_code: bool = False` (Explorer
   returns 1 on success): when true, `STARTED` as soon as the process exists.
@@ -195,7 +196,7 @@ hold files; failure to remove logs a warning and does not hide the result.
 | No macros | profile `MacroSecurityLevel=3` | same | `AutomationSecurity=3` (ForceDisable) | `automation security` = force disable | no macros exist |
 | No link update | profile settings | same | not updated; Word `Options` are **not** changed (they are saved globally); alerts off | same | Pages does not update links |
 | Offline | `unshare --net` / Flatpak | **n/a** (`links-disabled`) | **n/a** | **n/a** | n/a |
-| Tree kill on Cancel/timeout | process group | job object / taskkill | helper tree + the Word instance we created (pid file) | helper tree; Word not killed unless we started it | helper tree; Pages quit only if we started it |
+| Tree kill on Cancel/timeout | process group | job object (assigned before resume; no taskkill-only fallback) | helper tree + the Word instance we created (pid file) | helper tree; Word not killed unless we started it | helper tree; Pages quit only if we started it |
 | Temp dir removed | yes | yes (with retry) | yes | yes + container subfolder | yes |
 | User's open app undisturbed | own profile | own profile | new hidden automation instance, never `GetActiveObject` | shared app: our document only, closed after | shared app: same |
 
