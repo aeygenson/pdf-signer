@@ -49,7 +49,8 @@ def _kind(field_type: str, flags: int) -> FieldKind:
             return FieldKind.UNSUPPORTED
 
 
-def _rect(page: pymupdf.Page, raw: mupdf.PdfObj) -> Rect | None:
+def widget_rect(page: pymupdf.Page, raw: mupdf.PdfObj) -> Rect | None:
+    """Return canonical bounds for a valid, focus-sized widget rectangle."""
     if raw.pdf_array_len() != 4:
         return None
     left = page.cropbox.x0
@@ -151,7 +152,7 @@ def _read_field(
 ) -> FormField | None:
     raw = pdf.pdf_load_object(widget.xref)
     field_type = str(raw.pdf_dict_gets_inheritable("FT").pdf_to_name())
-    rect = _rect(page, raw.pdf_dict_gets("Rect"))
+    rect = widget_rect(page, raw.pdf_dict_gets("Rect"))
     if not field_type or rect is None or raw.pdf_dict_gets("F").pdf_to_int() & 34:
         return None
     flags = int(raw.pdf_dict_gets_inheritable("Ff").pdf_to_int())
@@ -204,14 +205,30 @@ def read_fields(page: pymupdf.Page, *, can_fill: bool) -> list[FormField]:
     pdf = mupdf.pdf_document_from_fz_document(document.this)
     fields = []
     skipped = 0
-    for widget in page.widgets():
+    try:
+        annotations = page.annot_xrefs()
+    except ValueError, RuntimeError, mupdf.FzErrorBase:
+        # If the annotation list itself cannot be read, this page has no tab stops.
+        log.debug("Skipped form widget enumeration on one page")
+        return []
+    for xref, kind, _ in annotations:
+        if kind != pymupdf.PDF_ANNOT_WIDGET:
+            continue
+        try:
+            widget = page.load_widget(xref)
+        except ValueError, RuntimeError, mupdf.FzErrorBase:
+            skipped += 1
+            continue
+        if not isinstance(widget, pymupdf.Widget):
+            skipped += 1
+            continue
         try:
             field = _read_field(page, pdf, widget, can_fill=can_fill)
         except ValueError, RuntimeError, mupdf.FzErrorBase:
             skipped += 1
-        else:
-            if field is not None:
-                fields.append(field)
+            continue
+        if field is not None:
+            fields.append(field)
     if skipped:
         log.debug("Skipped form widgets: %d", skipped)
     tabs = document.xref_get_key(page.xref, "Tabs")

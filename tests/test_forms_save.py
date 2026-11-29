@@ -158,6 +158,36 @@ def test_deleting_all_field_pages_removes_form_catalog(tmp_path: Path) -> None:
             assert saved.xref_get_key(saved.pdf_catalog(), "AcroForm")[0] == "null"
 
 
+@pytest.mark.parametrize("reference", ["field", "value"])
+def test_flattened_whiteout_rejects_retained_vector_field(
+    tmp_path: Path, reference: str
+) -> None:
+    source = tmp_path / "form.pdf"
+    build_form_pdf(source, rotation=90)
+    original = source.read_bytes()
+    with pymupdf.open(source) as pdf:
+        document = PdfDocument(pdf)
+        field = document.forms.fields(0)[0]
+        document.forms.apply([FieldChange(field.field_xref, "", "Sample value")])
+        kind, appearance = pdf.xref_get_key(field.xref, "AP/N")
+        assert kind == "xref"
+        pdf.update_stream(int(appearance.split()[0]), b"0 g 5 5 10 10 re f")
+        retained = field.field_xref
+        if reference == "value":
+            retained = pdf.get_new_xref()
+            pdf.update_object(retained, pymupdf.get_pdf_str("Sample value"))
+            pdf.xref_set_key(field.field_xref, "V", f"{retained} 0 R")
+        pdf.xref_set_key(
+            pdf.pdf_catalog(),
+            "OpenAction",
+            f"<< /S /ResetForm /Fields [{retained} 0 R] >>",
+        )
+        whiteout = OverlayItem(1, Kind.WHITEOUT, 0, field.rect)
+        with pytest.raises(SaveError, match=r"save\.retained_content"):
+            bake(document, [whiteout], flatten=True)
+        assert source.read_bytes() == original
+
+
 def test_deleting_one_page_prunes_only_its_kid_from_shared_field(
     tmp_path: Path,
 ) -> None:

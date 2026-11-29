@@ -1,4 +1,7 @@
+from collections.abc import Callable
+from logging import DEBUG
 from pathlib import Path
+from typing import cast
 
 import pymupdf
 import pytest
@@ -56,6 +59,33 @@ def test_form_tab_order_and_hidden_fields() -> None:
         last = forms.next_field((1, 0), first, -1)
         assert last is not None
         assert last.xref == right
+
+
+def test_widget_load_error_keeps_other_fields(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    original = cast(
+        Callable[[pymupdf.Page, int], pymupdf.Widget], pymupdf.Page.load_widget
+    )
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        first = _add_text(page, "First", 20, 30)
+        broken = _add_text(page, "Second", 20, 60)
+        last = _add_text(page, "Third", 20, 90)
+
+        def load_widget(page: pymupdf.Page, xref: int) -> pymupdf.Widget:
+            if xref == broken:
+                raise RuntimeError("private form data")
+            return original(page, xref)
+
+        monkeypatch.setattr(pymupdf.Page, "load_widget", load_widget)
+        with caplog.at_level(DEBUG):
+            assert [field.xref for field in FormDocument(pdf).ordered((0,))] == [
+                first,
+                last,
+            ]
+        assert "Skipped form widgets: 1" in caplog.text
+        assert "private form data" not in caplog.text
 
 
 def test_form_text_validation_and_xfa_notice() -> None:

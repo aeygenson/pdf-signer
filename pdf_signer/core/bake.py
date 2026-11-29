@@ -10,6 +10,7 @@ import pymupdf
 from .bake_image import insert_signature
 from .document import PdfDocument
 from .fonts import ASCENT, overlay_font_path
+from .forms_audit import covered_form_objects, verify_form_objects
 from .forms_save import has_widgets, prepare_forms, select_form_pages
 from .geometry import PageGeometry, Point
 from .overlay import COLORS, MARK_PATHS, TEXT_KINDS, Kind, OverlayItem, line_height
@@ -48,7 +49,6 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
     try:
         with pymupdf.open("pdf", document.export_bytes()) as out:
             select_form_pages(out, document.order)
-            text_added = prepare_forms(out, flatten=flatten)
             whiteouts_by_page = {
                 index: rects
                 for index, source in enumerate(document.order)
@@ -60,6 +60,10 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
                     ]
                 )
             }
+            covered_fields = (
+                covered_form_objects(out, whiteouts_by_page) if flatten else set()
+            )
+            text_added = prepare_forms(out, flatten=flatten)
             redacted_images = strip_previews(out, set(whiteouts_by_page))
             fingerprints = image_fingerprints(out, redacted_images)
             terms = set()
@@ -145,6 +149,7 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
             affected_images = set()
             if whiteouts_by_page:
                 with pymupdf.open("pdf", data) as saved:
+                    verify_form_objects(saved, covered_fields)
                     affected_images = verify_images(
                         saved, redacted_images, fingerprints
                     )
