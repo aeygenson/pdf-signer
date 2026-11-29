@@ -4,6 +4,6 @@ Name=PDF Signer
 Name[ru]=Просмотр и подпись PDF
 Exec="@LAUNCHER@" %f
 Icon=pdf-signer
-MimeType=application/pdf;
+MimeType=application/pdf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;application/rtf;text/rtf;
 Categories=Office;Viewer;
 Terminal=false

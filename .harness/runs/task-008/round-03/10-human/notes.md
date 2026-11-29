@@ -1,0 +1,1 @@
+User live check passed ('Yes, accept'): .docx with Cyrillic converts, signed, saved as <name>_signed.pdf, checked in Okular.

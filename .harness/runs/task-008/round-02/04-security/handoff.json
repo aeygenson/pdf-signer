@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "task_id": "task-008",
+  "round": 2,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "architect",
+  "summary": "The converter inherits network access despite the offline requirement.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-008.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/converter_find.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/process_group.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/convert_worker.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_convert.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_convert_libreoffice.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_convert_process.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_convert_ui.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-008/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-008/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/convert.py:136",
+      "description": "New in task 8. Design §3.8 and §5 require offline conversion, but the native runner inherits network access and the Flatpak branch does not revoke it. A diagnostic child created an IPv4 socket and shared the app's network namespace. An external document author could learn that a contract was opened if LibreOffice fetches a remote reference. No document-triggered request was tested. Specify and enforce the offline boundary for each launcher and verify it."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/convert.py:96",
+      "description": "New in task 8. The ZIP check also admits excluded Office formats. I generated a benign XLSX with LibreOffice, renamed it to DOCX, and observed its cell text in the resulting PDF. Restrict content detection to supported formats while keeping valid cross-suffix inputs. This is a scope and input-validation issue under PY-SEC-2."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/convert.py:22",
+      "description": "New in task 8. Very High macro security permits trusted-location macros. The fresh profile limits that exposure and no execution bypass was observed. The test checks only the configuration text. Use LibreOffice's explicit DisableMacrosExecution setting and verify that an inert macro marker is never written during conversion."
+    }
+  ]
+}

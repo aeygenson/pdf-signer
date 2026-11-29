@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-008",
+  "round": 3,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "done",
+  "summary": "User live check passed ('Yes, accept'): .docx with Cyrillic converts, signed, saved as <name>_signed.pdf, checked in Okular.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

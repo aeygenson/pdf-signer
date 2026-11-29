@@ -55,7 +55,13 @@ class SaveActions:
             name, _ = QFileDialog.getSaveFileName(
                 window,
                 tr("form.flatten" if flatten else "save.as").replace("&", ""),
-                str(default_save_name(document, "_flat" if flatten else "_signed")),
+                str(
+                    default_save_name(
+                        document,
+                        "_flat" if flatten else "_signed",
+                        edited=not window.undo_stack.isClean(),
+                    )
+                ),
                 tr("pdf_filter"),
                 options=QFileDialog.Option.DontUseNativeDialog,
             )
@@ -118,7 +124,7 @@ class SaveActions:
             save_pdf(
                 data,
                 target,
-                source=document.path,
+                source=document.path or document.converted_from,
                 expected_pages=document.page_count,
                 overwrite=overwrite,
                 decrypted=document.was_encrypted,

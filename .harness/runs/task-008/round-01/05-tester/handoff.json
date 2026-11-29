@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task_id": "task-008",
+  "round": 1,
+  "role": "tester",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Suite is green (388) but the extra format gate refuses valid mislabeled documents that LibreOffice converts.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/convert.py:85",
+      "description": "_matches_format (not in the design) checks content against the suffix only. An RTF named .doc, or an RTF/.doc named .docx, is refused with convert.failed although LibreOffice converts it. Repro: write '{\\rtf1\\ansi Hello world}' to 'a b.doc'; convert_to_pdf(path) raises ConvertError('convert.failed'); 'soffice --convert-to pdf' on the same file makes 'a b.pdf'. Right behaviour: accept any known signature (zip, OLE, RTF) for any convertible suffix, and add a test."
+    }
+  ]
+}

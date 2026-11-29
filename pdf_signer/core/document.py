@@ -49,6 +49,7 @@ class PdfDocument:
         ]
         self.order = tuple(range(len(self._geometry)))
         self.suggested_path: Path | None = None
+        self.converted_from: Path | None = None
         self.was_encrypted = document.xref_get_key(-1, "Encrypt")[0] != "null"
         self.forms = FormDocument(document)
 
@@ -78,6 +79,27 @@ class PdfDocument:
             raise
         if saved_file == SavedFile.read(path):
             opened.saved_file = saved_file
+        return opened
+
+    @classmethod
+    def from_converted(cls, data: bytes, source: Path) -> PdfDocument:
+        """Open converted bytes as an unsaved document alongside the source."""
+        try:
+            document = pymupdf.open(stream=data, filetype="pdf")
+        except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase) as error:
+            raise PdfOpenError("error.invalid") from error
+        try:
+            opened = cls(document)
+        except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase) as error:
+            document.close()
+            raise PdfOpenError("error.invalid") from error
+        except (
+            Exception
+        ):  # PY-ERR-2: Close the document before propagating the failure.
+            document.close()
+            raise
+        opened.converted_from = source.absolute()
+        opened.suggested_path = opened.converted_from.with_suffix(".pdf")
         return opened
 
     @property

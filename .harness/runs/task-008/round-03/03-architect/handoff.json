@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-008",
+  "round": 3,
+  "role": "architect",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Design updated with offline isolation with fallback, Writer-only ZIP check and disabled macros; confirm to send to developer.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-008.md",
+      "action": "modified"
+    }
+  ],
+  "issues": [],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The user already approved the three changes; the developer must implement them in one more round."
+  }
+}

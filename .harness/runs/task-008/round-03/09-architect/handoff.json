@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-008",
+  "round": 3,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Result matches the design; two medium hardening findings accepted as residual risk; user live check on KDE/Wayland still needed.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-008.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
