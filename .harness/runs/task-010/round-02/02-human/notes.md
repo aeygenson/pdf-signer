@@ -1,0 +1,1 @@
+The user accepted Q6 ('Yes, accept'): Word is not used for .doc/.rtf/.dot or for docx with external links/fields/updateFields/external template; those go to LibreOffice (or Pages on macOS). Do not toggle Word's UpdateLinksAtOpen. Architect: record it and hand off to the developer to continue the Steps.
