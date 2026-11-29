@@ -1,0 +1,1 @@
+The architect recorded the user's accepted Word guard decision ('Yes, accept'). Developer: implement the Word link-risk guard and its tests per the updated design and continue the Steps in order; each step ends green on Linux.
