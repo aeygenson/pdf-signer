@@ -36,12 +36,18 @@ def _check_element(name: str, attributes: dict[str, str]) -> None:
     local = name.rsplit(" ", 1)[-1]
     if local in _FIELD_ELEMENTS:
         raise _LinkRiskError("field")
-    if (
-        local == "Relationship"
-        and attributes.get("TargetMode") == "External"
-        and attributes.get("Type") not in _HYPERLINK_TYPES
-    ):
-        raise _LinkRiskError("external relationship")
+    if local == "altChunk":
+        raise _LinkRiskError("alternate content import")
+    if local == "Relationship":
+        relationship_type = attributes.get("Type", "")
+        # Word imports these targets, which can contain content beyond the XML scan.
+        if relationship_type.rsplit("/", 1)[-1].casefold() == "afchunk":
+            raise _LinkRiskError("alternate content relationship")
+        if (
+            attributes.get("TargetMode") == "External"
+            and relationship_type not in _HYPERLINK_TYPES
+        ):
+            raise _LinkRiskError("external relationship")
     if local.lower() == "oleobject" and any(
         key.rsplit(" ", 1)[-1].lower() == "type" and value.lower() == "link"
         for key, value in attributes.items()
