@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "task_id": "task-010",
+  "round": 2,
+  "role": "tester",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Word guard passes altChunk content (embedded docx, html, altChunk element) unscanned; 3 new tests fail.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_tester_word_guard_altchunk.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_word_guard.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/office/word_guard.py:100",
+      "description": "word_link_risk returns False for a docx using altChunk: an aFChunk relationship to an embedded .docx containing fields, to an .htm with a remote img src, or a <w:altChunk/> element. Word merges this content, so fields/remote links reach Word unscanned, against 'unknown means risk'. Repro: pytest tests/test_tester_word_guard_altchunk.py (3 failures). Right behaviour: treat aFChunk relationships/altChunk elements (and non-XML content parts such as embedded packages) as risk."
+    }
+  ]
+}
