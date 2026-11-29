@@ -49,7 +49,10 @@ on Linux, Windows and macOS (both CPUs), and uploads screenshots of the real pro
    ancestors. Paths used by the program (`~/Library/...`) are real directories; tests
    must use `tmp_path` (pytest resolves it) and never a raw `tempfile` path.
 
-## Decisions (answers to the open questions are proposals until the user accepts)
+## Decisions (all six accepted by the user on 2026-11-29; recorded in docs/design.md 3.8 and 3.9)
+
+Q6 (accepted): CI as proposed in section G (runner labels ubuntu-24.04, windows-2025, macos-15, macos-15-intel;
+PyObjC has cp314 universal2 wheels).
 
 | # | Decision | Where it matters |
 |---|---|---|
