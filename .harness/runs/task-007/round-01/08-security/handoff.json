@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 1,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "The build and 322 tests passed, but the flattened whiteout audit can miss private form values retained through PDF references.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".harness/runs/task-007/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-007/inbox/handoff.json",
+      "action": "created"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-007.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/forms_save.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/forms_read.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout_payloads.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/forms_save.py:87",
+      "description": "Flattening removes page widgets and the AcroForm entry, but retained form actions can keep removed field dictionaries reachable. The whiteout audit derives terms from drawn text and skips dictionary string checks when a covered field displays its value through vector outlines and yields no terms. A recipient can recover /V from a surviving field dictionary after a visually successful whiteout. Verify the saved object graph for covered field payloads or fail before replacement, per the round 1 human decision and PY-ERR-7. Static review finding."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/forms_read.py:207",
+      "description": "Widget loading happens when the generator advances, outside the per-widget exception handler. A PDF that triggers a loader error can interrupt highlight refresh or Tab navigation with a Qt callback error. Catch the narrow parsing errors around enumeration and use a documented fallback or translated report without logging document data. PY-ERR-3 and PY-ERR-6 apply."
+    }
+  ]
+}
