@@ -1,0 +1,5 @@
+The user chose to fix it ('Yes, fix'), fail-closed:
+- Extend the flattened-whiteout audit so it covers every object reachable from a covered widget and its field ancestors, including their appearance streams (/AP /N /R /D and every state sub-entry, plus their resources/XObjects), not only /V /DV /RV and value objects.
+- Before replacing the destination: if any such covered object is still reachable from the output (for example an appearance shared with a surviving non-widget annotation), either drop it from that surviving reference too or refuse the save with a translated error (ru+en). Nothing is written, the source is unchanged (PY-ERR-7). Prefer refusing over clever sanitizing if in doubt.
+- Add a regression test that reproduces the case: a covered text-field widget shares its vector (outlined-glyph) appearance stream with another annotation's /R or /D outside the whiteout. The flattened copy must either not contain that stream or be refused. Also add a test that the audit does not refuse a normal flattened whiteout.
+Everything else as designed.

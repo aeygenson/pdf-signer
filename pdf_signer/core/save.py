@@ -17,11 +17,16 @@ class SaveError(Exception):
         self.key = key
 
 
-def default_save_name(document: PdfDocument) -> Path:
+def default_save_name(document: PdfDocument, suffix: str = "_signed") -> Path:
     """Suggest an output path based on the source document."""
     if document.path is None:
-        return document.suggested_path or Path.home() / "document.pdf"
-    return document.path.with_name(f"{document.path.stem}_signed.pdf")
+        suggestion = document.suggested_path or Path.home() / "document.pdf"
+        return (
+            suggestion
+            if suffix == "_signed"
+            else suggestion.with_stem(suggestion.stem + suffix)
+        )
+    return document.path.with_name(f"{document.path.stem}{suffix}.pdf")
 
 
 def verify_pdf(path: Path, expected_pages: int) -> None:

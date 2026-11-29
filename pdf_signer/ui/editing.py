@@ -10,6 +10,8 @@ from pdf_signer.core.overlay import OverlayModel
 from pdf_signer.i18n import tr
 from pdf_signer.library.store import Library
 
+from .form_actions import FormActions
+from .form_layer import FormInteraction
 from .overlay_interaction import OverlayInteraction
 from .page_actions import PageActions
 from .save_actions import SaveActions
@@ -37,6 +39,8 @@ class Editing(QObject):
         window.pages.overlay = OverlayInteraction(
             window.pages, OverlayModel(window), stack, self.tools, self.library
         )
+        self.forms = window.pages.forms = FormInteraction(window, self._finish_overlay)
+        self.form_actions = FormActions(window, self.saving)
         self.signature_menu = SignatureMenu(
             window, self.library, window.pages.editing_overlay.signatures
         )
@@ -57,12 +61,20 @@ class Editing(QObject):
 
     def history(self, action: Callable[[], None]) -> None:
         """Finish the current text edit before applying an undo or redo."""
-        if self.window.pages.editing_overlay.finish_text(commit=True):
+        if self.finish_edits():
             action()
+
+    def _finish_overlay(self) -> bool:
+        return self.window.pages.editing_overlay.finish_text(commit=True)
+
+    def finish_edits(self) -> bool:
+        """Commit active overlay and form drafts."""
+        return self._finish_overlay() and self.forms.finish()
 
     def clear(self) -> None:
         """Discard drafts, overlays, and undo history for the current document."""
         self.window.pages.editing_overlay.finish_text(commit=False)
+        self.forms.finish(commit=False)
         self.window.pages.editing_overlay.model.clear()
         self.window.pages.editing_overlay.images.decoded.clear()
         self.tools.clear_tool()
@@ -93,4 +105,5 @@ class Editing(QObject):
         self.pages.retranslate()
         self.tools.retranslate()
         self.signature_menu.retranslate()
+        self.form_actions.retranslate()
         self.refresh()

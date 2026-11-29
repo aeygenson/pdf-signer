@@ -90,7 +90,7 @@ class PageActions:
     def rotate(self, delta: int) -> None:
         """Rotate the target pages through the undo stack."""
         window = self.window
-        if not window.pages.editing_overlay.finish_text(commit=True):
+        if not window.editing.finish_edits():
             return
         document = cast(PdfDocument, window.document)
         source = document.source_index(window.pages.current_page)
@@ -107,7 +107,7 @@ class PageActions:
     def delete(self) -> None:
         """Confirm and delete the target pages through the undo stack."""
         window = self.window
-        if not window.pages.editing_overlay.finish_text(commit=True):
+        if not window.editing.finish_edits():
             return
         targets = self.targets()
         document = cast(PdfDocument, window.document)

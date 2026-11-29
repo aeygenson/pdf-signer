@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 3,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "The user accepts the residual risk ('Accept risk'): on deleted-page saves (ordinary and flattened), a deleted widget's appearance stream that is independently referenced by a surviving annotation may remain in the output. Not a blocker for this task. The architect records it under Risks in docs/design/task-007.md as an accepted residual risk, with a possible later fix: one shared audit for removed widgets (whiteout and deleted pages) that includes the /AP subtree. No code change now.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

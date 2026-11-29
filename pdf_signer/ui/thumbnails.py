@@ -118,6 +118,13 @@ class ThumbnailModel(QAbstractListModel):
         if self.view.isVisible() and not self.timer.isActive():
             self.timer.start(0)
 
+    def invalidate(self, index: int) -> None:
+        """Drop one thumbnail while preserving the list selection."""
+        self.pixmaps.pop(index, None)
+        row = self.index(index)
+        self.dataChanged.emit(row, row, [PixmapRole])
+        self.schedule()
+
     def render_next(self) -> None:
         """Render one missing thumbnail in or near the viewport."""
         if not self.document or not self.view.isVisible():

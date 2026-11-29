@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Wrote design/task-007.md for AcroForm fill, save and flatten in 5 steps.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-007.md",
+      "action": "created"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/page_view.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

@@ -35,9 +35,7 @@ class SaveActions:
         """Save the current edits to the existing PDF after confirmation."""
         window = self.window
         document = window.document
-        if document is None or not window.pages.editing_overlay.finish_text(
-            commit=True
-        ):
+        if document is None or not window.editing.finish_edits():
             return False
         if document.path is None:
             return self.save_as()
@@ -47,19 +45,17 @@ class SaveActions:
             return False
         return self.write(document.path, overwrite=True)
 
-    def save_as(self) -> bool:
+    def save_as(self, *, flatten: bool = False) -> bool:
         """Prompt for and save to a new PDF path."""
         window = self.window
         document = window.document
-        if document is None or not window.pages.editing_overlay.finish_text(
-            commit=True
-        ):
+        if document is None or not window.editing.finish_edits():
             return False
         while True:
             name, _ = QFileDialog.getSaveFileName(
                 window,
-                tr("save.as").replace("&", ""),
-                str(default_save_name(document)),
+                tr("form.flatten" if flatten else "save.as").replace("&", ""),
+                str(default_save_name(document, "_flat" if flatten else "_signed")),
                 tr("pdf_filter"),
                 options=QFileDialog.Option.DontUseNativeDialog,
             )
@@ -71,7 +67,7 @@ class SaveActions:
                 if target.exists() and not self.confirm_overwrite(target.name):
                     continue
             try:
-                return self.write(target, overwrite=False)
+                return self.write(target, overwrite=False, flatten=flatten)
             except SaveError as error:
                 window._open_error(error.key)
 
@@ -95,15 +91,19 @@ class SaveActions:
             == Button.Yes
         )
 
-    def write(self, target: Path, *, overwrite: bool) -> bool:
+    def write(self, target: Path, *, overwrite: bool, flatten: bool = False) -> bool:
         """Bake and save the edits, then reopen the saved PDF."""
         window = self.window
         document = cast(PdfDocument, window.document)
+        if document.forms.signed_count() and not self.confirm(
+            tr("form.sig_flatten_warning" if flatten else "form.sig_warning")
+        ):
+            return False
         try:
             model = window.pages.editing_overlay.model
             items = tuple(model.items())
             try:
-                data = bake(document, items, images=model.images)
+                data = bake(document, items, images=model.images, flatten=flatten)
             except WhiteoutFallback as fallback:
                 pages = ", ".join(str(index + 1) for index in sorted(fallback.pages))
                 if not self.confirm(tr("save.whiteout_fallback", pages=pages)):
@@ -113,6 +113,7 @@ class SaveActions:
                     items,
                     raster_pages=frozenset(fallback.pages),
                     images=model.images,
+                    flatten=flatten,
                 )
             save_pdf(
                 data,
@@ -142,7 +143,7 @@ class SaveActions:
     def confirm_discard(self) -> bool:
         """Confirm that unsaved edits may be discarded."""
         window = self.window
-        if not window.pages.editing_overlay.finish_text(commit=True):
+        if not window.editing.finish_edits():
             return False
         if window.undo_stack.isClean():
             return True

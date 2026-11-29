@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 2,
+  "role": "security",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "All 327 tests pass, and the repeated flattened-whiteout privacy issue needs a decision because covered appearance streams can still remain reachable.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".harness/runs/task-007/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-007/inbox/handoff.json",
+      "action": "created"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-007.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/forms_audit.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout_payloads.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_forms_save.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_forms_tester.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/forms_audit.py:44",
+      "description": "The audit omits covered widget appearance streams. A source PDF can share a vector-only widget appearance with an inactive rollover appearance on a surviving non-widget annotation. The remaining annotation can keep the stream reachable after flattening and redaction. Outlined glyphs supply no search terms and the existing audit skips streams classified as remaining annotation appearances. A recipient could recover the covered value by rendering the retained stream. Verify that covered appearance payloads are removed or sanitized, or fail before replacement (PY-ERR-7). Static finding with the same root cause as the round 1 rejection."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "If the user requires the privacy guarantee, the flatten audit needs to cover surviving appearance payloads as well as field dictionaries."
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 3,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Fixed opening destinations that retained deleted pages and verified serialized form saves before atomic replacement.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/forms_audit.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/forms_save.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_forms_page_selection.py",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-007/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-007/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

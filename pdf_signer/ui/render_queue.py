@@ -55,6 +55,16 @@ class RenderQueue(QObject):
         if not self.timer.isActive():
             self.timer.start(0)
 
+    def invalidate(self, index: int) -> None:
+        """Drop one page raster and queue a replacement."""
+        entry = self.cache.pop(index, None)
+        if entry is not None:
+            self.bytes -= entry[2]
+        self.completed.discard(index)
+        self.failed.discard(index)
+        self.view.pages[index].update()
+        self.schedule()
+
     def preview(self, index: int) -> tuple[QPixmap, QRectF] | None:
         """Return the cached pixmap and its target rectangle, if present."""
         entry = self.cache.get(index)

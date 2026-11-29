@@ -1,0 +1,5 @@
+The user accepted all three recommendations ('Yes, all three'):
+1. Ordinary Save/Save as (and Share's save-first) fails atomically, with a new translated error (ru+en), when the whiteout raster fallback would remove widgets from a page. The message points to File -> 'Save flattened copy as...'. Nothing is written, the source is unchanged. Flattened copy keeps working with whiteout over fields; covered values must not be recoverable. Add tests: text field + separate /Sig widget + whiteout over the text field -> ordinary save raises the new error and writes nothing; the flattened copy succeeds with no recoverable covered value.
+2. Radio edits record the old and new selected widget xrefs (not only the state name). /V keeps its existing name. Exactly one /AS is on after a change; undo restores the exact previous widget. Test with two kids sharing the on-state 'Yes'.
+3. Before bake in flatten, suppress /NoView (and Hidden) widgets on the output copy. Pixel regression test: a /NoView field stays invisible after flatten.
+Continue with steps 2-5 as designed, including the thumbnail refresh.
