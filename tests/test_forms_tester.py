@@ -102,3 +102,28 @@ def test_flattened_whiteout_leaves_no_cyrillic_value(
         assert not any(
             marker in saved.xref_object(x) for x in range(1, saved.xref_length())
         )
+
+
+def test_flatten_drops_appearance_shared_with_other_widget(tmp_path: Path) -> None:
+    source = tmp_path / "form.pdf"
+    build_form_pdf(source)
+    original = source.read_bytes()
+    with pymupdf.open(source) as pdf:
+        document = PdfDocument(pdf)
+        fields = document.forms.fields(0)
+        covered, other = fields[0], fields[1]
+        document.forms.apply([FieldChange(covered.field_xref, "", "Secret")])
+        kind, appearance = pdf.xref_get_key(covered.xref, "AP/N")
+        assert kind == "xref"
+        pdf.update_stream(int(appearance.split()[0]), b"0 g 5 5 10 10 re f")
+        pdf.xref_set_key(other.xref, "AP/D", appearance)
+        whiteout = OverlayItem(1, Kind.WHITEOUT, 0, covered.rect)
+        data = bake(document, [whiteout], flatten=True)
+    with pymupdf.open("pdf", data) as saved:
+        assert not list(saved[0].widgets())
+        assert not any(
+            "5 5 10 10 re" in (saved.xref_stream(x) or b"").decode("latin-1")
+            for x in range(1, saved.xref_length())
+            if saved.xref_is_stream(x)
+        )
+    assert source.read_bytes() == original
