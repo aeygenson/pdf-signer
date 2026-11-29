@@ -1,13 +1,17 @@
-"""Reveal local files and prepare attachments for WhatsApp Web."""
+"""Reveal local files and prepare attachments for web targets."""
 
 import logging
 from pathlib import Path
+from typing import Final
 
 from .linux_env import LinuxEnv
 from .model import ShareResult
 from .runner import LaunchStatus
 
 _log = logging.getLogger(__name__)
+
+WHATSAPP_URL: Final = "https://web.whatsapp.com/"
+EVERNOTE_URL: Final = "https://www.evernote.com/client/web"
 
 
 def show_in_folder(env: LinuxEnv, path: Path) -> ShareResult:
@@ -38,10 +42,22 @@ def show_in_folder(env: LinuxEnv, path: Path) -> ShareResult:
     return ShareResult(ok=False, error_key="share.error.failed")
 
 
-def whatsapp_web(env: LinuxEnv, path: Path) -> ShareResult:
-    """Open WhatsApp Web and prepare the local file for the user to attach."""
-    if env.launch(["xdg-open", "https://web.whatsapp.com/"]) != LaunchStatus.STARTED:
+def web_target(
+    env: LinuxEnv, path: Path, url: str, hint_key: str, name: str
+) -> ShareResult:
+    """Open the web target and request a clipboard copy of the revealed file."""
+    if env.launch(["xdg-open", url]) != LaunchStatus.STARTED:
         return ShareResult(ok=False, error_key="share.error.failed")
     if not show_in_folder(env, path).ok:
-        _log.debug("Could not reveal file for WhatsApp Web")
-    return ShareResult(ok=True, copy_file=True, notice_key="share.hint.whatsapp")
+        _log.debug("Could not reveal file for %s", name)
+    return ShareResult(ok=True, copy_file=True, notice_key=hint_key)
+
+
+def whatsapp_web(env: LinuxEnv, path: Path) -> ShareResult:
+    """Open WhatsApp Web and prepare the local file for the user to attach."""
+    return web_target(env, path, WHATSAPP_URL, "share.hint.whatsapp", "WhatsApp Web")
+
+
+def evernote_web(env: LinuxEnv, path: Path) -> ShareResult:
+    """Open Evernote Web and prepare the local file for the user to attach."""
+    return web_target(env, path, EVERNOTE_URL, "share.hint.evernote", "Evernote Web")

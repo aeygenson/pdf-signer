@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pymupdf
 import pytest
@@ -16,7 +17,9 @@ from pdf_signer.core.share import (
     ShareTarget,
     TargetId,
 )
-from pdf_signer.core.share.runner import LaunchStatus, launch
+from pdf_signer.core.share.linux import LinuxBackend
+from pdf_signer.core.share.linux_env import LinuxEnv
+from pdf_signer.core.share.runner import LaunchStatus, launch, run
 from pdf_signer.i18n import tr
 from pdf_signer.settings import Settings
 from pdf_signer.ui.main_window import MainWindow
@@ -124,6 +127,32 @@ def _choose_save_button(key: str) -> None:
                 button.click()
                 return
         dialog.reject()
+
+
+def test_evernote_copies_file_and_shows_hint_even_when_reveal_fails(
+    window: MainWindow, qtbot: QtBot, tmp_path: Path
+) -> None:
+    path = tmp_path / "Резюме '2026'.pdf"
+    with pymupdf.open() as pdf:
+        pdf.new_page()
+        pdf.save(path)
+    assert window.open_pdf(path)
+    launcher = Mock(side_effect=[LaunchStatus.STARTED, LaunchStatus.FAILED])
+    programs = {"xdg-open": "/usr/bin/xdg-open"}
+    env = LinuxEnv(programs.get, run, launcher, (), tmp_path)
+    window.editing.sharing.service = ShareService(LinuxBackend(env))
+
+    menu = _open_menu(window, qtbot)
+    hint = tr("share.hint.evernote")
+    target = _find(menu, "share.evernote_web")
+    assert target.toolTip() == hint
+    clipboard = QApplication.clipboard()
+    try:
+        _pick(menu, target, qtbot)
+        qtbot.waitUntil(lambda: window.statusBar().currentMessage() == hint)
+        assert [url.toLocalFile() for url in clipboard.mimeData().urls()] == [str(path)]
+    finally:
+        clipboard.clear()
 
 
 def test_unsaved_share_cancel_and_save_as_use_the_actual_saved_path(

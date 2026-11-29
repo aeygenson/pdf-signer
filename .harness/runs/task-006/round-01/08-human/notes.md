@@ -1,0 +1,1 @@
+User live check passed ('Yes, accept'): Share -> Evernote (web) works.

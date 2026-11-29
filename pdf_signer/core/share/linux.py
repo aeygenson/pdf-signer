@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from .linux_env import LinuxEnv, system_env
-from .linux_files import show_in_folder, whatsapp_web
+from .linux_files import evernote_web, show_in_folder, whatsapp_web
 from .linux_mail import MailHandler, default_mail, launch_mail
 from .linux_phone import phone_choices, send_to_phone
 from .linux_telegram import telegram_command, telegram_prefix
@@ -30,6 +30,7 @@ class LinuxBackend:
         self._telegram = telegram_prefix(env)
         phones = phone_choices(env)
         self._phones = tuple(phone.id for phone in phones)
+        web_available = bool(env.which("xdg-open"))
         return [
             ShareTarget(TargetId.MAIL, "share.mail", available=self._mail is not None),
             ShareTarget(
@@ -38,8 +39,14 @@ class LinuxBackend:
             ShareTarget(
                 TargetId.WHATSAPP_WEB,
                 "share.whatsapp_web",
-                available=bool(env.which("xdg-open")),
+                available=web_available,
                 hint_key="share.hint.whatsapp",
+            ),
+            ShareTarget(
+                TargetId.EVERNOTE_WEB,
+                "share.evernote_web",
+                available=web_available,
+                hint_key="share.hint.evernote",
             ),
             ShareTarget(
                 TargetId.PHONE, "share.phone", available=bool(phones), choices=phones
@@ -61,6 +68,8 @@ class LinuxBackend:
             return show_in_folder(env, path)
         if target_id == TargetId.WHATSAPP_WEB:
             return whatsapp_web(env, path)
+        if target_id == TargetId.EVERNOTE_WEB:
+            return evernote_web(env, path)
         if target_id == TargetId.PHONE:
             device = choice or next(iter(self._phones), None)
             if device in self._phones and device is not None:
