@@ -66,7 +66,7 @@ def _fake(mode: str, tmp_path: Path, fixture: Path) -> tuple[Converter, Path]:
 
 def _office_container(source: Path) -> bytes:
     with ZipFile(source, "w") as archive:
-        archive.writestr("contents", "Private document")
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
     return source.read_bytes()
 
 
@@ -77,7 +77,9 @@ def test_conversion_passes_exact_arguments_and_keeps_source_private(
     workspace: Path,
     pdf_factory: PdfFactory,
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(convert, "network_namespace_launcher", lambda: None)
     source_dir = tmp_path / "source"
     source_dir.mkdir()
     source = source_dir / "-Договор 'одинарные' и \"двойные\".docx"
@@ -107,12 +109,17 @@ def test_conversion_passes_exact_arguments_and_keeps_source_private(
         str(job / "in" / source.name),
     ]
     assert 'oor:name="MacroSecurityLevel" oor:op="fuse"><value>3' in result["profile"]
+    assert (
+        'oor:name="DisableMacrosExecution" oor:op="fuse"><value>true'
+        in result["profile"]
+    )
     assert bytes.fromhex(result["source"]) == original
     assert source.read_bytes() == original
     assert source.stat().st_mtime_ns == before.st_mtime_ns
     assert list(source_dir.iterdir()) == [source]
     assert not list(workspace.iterdir())
     assert [record.getMessage() for record in caplog.records] == [
+        "Conversion mode for .docx: links-disabled",
         "Conversion of .docx finished: done",
     ]
 
@@ -170,6 +177,47 @@ def test_directory_input_is_rejected_before_launch(
 
 
 @pytest.mark.parametrize(
+    ("member", "payload"),
+    [
+        (
+            "[Content_Types].xml",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+        ),
+        (
+            "[Content_Types].xml",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
+        ),
+        ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+        ("ordinary.txt", "Private document"),
+        ("[Content_Types].xml", ""),
+        ("corrupt", ""),
+    ],
+)
+def test_invalid_zip_never_starts_converter(
+    member: str,
+    payload: str,
+    tmp_path: Path,
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = tmp_path / "renamed.docx"
+    with ZipFile(source, "w") as archive:
+        if member == "[Content_Types].xml" and payload:
+            payload = (
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                f'<Override PartName="/document.xml" ContentType="{payload}"/></Types>'
+            )
+            archive.writestr("document.xml", "document")
+        archive.writestr(member, payload)
+    if member == "corrupt":
+        source.write_bytes(source.read_bytes()[:32])
+    monkeypatch.setattr(convert, "run_tree", pytest.fail)
+    with pytest.raises(ConvertError, match=r"^convert\.failed$"):
+        convert_to_pdf(source, converter=Converter(sys.executable))
+    assert not list(workspace.iterdir())
+
+
+@pytest.mark.parametrize(
     ("programs", "snap_found", "expected"),
     [
         (
@@ -217,6 +265,7 @@ def test_converter_flatpak_grants_workspace_and_other_platforms_skip_lookup(
         "/test/flatpak",
         "run",
         "--command=soffice",
+        "--unshare=network",
         f"--filesystem={tmp_path}",
         app,
         "--headless",

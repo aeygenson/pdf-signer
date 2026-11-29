@@ -3,23 +3,34 @@
 import logging
 import shutil
 import stat
+from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
-from typing import Final
-from zipfile import is_zipfile
+from typing import Final, Literal
 
 import pymupdf
 
+from .convert_archive import is_writer_archive
 from .converter_find import Converter, find_converter
-from .share.runner import TreeOutcome, run_tree
+from .share.runner import TreeOutcome, run, run_tree
 
 CONVERTIBLE_SUFFIXES: Final = frozenset({".docx", ".doc", ".odt", ".rtf"})
 CONVERT_TIMEOUT: Final = 120.0
+_IsolationMode = Literal["isolated", "links-disabled"]
+_UNSHARE_OPTIONS: Final = ("--net", "--map-root-user")
 _PROFILE_SETTINGS: Final = """<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry">
  <item oor:path="/org.openoffice.Office.Common/Security/Scripting">
   <prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>
+  <prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop>
+  <prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop>
+  <prop oor:name="DisableOLEAutomation" oor:op="fuse"><value>true</value></prop>
+ </item>
+ <item oor:path="/org.openoffice.Office.Writer/Content/Update">
+  <prop oor:name="Link" oor:op="fuse"><value>2</value></prop>
+  <prop oor:name="Field" oor:op="fuse"><value>false</value></prop>
+  <prop oor:name="Chart" oor:op="fuse"><value>false</value></prop>
  </item>
 </oor:items>
 """
@@ -73,6 +84,26 @@ def build_argv(
     )
 
 
+@cache
+def network_namespace_launcher() -> str | None:
+    """Return the native isolation launcher after a bounded capability probe."""
+    unshare = shutil.which("unshare")
+    if unshare and run([unshare, *_UNSHARE_OPTIONS, "true"], timeout=1).returncode == 0:
+        return unshare
+    return None
+
+
+def isolate_argv(
+    converter: Converter, argv: list[str]
+) -> tuple[list[str], _IsolationMode]:
+    """Return the command and the isolation mode applied to it."""
+    if converter.kind == "flatpak":
+        return argv, "isolated"
+    if converter.kind == "native" and (unshare := network_namespace_launcher()):
+        return [unshare, *_UNSHARE_OPTIONS, *argv], "isolated"
+    return argv, "links-disabled"
+
+
 def _copy_source(source: Path, target: Path) -> None:
     try:
         source_stat = source.stat()
@@ -93,7 +124,7 @@ def _has_office_format(source: Path) -> bool:
     return (
         header.startswith(_WORD_PREFIXES)
         or header.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(rb"{\rtf")
-        or is_zipfile(source)
+        or is_writer_archive(source)
     )
 
 
@@ -133,9 +164,9 @@ def _convert(
     if not is_convertible(copied) or not _has_office_format(copied):
         raise ConvertError("convert.failed")
     (user / "registrymodifications.xcu").write_text(_PROFILE_SETTINGS, encoding="utf-8")
-    result = run_tree(
-        build_argv(converter, profile, outdir, copied), timeout=timeout, cancel=cancel
-    )
+    argv, mode = isolate_argv(converter, build_argv(converter, profile, outdir, copied))
+    log.info("Conversion mode for %s: %s", source.suffix.lower(), mode)
+    result = run_tree(argv, timeout=timeout, cancel=cancel)
     if result.outcome == TreeOutcome.CANCELLED:
         raise ConvertCancelled
     if result.outcome == TreeOutcome.TIMEOUT:

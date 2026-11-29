@@ -26,6 +26,7 @@ class Converter:
             return [
                 self.program,
                 *self.prefix,
+                "--unshare=network",
                 f"--filesystem={workdir}",
                 _FLATPAK_APP,
                 *args,
