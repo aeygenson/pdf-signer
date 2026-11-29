@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Flattened whiteouts refuse saves that retain covered form objects, and all 331 tests pass.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/forms_audit.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_forms_save.py",
+      "action": "modified"
+    },
+    {
+      "path": ".harness/runs/task-007/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-007/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

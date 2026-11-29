@@ -14,6 +14,47 @@ from pdf_signer.core.save import SaveError
 from pdf_signer.core.whiteout import WhiteoutFallback
 
 
+@pytest.mark.parametrize("state", ["R", "D", "nested", None])
+def test_flattened_whiteout_audits_vector_appearance(
+    tmp_path: Path, state: str | None
+) -> None:
+    source = tmp_path / "form.pdf"
+    build_form_pdf(source)
+    original = source.read_bytes()
+    with pymupdf.open(source) as pdf:
+        page = pdf[0]
+        annotation = page.add_rect_annot(pymupdf.Rect(10, 10, 30, 30))
+        document = PdfDocument(pdf)
+        field = document.forms.fields(0)[0]
+        document.forms.apply([FieldChange(field.field_xref, "", "L")])
+        kind, appearance = pdf.xref_get_key(field.xref, "AP/N")
+        assert kind == "xref"
+        appearance_xref = int(appearance.split()[0])
+        pdf.update_stream(
+            appearance_xref,
+            b"0 g 5 5 m 5 18 l 8 18 l 8 8 l 15 8 l 15 5 l h f",
+        )
+        if state == "nested":
+            leaf = pdf.get_new_xref()
+            pdf.update_object(leaf, pdf.xref_object(appearance_xref))
+            pdf.update_stream(leaf, b"0 g 2 2 4 9 re f")
+            pdf.xref_set_key(
+                appearance_xref, "Resources/XObject", f"<< /Leaf {leaf} 0 R >>"
+            )
+            appearance = f"{leaf} 0 R"
+            state = "R"
+        whiteout = OverlayItem(1, Kind.WHITEOUT, 0, field.rect)
+        if state is None:
+            with pymupdf.open("pdf", bake(document, [whiteout], flatten=True)) as flat:
+                assert not list(flat[0].widgets())
+                assert flat.xref_object(appearance_xref) in ("", "null")
+        else:
+            pdf.xref_set_key(annotation.xref, f"AP/{state}", appearance)
+            with pytest.raises(SaveError, match=r"save\.retained_content"):
+                bake(document, [whiteout], flatten=True)
+    assert source.read_bytes() == original
+
+
 def _signed(document: pymupdf.Document, field: int) -> None:
     document.xref_set_key(
         field,
