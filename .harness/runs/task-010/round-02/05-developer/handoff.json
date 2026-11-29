@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "task_id": "task-010",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Implemented the approved Word link-risk scanner and Step 2 process runner.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/office/__init__.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/process_group.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/process_windows.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_runner.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_word_guard.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

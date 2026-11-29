@@ -24,6 +24,7 @@ class TreeResult:
 
     outcome: TreeOutcome
     returncode: int | None
+    output: str = ""
 
 
 def kill_and_reap(process: Popen[bytes]) -> None:

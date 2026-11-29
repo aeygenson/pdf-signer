@@ -1,18 +1,27 @@
 """Run desktop helpers and detach GUI launchers from the application."""
 
 import subprocess
-import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from contextlib import nullcontext
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from tempfile import TemporaryFile
 from threading import Event, Thread
 from time import monotonic
 from typing import Final
 
+from pdf_signer.core.platform import HostOs, current_os
+
 from .process_group import TreeOutcome as TreeOutcome
 from .process_group import TreeResult as TreeResult
 from .process_group import kill_and_reap
+from .process_windows import (
+    CREATE_NEW_PROCESS_GROUP,
+    CREATE_NO_WINDOW,
+    DETACHED_PROCESS,
+    WindowsJob,
+    taskkill,
+)
 
 _OUTPUT_LIMIT: Final = 64 * 1024
 
@@ -23,28 +32,51 @@ def run_tree(
     timeout: float,
     cancel: Event | None = None,
     env: Mapping[str, str] | None = None,
+    capture: bool = False,
 ) -> TreeResult:
-    """Run a helper in its own POSIX session and kill remaining group members."""
+    """Run a bounded helper and kill its remaining descendants."""
     cancelled = cancel if cancel is not None else Event()
     if cancelled.is_set():
         return TreeResult(TreeOutcome.CANCELLED, None)
-    if sys.platform == "win32":
-        return TreeResult(TreeOutcome.FAILED, None)
     try:
-        process = subprocess.Popen(  # noqa: S603  # PY-SEC-2: Caller supplies argv without a shell.
-            list(argv),
-            shell=False,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            close_fds=True,
-            start_new_session=True,
-            env=env,
-        )
-    except OSError, ValueError:
+        with TemporaryFile() if capture else nullcontext() as output:
+            descriptor = output.fileno() if output is not None else subprocess.DEVNULL
+            result = _run_tree(argv, timeout, cancelled, env, descriptor)
+            if output is not None:
+                output.seek(0)
+                result = replace(
+                    result,
+                    output=output.read(_OUTPUT_LIMIT).decode("utf-8", errors="replace"),
+                )
+            return result
+    except OSError, ValueError, subprocess.TimeoutExpired:
         return TreeResult(TreeOutcome.FAILED, None)
+
+
+def _run_tree(
+    argv: Sequence[str],
+    timeout: float,
+    cancelled: Event,
+    env: Mapping[str, str] | None,
+    stdout: int,
+) -> TreeResult:
+    windows = current_os() is HostOs.WINDOWS
+    process = subprocess.Popen(  # noqa: S603  # PY-SEC-2: Caller supplies argv without a shell.
+        list(argv),
+        shell=False,
+        stdin=subprocess.DEVNULL,
+        stdout=stdout,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
+        start_new_session=not windows,
+        creationflags=CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW if windows else 0,
+        env=env,
+    )
     deadline = monotonic() + timeout
+    job = None
     try:
+        if windows:
+            job = WindowsJob(process.pid)
         while not cancelled.is_set():
             if (code := process.poll()) is not None:
                 return TreeResult(TreeOutcome.DONE, code)
@@ -53,7 +85,21 @@ def run_tree(
             cancelled.wait(min(remaining, 0.05))
         return TreeResult(TreeOutcome.CANCELLED, None)
     finally:
-        kill_and_reap(process)
+        if windows:
+            _kill_windows(process, job)
+        else:
+            kill_and_reap(process)
+
+
+def _kill_windows(process: subprocess.Popen[bytes], job: WindowsJob | None) -> None:
+    try:
+        if job is not None:
+            job.terminate()
+        if process.poll() is None:
+            taskkill(process.pid)
+            process.kill()
+    finally:
+        process.wait(timeout=5)
 
 
 class LaunchStatus(StrEnum):
@@ -82,6 +128,7 @@ def run(argv: Sequence[str], *, timeout: float = 2.0) -> RunResult:
                 stdin=subprocess.DEVNULL,
                 stdout=output,
                 stderr=subprocess.DEVNULL,
+                creationflags=CREATE_NO_WINDOW if current_os() is HostOs.WINDOWS else 0,
             ) as process:
                 try:
                     code = process.wait(timeout=timeout)
@@ -96,9 +143,14 @@ def run(argv: Sequence[str], *, timeout: float = 2.0) -> RunResult:
 
 
 def launch(
-    argv: Sequence[str], *, grace: float = 2.0, env: Mapping[str, str] | None = None
+    argv: Sequence[str],
+    *,
+    grace: float = 2.0,
+    env: Mapping[str, str] | None = None,
+    ignore_exit_code: bool = False,
 ) -> LaunchStatus:
     """Detect immediate failure and leave long-running GUI processes alive."""
+    windows = current_os() is HostOs.WINDOWS
     try:
         process = subprocess.Popen(  # noqa: S603  # PY-SEC-2: Backend supplies an argument list without a shell.
             list(argv),
@@ -107,13 +159,17 @@ def launch(
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             close_fds=True,
-            start_new_session=True,
+            start_new_session=not windows,
+            creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP if windows else 0,
             env=env,
         )
     except FileNotFoundError:
         return LaunchStatus.NOT_FOUND
     except OSError, ValueError:
         return LaunchStatus.FAILED
+    if ignore_exit_code:
+        Thread(target=process.wait, daemon=True).start()
+        return LaunchStatus.STARTED
     try:
         code = process.wait(timeout=grace)
     except subprocess.TimeoutExpired:
