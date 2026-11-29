@@ -61,7 +61,8 @@ Added by later tasks (new files only):
 | 3 signature library | Full list and interfaces in `docs/design/task-003.md`: `library/{model,store,hand_fonts,imaging,render_typed,scan_source,from_scan}.py`, `core/bake_image.py`, `ui/{signature_menu,signature_paint,signature_tool,library_dialog,library_people,typed_dialog,scan_dialog,scan_view,scan_preview}.py`, handwriting fonts in `resources/fonts/handwriting/` | `paths.library_dir()`, i18n, overlay items, bake. Hotkeys are stored per item in `library.json` (not in `settings`) |
 | 7 forms (planned as task 4) | Full list and interfaces in `docs/design/task-007.md`: `core/forms*.py`, `core/forms_undo.py`, `ui/form_{actions,layer,editors}.py`. Values go into the live document by an xref-level writer (no MuPDF field API, no JS); fonts: standard-14 field font if it can show the text, else bundled DejaVu embedded and set in `/DA` and `/DR`; flatten and orphan-field pruning run in `bake` right after `select`, before overlays | `PageView` form layer (z 10), `bake` pipeline, `SaveActions`, undo stack |
 | 5 Word/LibreOffice | `core/convert.py`, `ui/conversion_dialog.py` | Open the temporary conversion result as a pathless `PdfDocument` via `MainWindow.set_document()`. Retain the original path in the conversion workflow for the proposed save name. |
-| 6 Windows + macOS | per-OS branches in `paths.py`, `core/platform.py` (LibreOffice lookup, open-with), `packaging/windows/`, `packaging/macos/`, CI workflow for Linux, Windows, macOS (Intel and Apple Silicon) | `paths.*` as the only place that knows OS directories |
+| 10a Windows + macOS code | Full list in `docs/design/task-010.md`: per-OS branches in `paths.py`, `core/platform.py`, `core/office/`, `core/share/{windows,macos}*.py`, `ui/open_events.py`, CI workflow for Linux, Windows, macOS (Intel and Apple Silicon) | `paths.*` as the only place that knows OS directories |
+| 10b installers | `packaging/windows/`, `packaging/macos/`, file association, build in CI | — |
 | 7 acceptance | Full design §9 acceptance pass on all three systems | Existing viewer and editing entry points |
 
 New keys go into the existing `strings/*.py`; new settings fields get defaults in
@@ -338,8 +339,10 @@ example `ui/page_view.py` → `page_view.py` + `page_item.py` + `render_queue.py
 never raise the limit. Small, readable functions.
 
 **Cross-platform from the start (user requirement, design.md 8а; built in task 6).**
-Code outside `paths.py`, `core/platform.py`, `core/share/` (per-OS share backends behind
-one `ShareBackend` interface, task 5) and `packaging/` must not assume Linux:
+Code outside `paths.py`, `core/platform.py`, `core/office/` (per-OS converters behind one
+`OfficeConverter` interface, task 10a), `core/share/` (per-OS share backends behind
+one `ShareBackend` interface, task 5) and `packaging/` must not assume Linux
+(details: `docs/design/task-010.md`):
 no hard-coded `~/.config` / `~/.local` paths, no `/` path joins by string (use
 `pathlib`), no shell commands, no POSIX-only calls without a fallback. Permission
 bits (0700/0600) are applied on POSIX and skipped silently on Windows. Task 6 adds
