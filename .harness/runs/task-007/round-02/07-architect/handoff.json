@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Flattened-whiteout fail-closed audit matches the design and the human decision.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/forms_audit.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
