@@ -1,0 +1,1 @@
+The user accepted the live check ('Yes, accept'). The low Security note (menu row icon after a theme switch while a menu is open) is accepted as residual.
