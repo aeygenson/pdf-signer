@@ -1,0 +1,1 @@
+User live check passed ('Yes, accept'): fields, Tab, undo, save in Firefox/Okular and flattened copy work.

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 3,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "done",
+  "summary": "User live check passed ('Yes, accept'): fields, Tab, undo, save in Firefox/Okular and flattened copy work.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
