@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-009",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Added the design addendum: separate toolbar and menu icon colour paths, with tests for hover and highlight.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-009.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/icons.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

@@ -176,6 +176,47 @@ already show them). Menu items share the action's icon automatically, so no per-
 
 No other strings (tooltips reuse existing action texts).
 
+### 9. Addendum (user decision, round 1): hover colour, toolbar vs menu
+Problem: Qt paints a hovered toolbar button and a highlighted menu row both with
+`QIcon.Mode.Active`, so the mode alone cannot tell them apart. With `Active` → `selected`
+(current `ui/icons.py:94`) a hovered toolbar icon turns white on a light button. The user
+decided: toolbar hover keeps the normal foreground colour; only a highlighted menu row
+uses the highlighted foreground (white on blue).
+
+Mechanism: two colour sets, one per path.
+- `SvgIconEngine` gets a parameter `menu: bool = False` (kept by `clone()`).
+  `_color(mode)`: `Disabled` → disabled; `Selected` → selected; `Active` → selected only
+  when `menu` is true, otherwise normal; anything else → normal. `make_icon(key, colors,
+  menu=False)` passes it through. The default (`menu=False`) is the toolbar icon and is
+  what `ToolbarStyle.refresh()` assigns to every action, as today.
+- `ToolbarStyle` makes menu rows follow the highlight: for every `QMenu` reachable from
+  `window.menuBar()` (recursively through submenus, and the Signature button menu if it
+  holds icon actions), connect `QMenu.hovered(action)` once. On `hovered(action)`: restore
+  the previously hovered action to its toolbar icon, then, if the action has a key in
+  `window.actions` (reverse lookup), set `make_icon(key, colors, menu=True)` on it.
+  On `QMenu.aboutToHide`: restore the last hovered action. `refresh()` also resets this
+  state (all actions get toolbar icons again). While a menu is open no toolbar button is
+  hovered, so the temporary menu icon is never seen on the toolbar (in `Normal` mode both
+  engines give the normal colour).
+- Disabled actions: unchanged (`disabled` colour in both sets).
+- Fallback if `hovered` is unreliable on some Qt build: the developer may instead use a
+  per-menu `QProxyStyle` that draws the icon itself; the tests below must still pass.
+  Anything else (changing the palette, second action objects) is not allowed.
+
+Tests (add to `tests/test_icons.py`, no `show()` of the main window needed):
+a. Engine, light palette: `make_icon(key, colors)` pixmap in `Mode.Active` has the same
+   pixels as in `Mode.Normal` (dark, mean luminance < 128); `Mode.Selected` is the
+   `selected` colour.
+b. Engine, `menu=True`: `Mode.Active` pixmap equals the `selected` colour pixmap (opaque
+   pixels are the `HighlightedText` colour), and differs from `Mode.Normal`.
+c. Toolbar hover: with theme light, grab/render `action.icon()` as a toolbar button would
+   (`pixmap(24, 24, QIcon.Mode.Active)`): opaque pixels dark. Also, after
+   `toolbar_style.refresh()`, no action's icon is a menu icon.
+d. Menu highlight: build the File menu, emit `menu.hovered` with an action (or
+   `QTest` mouse move over the row); that action's icon in `Mode.Active` is the highlighted
+   colour; emit `aboutToHide` (or hover another action): it is back to the toolbar icon
+   (Active pixels dark again).
+
 ## Interfaces (summary)
 - `Settings.toolbar_style: str` ∈ {`"icons"`,`"icons_text"`,`"text"`}, default `"icons"`.
 - `ui.icons`: `ICON_FILES`, `ICON_DIR`, `load_svg`, `IconColors`, `SvgIconEngine`, `make_icon`.
