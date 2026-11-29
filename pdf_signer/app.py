@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QLocale, QTimer
+from PySide6.QtCore import QLocale, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
 from .i18n import set_language
@@ -14,6 +14,7 @@ from .ui.main_window import MainWindow
 
 def main() -> int:
     """Initialize the desktop app and return the Qt event loop exit code."""
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontShowIconsInMenus, on=False)
     app = QApplication(sys.argv[:1])
     app.setApplicationName("pdf-signer")
     app.setDesktopFileName("pdf-signer")

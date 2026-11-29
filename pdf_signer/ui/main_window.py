@@ -48,6 +48,7 @@ from .thumbnail_layout import (
     toggle_thumbnails,
 )
 from .thumbnails import Thumbnails
+from .toolbar_style import ToolbarStyle
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +62,7 @@ class MainWindow(QMainWindow):
     edit_menu: QMenu
     view_menu: QMenu
     toolbar: QToolBar
+    toolbar_style: ToolbarStyle
     file_slot: QAction
     tool_slot: QAction
 
@@ -107,6 +109,7 @@ class MainWindow(QMainWindow):
         viewer_actions.build_toolbar(self)
         self.editing = Editing(self)
         self.converting = ConvertActions(self)
+        self.toolbar_style = ToolbarStyle(self)
         translator.changed.connect(self.retranslate)
         self.retranslate()
 
@@ -151,6 +154,7 @@ class MainWindow(QMainWindow):
             "fit_page",
         ):
             self.actions[key].setEnabled(self.document is not None)
+        self.toolbar_style.refresh()
 
     def update_page(self, index: int) -> None:
         """Synchronize the thumbnail selection and page status."""
@@ -249,9 +253,10 @@ class MainWindow(QMainWindow):
         dialog.deleteLater()
 
     def apply_settings(self) -> None:
-        """Apply the current language, palette, and dark-page preferences."""
+        """Apply the current language, palette, toolbar, and page preferences."""
         set_language(cast(str, self.settings.language))
         apply_theme(cast(QApplication, QApplication.instance()), self.settings.theme)
+        self.toolbar_style.apply()
         self.actions["dark_pages"].setChecked(self.settings.dark_pages)
         self.pages.set_dark(self.settings.dark_pages)
         self.save_settings()

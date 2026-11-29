@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "task_id": "task-009",
+  "round": 1,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Implemented the icon and toolbar preference changes, but the approved highlight colour needs a decision for light-theme toolbar hover.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/app.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/main_window.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/settings_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_settings.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/resources/icons/LICENSE.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/SOURCE.txt",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/arrow-down.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/arrow-up.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/calendar.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/check.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/chevron-down.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/chevron-up.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/contact.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/eraser.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/folder-open.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/layers.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/log-out.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/maximize.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/moon.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/move-horizontal.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/panel-left.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/redo-2.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/rotate-ccw.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/rotate-cw.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/save-all.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/save.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/search.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/settings.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/share-2.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/signature.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/square-minus.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/square-plus.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/text-cursor-input.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/trash.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/type.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/undo-2.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/x.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/zoom-in.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/zoom-out.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/icons.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/toolbar_style.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_icons.py",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/ui/icons.py:94",
+      "description": "In the light theme, hover the Open toolbar button. Qt Fusion requests Active and the prescribed white icon nearly disappears against the near-white hover fill. The highlighted File menu row requests the same mode against blue. The toolbar hover stroke should stay readable while the highlighted menu stroke remains white."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The decision changes the approved Active icon colour mapping for toolbar and menu painting."
+  }
+}

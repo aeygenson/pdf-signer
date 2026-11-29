@@ -1,0 +1,41 @@
+Lucide (https://lucide.dev)
+Release: 1.84.0
+Retrieved: 2026-11-29
+https://github.com/lucide-icons/lucide/releases/tag/1.84.0
+
+The upstream trash.svg replaces trash-2.svg, which is absent in this release.
+
+Bundled SVG files:
+arrow-down.svg
+arrow-up.svg
+calendar.svg
+check.svg
+chevron-down.svg
+chevron-up.svg
+contact.svg
+eraser.svg
+folder-open.svg
+layers.svg
+log-out.svg
+maximize.svg
+moon.svg
+move-horizontal.svg
+panel-left.svg
+redo-2.svg
+rotate-ccw.svg
+rotate-cw.svg
+save-all.svg
+save.svg
+search.svg
+settings.svg
+share-2.svg
+signature.svg
+square-minus.svg
+square-plus.svg
+text-cursor-input.svg
+trash.svg
+type.svg
+undo-2.svg
+x.svg
+zoom-in.svg
+zoom-out.svg
