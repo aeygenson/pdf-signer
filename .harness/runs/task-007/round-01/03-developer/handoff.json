@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 1,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Implemented the AcroForm reader and sample and reproduced design conflicts in whiteout fallback, radio selection, and flattening.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/forms.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/forms_model.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/forms_read.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/form_factory.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_forms_read.py",
+      "action": "created"
+    },
+    {
+      "path": "examples/make_sample_form.py",
+      "action": "created"
+    },
+    {
+      "path": "examples/sample_form.pdf",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/whiteout_raster.py:29",
+      "description": "Whiteout over a form field triggered raster fallback and removed every widget on the page, including a separate signature widget. Ordinary Save needs a path that preserves widgets without retaining covered content."
+    },
+    {
+      "severity": "medium",
+      "location": "docs/design/task-007.md:182",
+      "description": "Two widgets sharing a radio field owner and the same on-state both match the prescribed selection rule. The edit record needs to distinguish the chosen widget so one choice is selected and undo restores that choice."
+    },
+    {
+      "severity": "high",
+      "location": "docs/design/task-007.md:194",
+      "description": "On PyMuPDF 2.2, baking a text widget flagged NoView made its invisible value visible in the flattened page. Suppress those widgets on the output copy before baking."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The decisions change the ordinary Save failure path, radio edit representation, and flatten sequence in the approved design."
+  }
+}

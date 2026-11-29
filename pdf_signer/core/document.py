@@ -8,6 +8,7 @@ from typing import cast
 import pymupdf
 from PySide6.QtGui import QImage
 
+from .forms import FormDocument
 from .geometry import PageGeometry, Rect
 from .links import PageLink, read_links
 from .render import render_page
@@ -49,6 +50,7 @@ class PdfDocument:
         self.order = tuple(range(len(self._geometry)))
         self.suggested_path: Path | None = None
         self.was_encrypted = document.xref_get_key(-1, "Encrypt")[0] != "null"
+        self.forms = FormDocument(document)
 
     @classmethod
     def open(cls, path: str | Path, password: str | None = None) -> PdfDocument:
