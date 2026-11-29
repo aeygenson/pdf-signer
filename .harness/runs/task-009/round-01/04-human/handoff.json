@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-009",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The user said yes ('Yes'): toolbar hover keeps the normal foreground colour; only a highlighted menu row uses the highlighted foreground (white on blue). Architect: define the mechanism briefly in docs/design/task-009.md (for example separate icon colour sets for menu and toolbar paths) and send it to the developer, with a test: in the light theme a hovered toolbar button's icon pixels stay dark, and a highlighted menu row's icon is the highlighted colour.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

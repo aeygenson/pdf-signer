@@ -41,3 +41,22 @@ def test_settings_roundtrip(tmp_path: Path) -> None:
     assert '"future"' in path.read_text()
     assert not list(tmp_path.glob("*.tmp"))
     assert len(settings.recent_files) == 9
+
+
+def test_toolbar_style_defaults_in_existing_settings(tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text('{"theme":"dark"}', encoding="utf-8")
+    settings = Settings.load(path)
+    assert settings.toolbar_style == "icons"
+    assert settings.theme == "dark"
+    assert path.is_file()
+
+
+def test_invalid_toolbar_style_backs_up_settings(tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+    content = '{"toolbar_style":"unknown","theme":"dark"}'
+    path.write_text(content, encoding="utf-8")
+    settings = Settings.load(path)
+    assert settings.toolbar_style == "icons"
+    assert settings.theme == "dark"
+    assert path.with_suffix(".json.bad").read_text(encoding="utf-8") == content

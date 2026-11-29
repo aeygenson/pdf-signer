@@ -31,6 +31,7 @@ class Settings:
     form_highlight: bool = True
     window: dict[str, int] = field(default_factory=lambda: {"w": 1100, "h": 800})
     _extra: dict[str, object] = field(default_factory=dict, repr=False)
+    toolbar_style: str = "icons"
 
     @classmethod
     def load(cls, path: Path | None = None) -> Settings:  # noqa: C901  # PY-DEF-2: Preserve settings validation and backup sequencing pending a security-reviewed rewrite.
@@ -42,6 +43,7 @@ class Settings:
             "version": lambda v: type(v) is int and v >= 1,
             "language": lambda v: v in (None, "ru", "en"),
             "theme": lambda v: v in ("system", "light", "dark"),
+            "toolbar_style": lambda value: value in ("icons", "icons_text", "text"),
             "dark_pages": lambda v: type(v) is bool,
             "recent_files": lambda v: (
                 isinstance(v, list)

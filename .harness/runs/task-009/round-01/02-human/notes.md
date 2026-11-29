@@ -1,0 +1,1 @@
+Design approved by the user ('Approve'). Implement as designed; pin the real Lucide release in SOURCE.txt.
