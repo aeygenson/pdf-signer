@@ -1,0 +1,1 @@
+Design approved by the user ('Approve'). Developer: implement the Steps in docs/design/task-010.md in order; each step ends green on Linux; stop with needs_human for anything listed under 'Ask first'.
