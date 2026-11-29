@@ -85,6 +85,17 @@ def test_real_writer_conversion_can_be_searched_and_signed(
     assert source.read_bytes() == original
 
 
+@pytest.mark.parametrize("extension", ["doc", "docx", "odt"])
+def test_real_writer_accepts_rtf_with_another_office_extension(
+    extension: str, tmp_path: Path, libreoffice: Converter
+) -> None:
+    source = tmp_path / f"writer document.{extension}"
+    source.write_bytes(rb"{\rtf1\ansi Hello world}")
+    data = convert_to_pdf(source, converter=libreoffice)
+    with pymupdf.open(stream=data, filetype="pdf") as pdf:
+        assert pdf[0].search_for("Hello world")
+
+
 @pytest.mark.parametrize("extension", ["docx", "odt", "doc", "rtf"])
 def test_real_writer_rejects_plain_text_mislabeled_as_an_office_file(
     extension: str, tmp_path: Path, libreoffice: Converter

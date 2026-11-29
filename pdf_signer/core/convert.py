@@ -86,18 +86,15 @@ def _copy_source(source: Path, target: Path) -> None:
         raise ConvertError("error.missing") from error
 
 
-def _matches_format(source: Path) -> bool:
-    # LibreOffice can import a damaged or mislabeled input as plain text.
-    suffix = source.suffix.lower()
-    if suffix in {".docx", ".odt"}:
-        return is_zipfile(source)
+def _has_office_format(source: Path) -> bool:
+    # Guard against plain-text fallback and let LibreOffice detect the format.
     with source.open("rb") as stream:
         header = stream.read(32)
-    if suffix == ".doc":
-        return header.startswith(_WORD_PREFIXES)
-    return suffix == ".rtf" and header.removeprefix(
-        b"\xef\xbb\xbf"
-    ).lstrip().startswith(rb"{\rtf")
+    return (
+        header.startswith(_WORD_PREFIXES)
+        or header.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(rb"{\rtf")
+        or is_zipfile(source)
+    )
 
 
 def _read_pdf(expected: Path) -> bytes:
@@ -133,7 +130,7 @@ def _convert(
     outdir.mkdir()
     user.mkdir(parents=True)
     _copy_source(source, copied)
-    if not _matches_format(copied):
+    if not is_convertible(copied) or not _has_office_format(copied):
         raise ConvertError("convert.failed")
     (user / "registrymodifications.xcu").write_text(_PROFILE_SETTINGS, encoding="utf-8")
     result = run_tree(
