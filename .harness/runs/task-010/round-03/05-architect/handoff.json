@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "task_id": "task-010",
+  "round": 3,
+  "role": "architect",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Only design steps 1, 2 and part of 4 are built; converters, share, open-with and CI are missing.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/converter_find.py",
+      "description": "Design step 3 not done: no per-OS converter lookup, no object with convert(src, outdir, cancel), no office/libreoffice.py. Windows and macOS cannot open .docx."
+    },
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/office/",
+      "description": "Design step 4 mostly missing: only word_guard.py exists; no word_windows, word_macos, pages_macos, script_run or the no-converter per-OS message."
+    },
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/share/",
+      "description": "Design steps 5 and 6 not done: only the Linux backend exists; no Windows or macOS share, no Show in folder or Copy file per OS, no backend selection in one place."
+    },
+    {
+      "severity": "high",
+      "location": "pdf_signer/app.py",
+      "description": "Design step 7 not done: no ui/open_events.py (QFileOpenEvent) or ui/shortcuts.py."
+    },
+    {
+      "severity": "high",
+      "location": ".github/workflows/ci.yml",
+      "description": "Design step 8 not done: no workflow, no tests/ci_screenshots.py, no real_desktop tests. The task requires CI on ubuntu, windows and macos with screenshot artifacts."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/share/runner.py:98",
+      "description": "Windows job assigned after launch; if the wrapper exits early and containment fails, taskkill is never called. Contain before the helper runs and test early exit with containment failure."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/office/word_guard.py:127",
+      "description": "ZipFile parses the whole central directory before _ENTRY_LIMIT is checked. Bound entry count and directory size before full ZIP initialisation."
+    },
+    {
+      "severity": "medium",
+      "location": "docs/design/task-010.md:262",
+      "description": "macOS Word: killing osascript on Cancel or time-out skips the restore of automation security. The developer must preserve the restore on cancel/time-out or mark the backend unavailable."
+    },
+    {
+      "severity": "low",
+      "location": "docs/run-from-source.md:68",
+      "description": "Guide presents CI runs and screenshots as existing; mark as planned until a run produces them."
+    }
+  ]
+}
