@@ -1,0 +1,1 @@
+Architect addendum (docs/design/task-009.md section 9) implements the user's 'Yes': toolbar hover keeps the normal colour, only a highlighted menu row uses the highlighted colour. Developer: implement section 9 with tests a-d and keep the gate clean.

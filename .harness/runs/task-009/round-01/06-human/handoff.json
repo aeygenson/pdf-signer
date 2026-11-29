@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-009",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Architect addendum (docs/design/task-009.md section 9) implements the user's 'Yes': toolbar hover keeps the normal colour, only a highlighted menu row uses the highlighted colour. Developer: implement section 9 with tests a-d and keep the gate clean.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
