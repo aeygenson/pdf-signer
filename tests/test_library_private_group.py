@@ -1,11 +1,15 @@
 import os
 import stat
+import sys
 from pathlib import Path
 
 import pytest
+from platform_marks import posix_only
 from PySide6.QtWidgets import QLabel
 from pytestqt.qtbot import QtBot
 
+from pdf_signer import paths
+from pdf_signer.core.platform import HostOs
 from pdf_signer.i18n import set_language, tr, translator
 from pdf_signer.library.imaging import make_png
 from pdf_signer.library.model import SIGNATURE
@@ -15,18 +19,21 @@ from pdf_signer.ui.library_dialog import LibraryDialog
 from pdf_signer.ui.main_window import MainWindow
 
 
-@pytest.mark.skipif(os.name != "posix", reason="POSIX group permissions")
+@posix_only("POSIX group permissions")
 @pytest.mark.parametrize(
     "group_case", ["private", "shared", "extra_member", "extra_primary"]
 )
 def test_library_behind_group_writable_ancestors(  # noqa: PLR0915  # PY-DEF-2: Keep this existing integration scenario and its ordered assertions together.
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, qtbot: QtBot, group_case: str
 ) -> None:
+    if sys.platform == "win32":
+        pytest.skip("Requires POSIX account and group APIs")
     import grp  # noqa: PLC0415  # PY-IMP-5: Import POSIX-only modules after pytest applies the platform guard.
     import pwd  # noqa: PLC0415  # PY-IMP-5: Import POSIX-only modules after pytest applies the platform guard.
 
     home = tmp_path / "home"
     local, share = home / ".local", home / ".local" / "share"
+    monkeypatch.setattr(paths, "current_os", lambda: HostOs.LINUX)
     monkeypatch.setenv("XDG_DATA_HOME", str(share))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(share))
     library = Library()

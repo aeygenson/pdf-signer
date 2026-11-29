@@ -6,21 +6,25 @@ from pathlib import Path
 from typing import NoReturn
 
 import pytest
+from platform_marks import posix_only
 
+from pdf_signer import paths
+from pdf_signer.core.platform import HostOs
 from pdf_signer.library.model import LibraryError
 from pdf_signer.library.store import Library
 from pdf_signer.settings import Settings
 
-pytestmark = pytest.mark.skipif(
-    os.name != "posix", reason="POSIX links, modes and FIFOs"
-)
+pytestmark = posix_only("POSIX links, modes and FIFOs")
 
 
 @pytest.mark.parametrize("ancestor", ["normal", "symlink", "writable", "foreign"])
 def test_configured_storage_ancestors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ancestor: str
 ) -> None:
+    if sys.platform == "win32":
+        pytest.skip("Requires POSIX file owners")
     base = tmp_path / "actual" / "nested"
+    monkeypatch.setattr(paths, "current_os", lambda: HostOs.LINUX)
     monkeypatch.setenv("XDG_DATA_HOME", str(base))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(base))
     Library().add_person("Existing")
@@ -116,6 +120,8 @@ def test_failed_mode_repair_blocks_reads_and_writes(
 def test_wrong_owner_is_rejected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, entry: str
 ) -> None:
+    if sys.platform == "win32":
+        pytest.skip("Requires POSIX file owners")
     root = tmp_path / "library"
     Library(root).add_person("Existing")
     index = root / "library.json"
@@ -174,6 +180,8 @@ def test_hardlinked_file_is_rejected(tmp_path: Path) -> None:
 def test_fifo_never_blocks_library_reads(
     tmp_path: Path, entry: str, *, swap: bool
 ) -> None:
+    if sys.platform == "win32":
+        pytest.skip("Requires POSIX FIFO creation")
     root = tmp_path / "library"
     library = Library(root)
     library.add_person("Existing")

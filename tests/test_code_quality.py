@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
     [
         pytest.param("ruff", ("check",), id="ruff-check"),
         pytest.param("ruff", ("format", "--check"), id="ruff-format"),
-        pytest.param("mypy", (), id="mypy"),
+        pytest.param("mypy", ("--platform", "linux"), id="mypy-linux"),
+        pytest.param("mypy", ("--platform", "win32"), id="mypy-windows"),
+        pytest.param("mypy", ("--platform", "darwin"), id="mypy-macos"),
     ],
 )
 def test_code_quality(module: str, args: tuple[str, ...]) -> None:

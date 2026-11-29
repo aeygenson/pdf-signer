@@ -1,12 +1,14 @@
 import os
+import sys
 from pathlib import Path
 from typing import NoReturn
 
 import pytest
+from platform_marks import posix_only
 
 from pdf_signer.core.fsutil import ensure_safe_parent
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX modes")
+pytestmark = posix_only("POSIX group permission and symbolic link checks")
 
 
 def _fake(
@@ -17,6 +19,8 @@ def _fake(
     gname: str,
     members: tuple[str, ...] = (),
 ) -> None:
+    if sys.platform == "win32":
+        pytest.skip("Requires POSIX account and group APIs")
     import grp  # noqa: PLC0415  # PY-IMP-5: Import POSIX-only modules after pytest applies the platform guard.
     import pwd  # noqa: PLC0415  # PY-IMP-5: Import POSIX-only modules after pytest applies the platform guard.
 

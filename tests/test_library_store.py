@@ -6,17 +6,19 @@ from pathlib import Path
 from typing import IO, cast
 
 import pytest
+from platform_marks import posix_only
 
 from pdf_signer.library.imaging import make_png
 from pdf_signer.library.model import INITIALS, SIGNATURE, LibraryError
 from pdf_signer.library.store import Library
+from pdf_signer.paths import library_dir
 
 
 @pytest.fixture
-def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Library, Path]:
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    return Library(), tmp_path / "pdf-signer"
+def library() -> tuple[Library, Path]:
+    root = library_dir()
+    root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return Library(), root
 
 
 @pytest.fixture
@@ -105,7 +107,7 @@ def test_atomic_failure_and_delete_order(
     assert lib.delete_item(first.id)
 
 
-@pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits")
+@posix_only("POSIX mode bits")
 def test_modes(library: tuple[Library, Path], png: bytes) -> None:
     lib, root = library
     root.mkdir(mode=0o755)

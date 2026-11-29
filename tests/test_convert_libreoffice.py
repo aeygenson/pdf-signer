@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 import pymupdf
 import pytest
+from platform_marks import needs_libreoffice
 
 from pdf_signer.core import convert
 from pdf_signer.core.bake import bake
@@ -35,7 +36,7 @@ _FODT: Final = f"""<?xml version="1.0" encoding="UTF-8"?>
 def libreoffice() -> Converter:
     converter = find_converter()
     if converter is None:
-        pytest.skip("LibreOffice (soffice) is required for real Writer conversion")
+        needs_libreoffice()
     return converter
 
 

@@ -3,20 +3,27 @@
 import os
 from pathlib import Path
 
+from pdf_signer.core.platform import HostOs, current_os
 
-def _directory(variable: str, fallback: str) -> Path:
+
+def _base_directory(variable: str, fallback: Path) -> Path:
+    host = current_os()
+    if host == HostOs.WINDOWS:
+        variable, fallback = "APPDATA", Path("AppData") / "Roaming"
+    elif host == HostOs.MACOS:
+        return Path.home() / "Library" / "Application Support"
     base = Path(os.environ.get(variable, ""))
-    return (base if base.is_absolute() else Path.home() / fallback) / "pdf-signer"
+    return base if base.is_absolute() else Path.home() / fallback
 
 
 def config_dir() -> Path:
     """Return the application configuration directory."""
-    return _directory("XDG_CONFIG_HOME", ".config")
+    return _base_directory("XDG_CONFIG_HOME", Path(".config")) / "pdf-signer"
 
 
 def data_dir() -> Path:
     """Return the application data directory."""
-    return _directory("XDG_DATA_HOME", ".local/share")
+    return _base_directory("XDG_DATA_HOME", Path(".local") / "share") / "pdf-signer"
 
 
 def library_dir() -> Path:

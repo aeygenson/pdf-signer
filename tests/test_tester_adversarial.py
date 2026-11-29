@@ -8,15 +8,14 @@ from pdf_signer.library.hand_fonts import FONTS
 from pdf_signer.library.imaging import make_png
 from pdf_signer.library.model import SIGNATURE
 from pdf_signer.library.store import Library
+from pdf_signer.paths import library_dir
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
-def lib_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    return tmp_path / "pdf-signer"
+def lib_env() -> Path:
+    return library_dir()
 
 
 def _png() -> bytes:

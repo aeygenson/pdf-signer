@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -36,7 +37,8 @@ def test_settings_roundtrip(tmp_path: Path) -> None:
     assert settings.recent_files[0] == str(pdf)
     pdf.unlink()
     settings.save(path)
-    assert path.stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o600
     assert Settings.load(path) == settings
     assert '"future"' in path.read_text()
     assert not list(tmp_path.glob("*.tmp"))

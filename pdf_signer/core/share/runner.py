@@ -1,7 +1,7 @@
 """Run desktop helpers and detach GUI launchers from the application."""
 
-import os
 import subprocess
+import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -28,7 +28,7 @@ def run_tree(
     cancelled = cancel if cancel is not None else Event()
     if cancelled.is_set():
         return TreeResult(TreeOutcome.CANCELLED, None)
-    if os.name != "posix":
+    if sys.platform == "win32":
         return TreeResult(TreeOutcome.FAILED, None)
     try:
         process = subprocess.Popen(  # noqa: S603  # PY-SEC-2: Caller supplies argv without a shell.

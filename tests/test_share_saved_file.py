@@ -2,9 +2,12 @@
 
 from pathlib import Path
 
+from platform_marks import posix_only
+
 from pdf_signer.core.share.saved_file import SavedFile
 
 
+@posix_only("Creating symbolic links can require Windows privileges")
 def test_read_records_resolved_regular_file(tmp_path: Path) -> None:
     target = tmp_path / "документ \u0441 'q'.pdf"
     target.write_bytes(b"%PDF-1.7\n")

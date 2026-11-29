@@ -3,6 +3,7 @@
 import logging
 import os
 import stat
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,6 +14,8 @@ log = logging.getLogger(__name__)
 
 
 def _private_primary_group(uid: int, gid: int) -> bool:
+    if sys.platform == "win32":
+        return False
     import grp  # noqa: PLC0415  # PY-IMP-5: POSIX-only module used on the POSIX branch.
     import pwd  # noqa: PLC0415  # PY-IMP-5: POSIX-only module used on the POSIX branch.
 
@@ -32,6 +35,14 @@ def _private_primary_group(uid: int, gid: int) -> bool:
         return False
 
 
+def _trusted_owners(root: Path) -> tuple[set[int], set[int]]:
+    if sys.platform == "win32":
+        return set(), set()
+    # A user namespace may report a nonzero owner for the filesystem root.
+    system_owners = {0, root.lstat().st_uid}
+    return system_owners, system_owners | {os.geteuid()}
+
+
 def ensure_safe_parent(path: Path, *, create: bool) -> None:
     """Validate the path's ancestors and optionally create missing directories."""
     path = path.absolute()
@@ -40,10 +51,7 @@ def ensure_safe_parent(path: Path, *, create: bool) -> None:
     parents = list(reversed(path.parents))
     if not parents:
         raise PermissionError("Filesystem root is not private storage")
-    # A user namespace may report the system owner as the owner of the filesystem root.
-    posix = os.name == "posix"
-    system_owners = {0, parents[0].lstat().st_uid} if posix else set()
-    trusted = system_owners | {os.geteuid()} if posix else set()
+    system_owners, trusted = _trusted_owners(parents[0])
     private_groups: dict[int, bool] = {}
     for parent in parents:
         try:
@@ -60,10 +68,10 @@ def ensure_safe_parent(path: Path, *, create: bool) -> None:
             not stat.S_ISDIR(info.st_mode)
             or getattr(info, "st_file_attributes", 0)
             & stat.FILE_ATTRIBUTE_REPARSE_POINT
-            or (posix and info.st_uid not in trusted)
+            or (sys.platform != "win32" and info.st_uid not in trusted)
         ):
             raise PermissionError("Unsafe private storage parent")
-        if not posix or protected_shared:
+        if sys.platform == "win32" or protected_shared:
             continue
         if info.st_mode & stat.S_IWOTH:
             raise PermissionError("Unsafe private storage parent")
@@ -82,7 +90,7 @@ def _check_private_entry(info: os.stat_result, *, directory: bool) -> None:
         not expected(info.st_mode)
         or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
         or (
-            os.name == "posix"
+            sys.platform != "win32"
             and (info.st_uid != os.geteuid() or (not directory and info.st_nlink != 1))
         )
     ):
@@ -92,7 +100,7 @@ def _check_private_entry(info: os.stat_result, *, directory: bool) -> None:
 def _secure_fd(fd: int, *, directory: bool, mode: int) -> None:
     info = os.fstat(fd)
     _check_private_entry(info, directory=directory)
-    if os.name == "posix" and stat.S_IMODE(info.st_mode) != mode:
+    if sys.platform != "win32" and stat.S_IMODE(info.st_mode) != mode:
         os.fchmod(fd, mode)
         if stat.S_IMODE(os.fstat(fd).st_mode) != mode:
             raise PermissionError("Could not enforce private storage permissions")
@@ -104,7 +112,7 @@ def ensure_private_dir(path: Path, *, create: bool = True) -> None:
     if create:
         path.mkdir(mode=0o700, exist_ok=True)
     _check_private_entry(path.lstat(), directory=True)
-    if os.name == "posix":
+    if sys.platform != "win32":
         fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             _secure_fd(fd, directory=True, mode=0o700)
@@ -116,7 +124,7 @@ def ensure_private_dir(path: Path, *, create: bool = True) -> None:
 def open_private_file(path: Path) -> Iterator[BinaryIO]:
     """Open a validated regular file and enforce private permissions."""
     _check_private_entry(path.lstat(), directory=False)
-    if os.name == "posix":
+    if sys.platform != "win32":
         # A type check before open alone cannot prevent a swapped-in FIFO from blocking.
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         stream = os.fdopen(fd, "rb")
@@ -163,18 +171,16 @@ def atomic_write_bytes(
             if verify is not None:
                 verify(temporary)
             # Keep the staging file private until the verified output is ready.
-            if hasattr(os, "fchmod"):
+            if sys.platform != "win32":
                 final_mode = mode
                 if final_mode is None and target.exists():
                     final_mode = stat.S_IMODE(target.stat().st_mode)
                 if final_mode is not None:
                     os.fchmod(stream.fileno(), final_mode)
                     os.fsync(stream.fileno())
-        fd = (
-            os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
-            if hasattr(os, "O_DIRECTORY")
-            else None
-        )
+        fd = None
+        if sys.platform != "win32":
+            fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
             os.replace(temporary, target)  # noqa: PTH105  # PY-STYLE-8: Keep the existing replacement call at the commit boundary.
             if fd is not None:
