@@ -4,7 +4,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QDropEvent
-from PySide6.QtWidgets import QSizePolicy, QToolBar, QWidget
+from PySide6.QtWidgets import QFileDialog, QSizePolicy, QToolBar, QWidget
+
+from pdf_signer.core.convert import is_convertible
+from pdf_signer.i18n import tr
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -12,7 +15,7 @@ if TYPE_CHECKING:
 
 def register_viewer_actions(window: MainWindow) -> None:
     """Install document, navigation, and settings actions in the window registry."""
-    window._action("open", window.choose_pdf, ("Ctrl+O",))
+    window._action("open", lambda: choose_pdf(window), ("Ctrl+O",))
     window._action("quit", window.close, ("Ctrl+Q",))
     window._action("zoom_in", lambda: window.pages.zoom_by(1.2), ("Ctrl++", "Ctrl+="))
     window._action("zoom_out", lambda: window.pages.zoom_by(1 / 1.2), ("Ctrl+-",))
@@ -77,12 +80,24 @@ def build_toolbar(window: MainWindow) -> None:
     window.toolbar.addAction(window.actions["settings"])
 
 
+def choose_pdf(window: MainWindow) -> None:
+    """Prompt for a PDF or convertible document and open the selected path."""
+    dialog = QFileDialog(window, tr("open").replace("&", ""), "", tr("open_filter"))
+    dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
+    dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
+    if dialog.exec():
+        files = dialog.selectedFiles()
+        if files:
+            window.open_pdf(Path(files[0]))
+    dialog.deleteLater()
+
+
 def open_dropped_pdf(window: MainWindow, event: QDropEvent) -> None:
-    """Open the first PDF in a drop or show the invalid-file message."""
+    """Open the first supported document in a drop."""
     for url in event.mimeData().urls():
         if url.isLocalFile():
             path = Path(url.toLocalFile())
-            if path.suffix.lower() == ".pdf":
+            if path.suffix.lower() == ".pdf" or is_convertible(path):
                 if window.open_pdf(path):
                     event.acceptProposedAction()
                 return

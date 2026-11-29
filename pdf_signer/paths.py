@@ -32,3 +32,11 @@ def library_index(root: Path) -> Path:
 def signature_dir(root: Path) -> Path:
     """Return the image directory under the given library root."""
     return root / "signatures"
+
+
+def linux_office_locations(home: Path) -> tuple[Path, tuple[Path, Path]]:
+    """Return the Linux Snap launcher and Flatpak installation roots."""
+    return Path("/snap/bin/libreoffice"), (
+        Path("/var/lib/flatpak"),
+        home / ".local/share/flatpak",
+    )

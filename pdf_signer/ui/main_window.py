@@ -15,7 +15,6 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
-    QFileDialog,
     QLabel,
     QMainWindow,
     QMenu,
@@ -26,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from pdf_signer.core.convert import is_convertible
 from pdf_signer.core.document import PdfDocument, PdfOpenError
 from pdf_signer.core.search import SearchHit
 from pdf_signer.i18n import set_language, tr, translator
@@ -33,6 +33,7 @@ from pdf_signer.settings import Settings
 from pdf_signer.themes import apply_theme
 
 from . import viewer_actions
+from .convert_actions import ConvertActions
 from .editing import Editing
 from .page_view import PageView
 from .password_dialog import open_with_password
@@ -105,6 +106,7 @@ class MainWindow(QMainWindow):
         viewer_actions.build_menus(self)
         viewer_actions.build_toolbar(self)
         self.editing = Editing(self)
+        self.converting = ConvertActions(self)
         translator.changed.connect(self.retranslate)
         self.retranslate()
 
@@ -178,15 +180,6 @@ class MainWindow(QMainWindow):
     def _refresh_recent(self) -> None:
         populate_recent(self.recent_menu, self.settings, self.open_pdf)
 
-    def choose_pdf(self) -> None:
-        """Prompt for a PDF and open the selected path."""
-        dialog = QFileDialog(self, tr("open").replace("&", ""), "", tr("pdf_filter"))
-        dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
-        dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
-        if dialog.exec():
-            self.open_pdf(Path(dialog.selectedFiles()[0]))
-        dialog.deleteLater()
-
     def _open_error(self, key: str) -> None:
         box = QMessageBox(
             QMessageBox.Icon.Warning, tr("error.title"), tr(key), parent=self
@@ -196,9 +189,11 @@ class MainWindow(QMainWindow):
         box.deleteLater()
 
     def open_pdf(self, path: Path) -> bool:
-        """Open a PDF after confirming that current edits may be discarded."""
-        if not self.editing.saving.confirm_discard():
+        """Open a PDF or start conversion after confirming discard."""
+        if self.converting.busy or not self.editing.saving.confirm_discard():
             return False
+        if is_convertible(path):
+            return self.converting.open(path)
         try:
             document = open_with_password(self, path)
         except PdfOpenError as error:
@@ -285,6 +280,7 @@ class MainWindow(QMainWindow):
         if not self.editing.saving.confirm_discard():
             event.ignore()
             return
+        self.converting.cancel()
         self.editing.clear()
         self.save_settings()
         self.pages.renders.reset()

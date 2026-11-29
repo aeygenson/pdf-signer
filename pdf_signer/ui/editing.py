@@ -88,7 +88,10 @@ class Editing(QObject):
         title = tr("app")
         if window.document:
             path = window.document.path
+            source = window.document.converted_from
             name = path.name if path is not None else tr("untitled")
+            if path is None and source is not None:
+                name = tr("untitled_from", source=source.name)
             title = (
                 tr("title", name=name)
                 if stack.isClean()
