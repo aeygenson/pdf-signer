@@ -523,6 +523,9 @@ Telegram/WhatsApp, Dock drop, Word sandbox, look on HiDPI and system dark theme.
 
 ## Steps (one developer round each; each ends green on Linux)
 
+> Scope change (user, 2026-11-29, "Split into tasks"): task-010 = Steps 1-3 only, plus the round-3 Security fixes (job containment before run; bounded ZIP central directory). Steps 4-8 are later tasks that reuse this design.
+
+
 1. **Platform base**: `core/platform.py`, `paths.py` per OS, `sys.platform` guards (fact 4), conftest isolation + marks,
    `test_code_quality` ×3 platforms, mark existing POSIX-only tests. Tests: A, F.
 2. **Runner**: Windows job object, `capture`, `ignore_exit_code`, detach flags, fake-kernel tests.

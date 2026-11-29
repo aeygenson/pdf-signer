@@ -1,5 +1,14 @@
 PDF Signer, task 10a: Windows and macOS support in the code, with tests on all three systems in CI (docs/design.md 3.8, 3.9, 8a, section 10 item 10a; docs/architecture.md "Cross-platform from the start").
 
+## SCOPE CHANGE (user decision, 2026-11-29: "Split into tasks")
+The design's 8 steps cannot fit in 5 rounds. task-010 now covers ONLY design Steps 1-3:
+1. platform base (done);
+2. Windows runner, plus the Security fix: contain the helper in the job object BEFORE it runs, with a test; and the Word link-risk guard (done), plus the Security fix: bound the ZIP central directory before the entry limit is checked;
+3. converter refactor: convert_types, office/libreoffice.py, per-OS converter_find with LibreOffice only, the convert(src, outdir, cancel) chain in convert_to_pdf, strings, ConvertActions key; the existing Linux tests stay green.
+Also mark CI results and screenshots in docs/run-from-source.md as planned, not existing.
+Steps 4-8 (Word/Pages converters, Windows share, macOS share with PyObjC, open-with and shortcuts, CI with screenshots) move to separate later tasks that reuse docs/design/task-010.md. The macOS automation-security restore finding belongs to the Word/Pages task. The final review judges Steps 1-3 and these fixes only; the "What the user gets", CI and acceptance items below that belong to Steps 4-8 are out of scope for this task.
+
+
 Why: the user will use the program on Windows and macOS (Intel and Apple Silicon) as well as Linux. The user has NO Windows machine or Mac for now (user decision, 2026-11-29: do the work now, test on real machines later). So this task is accepted on tests and green CI only; the live check on Windows and macOS is deferred. Installers (.exe / .app) are NOT part of this task: they are task 10b. Here the program must run from source on Windows and macOS with every feature working.
 
 Source of truth: docs/design.md 3.8 (converter list per OS), 3.9 (share per OS, mail = default mail program), 8a; docs/architecture.md cross-platform rule (only paths.py, core/platform.py, core/share/, packaging/ may know the OS); docs/python-guidelines.md (gate stays clean). Tasks 1-9 are done and merged. Build on them and do not restructure them.
