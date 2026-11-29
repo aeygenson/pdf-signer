@@ -61,6 +61,7 @@ PyObjC has cp314 universal2 wheels).
 | Q3 | Word/Pages on macOS are the user's own shared apps: we kill our helper tree, close only *our* document, quit the app only if we started it. Pages opens only `.docx/.doc/.rtf`. | `office/*_macos.py` |
 | Q4 | macOS share sheet via **PyObjC** (macOS-only dependency). Mail = Apple Mail compose service when Apple Mail is the default (or none set). | `share/macos*.py`, pyproject |
 | Q6 | Word is used only for `.docx/.docm/.dotx` that pass a link-risk scan (no external links, fields, auto-update). `.doc/.rtf/.dot` skip Word (LibreOffice, links disabled; Pages on macOS still takes `.doc/.rtf` with no link updates). Reason: Word cannot be told per-open not to update links and we must not change its global setting. | `office/word_guard.py` |
+| Q6 (round 2) | User accepted ("Yes, accept", 2026-11-29): Word is not used for `.doc/.rtf/.dot`, nor for docx with external links, fields, updateFields or an external template; these go to LibreOffice (Pages on macOS). `Options.UpdateLinksAtOpen` is never toggled. Developer implements as written above. | `office/word_guard.py` |
 | Q5 | Windows **system Share dialog is deferred** (needs WinRT window interop, cannot be tested without a machine). Windows mail = Simple MAPI only; no MAPI client = webmail hint. | `share/windows*.py` |
 
 ## Changes
