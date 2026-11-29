@@ -33,8 +33,6 @@ import sys
 import time
 from pathlib import Path
 
-# Let the runner assign the wrapper to its Windows job before creating a child.
-time.sleep(0.4)
 step, survivor, mode = sys.argv[1:]
 subprocess.Popen([
     sys.executable, "-c",
@@ -110,6 +108,10 @@ class _FakeKernel:
         self.calls.append(("terminate", str(job)))
         return self.failure != "terminate"
 
+    def resume(self, pid: int) -> bool:
+        self.calls.append(("resume", str(pid)))
+        return self.failure != "resume"
+
     def close(self, handle: int) -> None:
         self.calls.append(("close", str(handle)))
 
@@ -134,8 +136,11 @@ def test_windows_job_closes_its_handle_once(failure: str, calls: list[str]) -> N
         assert ("assign", "10", "21") in kernel.calls
 
 
-def test_windows_runner_falls_back_to_taskkill(monkeypatch: pytest.MonkeyPatch) -> None:
-    kernel = _FakeKernel("assign")
+@pytest.mark.parametrize("failure", ["assign", ""])
+def test_windows_runner_contains_fast_exit_before_resuming(
+    monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    kernel = _FakeKernel(failure)
     killed: list[int] = []
     options: dict[str, object] = {}
 
@@ -145,28 +150,34 @@ def test_windows_runner_falls_back_to_taskkill(monkeypatch: pytest.MonkeyPatch) 
         def __init__(self, argv: list[str], **kwargs: object) -> None:
             assert argv == ["helper"]
             options.update(kwargs)
+            self.suspended = bool(kwargs["creationflags"] == 0x08000204)
 
-        def poll(self) -> None:
-            return None
+        def poll(self) -> int | None:
+            return (
+                None if self.suspended and ("resume", "21") not in kernel.calls else 0
+            )
 
         def kill(self) -> None:
-            assert killed == [self.pid]
             killed.append(self.pid)
 
         def wait(self, timeout: float) -> int:
             assert timeout > 0
-            assert killed == [self.pid, self.pid]
+            assert killed == ([self.pid] if failure else [])
             return 1
 
     monkeypatch.setattr(runner, "current_os", lambda: HostOs.WINDOWS)
     monkeypatch.setattr(subprocess, "Popen", FakeProcess)
     monkeypatch.setattr(runner, "WindowsJob", lambda pid: WindowsJob(pid, kernel))
-    monkeypatch.setattr(runner, "taskkill", killed.append)
-    assert run_tree(["helper"], timeout=0).outcome == TreeOutcome.TIMEOUT
+    expected = TreeOutcome.FAILED if failure else TreeOutcome.DONE
+    assert run_tree(["helper"], timeout=5).outcome == expected
     assert options["start_new_session"] is False
-    assert options["creationflags"] == 0x08000200
+    assert options["creationflags"] == 0x08000204
     assert options["shell"] is False
     assert kernel.calls[-1] == ("close", "10")
+    expected_calls = ["create", "configure", "assign"]
+    if not failure:
+        expected_calls.extend(["resume", "terminate"])
+    assert [call[0] for call in kernel.calls] == [*expected_calls, "close"]
 
 
 def test_run_tree_caps_stdout_and_decodes_invalid_utf8() -> None:

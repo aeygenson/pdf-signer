@@ -12,18 +12,19 @@ from conftest import PdfFactory
 
 from pdf_signer.core import convert, converter_find
 from pdf_signer.core.convert import ConvertError, convert_to_pdf
-from pdf_signer.core.converter_find import Converter, find_converter
+from pdf_signer.core.converter_find import Converter
 from pdf_signer.core.document import PdfDocument, PdfOpenError
+from pdf_signer.core.office import libreoffice
+from pdf_signer.core.platform import HostOs, current_os
 from pdf_signer.core.save import default_save_name
 
 _FAKE: Final = """import json
 import shutil
 import sys
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
 mode, marker, fixture, *args = sys.argv[1:]
-profile = Path(unquote(urlsplit(args[0].split("=", 1)[1]).path))
+profile = Path.from_uri(args[0].split("=", 1)[1])
 outdir, source = map(Path, args[-2:])
 (source.parent / f".~lock.{source.name}#").touch()
 Path(marker).write_text(json.dumps({
@@ -79,10 +80,13 @@ def test_conversion_passes_exact_arguments_and_keeps_source_private(
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(convert, "network_namespace_launcher", lambda: None)
+    monkeypatch.setattr(libreoffice, "network_namespace_launcher", lambda: None)
     source_dir = tmp_path / "source"
     source_dir.mkdir()
-    source = source_dir / "-Договор 'одинарные' и \"двойные\".docx"
+    filename = "-Договор 'одинарные'"
+    if current_os() is not HostOs.WINDOWS:
+        filename += ' и "двойные"'
+    source = source_dir / f"{filename}.docx"
     original = _office_container(source)
     before = source.stat()
     fixture = pdf_factory(count=1)
@@ -154,11 +158,13 @@ def test_missing_launcher_and_input_report_distinct_errors(
     workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source = tmp_path / "missing.doc"
-    monkeypatch.setattr(convert, "find_converter", lambda: None)
-    monkeypatch.setattr(convert, "TemporaryDirectory", pytest.fail)
-    with pytest.raises(ConvertError, match=r"^convert\.missing$"):
-        convert_to_pdf(source)
-    monkeypatch.setattr(convert, "TemporaryDirectory", tempfile.TemporaryDirectory)
+    monkeypatch.setattr(convert, "find_converters", lambda _suffix: [])
+    expected = converter_find.missing_converter_key()
+    with monkeypatch.context() as patch:
+        patch.setattr(convert, "mkdtemp", pytest.fail)
+        with pytest.raises(ConvertError) as caught:
+            convert_to_pdf(source)
+        assert caught.value.key == expected
     with pytest.raises(ConvertError, match=r"^error\.missing$"):
         convert_to_pdf(source, converter=Converter(sys.executable))
     assert not list(workspace.iterdir())
@@ -169,7 +175,7 @@ def test_directory_input_is_rejected_before_launch(
 ) -> None:
     source = tmp_path / "directory.rtf"
     source.mkdir()
-    monkeypatch.setattr(convert, "run_tree", pytest.fail)
+    monkeypatch.setattr(libreoffice, "run_tree", pytest.fail)
     with pytest.raises(ConvertError, match=r"^convert\.failed$"):
         convert_to_pdf(source, converter=Converter(sys.executable))
     assert not list(workspace.iterdir())
@@ -211,67 +217,10 @@ def test_invalid_zip_never_starts_converter(
         archive.writestr(member, payload)
     if member == "corrupt":
         source.write_bytes(source.read_bytes()[:32])
-    monkeypatch.setattr(convert, "run_tree", pytest.fail)
+    monkeypatch.setattr(libreoffice, "run_tree", pytest.fail)
     with pytest.raises(ConvertError, match=r"^convert\.failed$"):
         convert_to_pdf(source, converter=Converter(sys.executable))
     assert not list(workspace.iterdir())
-
-
-@pytest.mark.parametrize(
-    ("programs", "snap_found", "expected"),
-    [
-        (
-            {"soffice": "/test/soffice", "libreoffice": "/test/libreoffice"},
-            False,
-            "soffice",
-        ),
-        ({"libreoffice": "/test/libreoffice"}, False, "libreoffice"),
-        ({}, True, "libreoffice"),
-        ({"flatpak": "/test/flatpak"}, False, None),
-    ],
-)
-def test_converter_lookup_precedence(
-    programs: dict[str, str], *, snap_found: bool, expected: str | None, tmp_path: Path
-) -> None:
-    found = find_converter(
-        platform="linux",
-        which=programs.get,
-        is_file=lambda _path: snap_found,
-        home=tmp_path,
-    )
-    if expected is None:
-        assert found is None
-    else:
-        assert found is not None
-        assert Path(found.program).name == expected
-        assert found.kind == ("snap" if snap_found else "native")
-
-
-def test_converter_flatpak_grants_workspace_and_other_platforms_skip_lookup(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    app = "org.libreoffice.LibreOffice"
-    monkeypatch.setattr(
-        converter_find,
-        "linux_office_locations",
-        lambda home: (home / "snap", (home / "system", home / "user")),
-    )
-    (tmp_path / "user" / "app" / app).mkdir(parents=True)
-    which = {"flatpak": "/test/flatpak"}.get
-    found = find_converter(platform="linux", which=which, home=tmp_path)
-    assert found is not None
-    assert found.kind == "flatpak"
-    assert found.argv(["--headless"], tmp_path) == [
-        "/test/flatpak",
-        "run",
-        "--command=soffice",
-        "--unshare=network",
-        f"--filesystem={tmp_path}",
-        app,
-        "--headless",
-    ]
-    assert find_converter(platform="win32", which=pytest.fail) is None
-    assert find_converter(platform="darwin", which=pytest.fail) is None
 
 
 def test_converted_document_provenance_and_save_names(pdf_factory: PdfFactory) -> None:

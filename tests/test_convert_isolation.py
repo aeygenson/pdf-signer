@@ -5,9 +5,9 @@ from typing import Final
 
 import pytest
 
-from pdf_signer.core import convert
-from pdf_signer.core.convert import isolate_argv
 from pdf_signer.core.converter_find import Converter
+from pdf_signer.core.office import libreoffice as convert
+from pdf_signer.core.office.libreoffice import isolate_argv
 from pdf_signer.core.share.runner import TreeOutcome, TreeResult, run_tree
 
 _SOCKET_CHECK: Final = """import socket

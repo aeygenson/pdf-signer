@@ -18,9 +18,9 @@ from .process_group import kill_and_reap
 from .process_windows import (
     CREATE_NEW_PROCESS_GROUP,
     CREATE_NO_WINDOW,
+    CREATE_SUSPENDED,
     DETACHED_PROCESS,
     WindowsJob,
-    taskkill,
 )
 
 _OUTPUT_LIMIT: Final = 64 * 1024
@@ -61,6 +61,7 @@ def _run_tree(
     stdout: int,
 ) -> TreeResult:
     windows = current_os() is HostOs.WINDOWS
+    deadline = monotonic() + timeout
     process = subprocess.Popen(  # noqa: S603  # PY-SEC-2: Caller supplies argv without a shell.
         list(argv),
         shell=False,
@@ -69,14 +70,23 @@ def _run_tree(
         stderr=subprocess.DEVNULL,
         close_fds=True,
         start_new_session=not windows,
-        creationflags=CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW if windows else 0,
+        creationflags=(
+            CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | CREATE_SUSPENDED
+            if windows
+            else 0
+        ),
         env=env,
     )
-    deadline = monotonic() + timeout
     job = None
     try:
         if windows:
             job = WindowsJob(process.pid)
+            if cancelled.is_set():
+                return TreeResult(TreeOutcome.CANCELLED, None)
+            if monotonic() >= deadline:
+                return TreeResult(TreeOutcome.TIMEOUT, None)
+            if not job.resume():
+                return TreeResult(TreeOutcome.FAILED, None)
         while not cancelled.is_set():
             if (code := process.poll()) is not None:
                 return TreeResult(TreeOutcome.DONE, code)
@@ -96,7 +106,6 @@ def _kill_windows(process: subprocess.Popen[bytes], job: WindowsJob | None) -> N
         if job is not None:
             job.terminate()
         if process.poll() is None:
-            taskkill(process.pid)
             process.kill()
     finally:
         process.wait(timeout=5)

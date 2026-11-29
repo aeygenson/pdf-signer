@@ -2,7 +2,8 @@
 
 import zlib
 from pathlib import Path
-from typing import Final
+from struct import Struct
+from typing import BinaryIO, Final
 from xml.parsers import expat
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
@@ -10,6 +11,11 @@ WORD_SUFFIXES: Final = frozenset({".docx", ".docm", ".dotx"})
 _PACKAGE_LIMIT: Final = 64 * 1024 * 1024
 _XML_LIMIT: Final = 8 * 1024 * 1024
 _ENTRY_LIMIT: Final = 2048
+_DIRECTORY_LIMIT: Final = 2 * 1024 * 1024
+_ZIP_END: Final = Struct("<4s4H2IH")
+_ZIP_END_MAGIC: Final = b"PK\x05\x06"
+_CENTRAL_HEADER_SIZE: Final = 46
+_MEMBER_LENGTHS: Final = Struct("<3H")
 _XML_SUFFIXES: Final = (".xml", ".rels", ".vml")
 _HYPERLINK_TYPES: Final = frozenset(
     {
@@ -117,15 +123,61 @@ def _scan_package(package: ZipFile) -> bool:
     return package.testzip() is not None
 
 
+def _directory_entries_fit(stream: BinaryIO, offset: int, end: int, count: int) -> bool:
+    # The EOCD count alone is advisory. Walk the headers without allocating entries.
+    for _ in range(count):
+        if offset + _CENTRAL_HEADER_SIZE > end:
+            return False
+        stream.seek(offset)
+        header = stream.read(_CENTRAL_HEADER_SIZE)
+        if len(header) != _CENTRAL_HEADER_SIZE or not header.startswith(b"PK\x01\x02"):
+            return False
+        offset += _CENTRAL_HEADER_SIZE + sum(_MEMBER_LENGTHS.unpack_from(header, 28))
+    return offset == end
+
+
+def _bounded_directory(stream: BinaryIO) -> bool:
+    size = stream.seek(0, 2)
+    if not _ZIP_END.size <= size <= _PACKAGE_LIMIT:
+        return False
+    start = max(0, size - (_ZIP_END.size + 65535))
+    stream.seek(start)
+    tail = stream.read(size - start)
+    index = tail.rfind(_ZIP_END_MAGIC)
+    if index < 0 or index + _ZIP_END.size > len(tail):
+        return False
+    _, disk, directory_disk, disk_count, count, length, offset, comment = (
+        _ZIP_END.unpack_from(tail, index)
+    )
+    end = start + index
+    if (
+        disk
+        or directory_disk
+        or disk_count != count
+        or count > _ENTRY_LIMIT
+        or length > _DIRECTORY_LIMIT
+        or offset + length != end
+        or end + _ZIP_END.size + comment != size
+    ):
+        return False
+    # ZIP64 can override the bounded classic directory metadata during ZipFile parsing.
+    if end >= 20:
+        stream.seek(end - 20)
+        if stream.read(4) == b"PK\x06\x07":
+            return False
+    return _directory_entries_fit(stream, offset, end, count)
+
+
 def word_link_risk(path: Path) -> bool:
     """Return whether Word must skip the copy because link safety is uncertain."""
     if path.suffix.lower() not in WORD_SUFFIXES:
         return True
     try:
-        if path.stat().st_size > _PACKAGE_LIMIT:
-            return True
-        with ZipFile(path) as package:
-            return _scan_package(package)
+        with path.open("rb") as stream:
+            if not _bounded_directory(stream):
+                return True
+            with ZipFile(stream) as package:
+                return _scan_package(package)
     except (
         OSError,
         BadZipFile,

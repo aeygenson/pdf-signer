@@ -21,6 +21,8 @@ Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`
 
 ### Live check on Windows (deferred, no machine yet)
 
+This checklist includes planned Word conversion and sharing features from later tasks.
+
 1. Run from source as above. The window opens; the toolbar shows icons.
 2. Open a PDF, add a signature and a text, **Save as** a new file, open it in another viewer: elements are in place.
 3. Settings → Theme: light, dark, system. All switch without restart.
@@ -48,11 +50,12 @@ The Windows system Share dialog is not in this task (decision Q5).
    pip install -e .
    python -m pdf_signer
    ```
-   `pip install -e .` also installs PyObjC on macOS (share sheet).
-3. Shortcuts use Cmd instead of Ctrl (Cmd+O, Cmd+S, Cmd+Shift+S, Cmd+Z, Cmd+Shift+Z, Cmd+F, Cmd+G / Cmd+Shift+G, Cmd+Q).
+3. Planned shortcuts use Cmd instead of Ctrl (Cmd+O, Cmd+S, Cmd+Shift+S, Cmd+Z, Cmd+Shift+Z, Cmd+F, Cmd+G / Cmd+Shift+G, Cmd+Q).
    F-key shortcuts (F3, F4) need Fn. Cmd+scroll zooms.
 
 ### Live check on macOS (deferred, no Mac yet)
+
+This checklist includes planned Word and Pages conversion, sharing and Dock file opening from later tasks.
 
 1. Steps 1 to 3 and 10 of the Windows list (open, sign, save, themes, look).
 2. Open a `.docx` with **Microsoft Word installed**. Word may ask once for Automation permission
@@ -65,8 +68,9 @@ The Windows system Share dialog is not in this task (decision Q5).
 7. **Dock drop**: with the program running (started from the `.app` is task 10b, so start `python -m pdf_signer` and drop a PDF on the **Python**
    Dock icon, or use Finder "Open With" once an app bundle exists). The PDF must open in the running window. Report if nothing happens.
 
-## What the automatic CI already shows (GitHub Actions)
+## Planned CI checks (GitHub Actions)
 
-Tests on Ubuntu, Windows and macOS (Apple Silicon and Intel); LibreOffice conversion on all three; the real Qt window with light and dark theme
-as screenshots in the run's Artifacts (`screenshots-windows`, `screenshots-macos-arm`, `screenshots-macos-intel`, `screenshots-linux`).
-Not shown by CI: Word, Pages, mail clients, Telegram, WhatsApp, the share sheet, a real Dock drop (see `docs/design/task-010.md`).
+A later task plans tests and LibreOffice conversion on Ubuntu, Windows and macOS (Apple Silicon, plus Intel if a runner is available).
+It also plans to upload light and dark screenshots of the Qt window as workflow artifacts.
+CI results and screenshots are pending. The live checks above cover Word, Pages, mail clients, Telegram, WhatsApp,
+the share sheet and Dock drop (see `docs/design/task-010.md`).

@@ -1,4 +1,5 @@
 from pathlib import Path
+from struct import pack_into
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
@@ -98,12 +99,26 @@ def test_word_link_risk_rejects_oversized_xml(
     assert word_link_risk(source)
 
 
-def test_word_link_risk_rejects_too_many_entries(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("check", ["count", "forged_count", "bytes"])
+def test_word_link_risk_bounds_directory_before_zipfile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, check: str
 ) -> None:
     source = tmp_path / "large.dotx"
     _write_package(source, {"word/header1.xml": "<part/>"})
     monkeypatch.setattr(word_guard, "_ENTRY_LIMIT", 3)
+    if check == "forged_count":
+        content = bytearray(source.read_bytes())
+        end = content.rindex(b"PK\x05\x06")
+        pack_into("<HH", content, end + 8, 3, 3)
+        source.write_bytes(content)
+    elif check == "bytes":
+        monkeypatch.setattr(word_guard, "_ENTRY_LIMIT", 4)
+        monkeypatch.setattr(word_guard, "_DIRECTORY_LIMIT", 128)
+
+    def unexpected_zipfile(_stream: object) -> None:
+        pytest.fail("ZipFile initialized before directory validation")
+
+    monkeypatch.setattr(word_guard, "ZipFile", unexpected_zipfile)
     assert word_link_risk(source)
 
 

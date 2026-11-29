@@ -2,18 +2,31 @@
 
 import ctypes
 import logging
-import subprocess
 import sys
 from ctypes import wintypes
-from pathlib import Path
 from typing import Protocol
 
 _LOGGER = logging.getLogger(__name__)
 _KILL_ON_CLOSE = 0x2000
 _EXTENDED_LIMIT_INFORMATION = 9
+_SNAP_THREADS = 0x4
+_THREAD_SUSPEND_RESUME = 0x2
 CREATE_NEW_PROCESS_GROUP = 0x200
 CREATE_NO_WINDOW = 0x08000000
+CREATE_SUSPENDED = 0x4
 DETACHED_PROCESS = 0x8
+
+
+class _ThreadEntry(ctypes.Structure):
+    _fields_ = [
+        ("size", wintypes.DWORD),
+        ("usage", wintypes.DWORD),
+        ("thread_id", wintypes.DWORD),
+        ("owner_pid", wintypes.DWORD),
+        ("base_priority", wintypes.LONG),
+        ("delta_priority", wintypes.LONG),
+        ("flags", wintypes.DWORD),
+    ]
 
 
 class _BasicLimits(ctypes.Structure):
@@ -53,6 +66,9 @@ class JobApi(Protocol):
     def terminate(self, job: int) -> bool:
         """Stop all processes assigned to the job."""
 
+    def resume(self, pid: int) -> bool:
+        """Resume the primary thread of a suspended helper."""
+
     def close(self, handle: int) -> None:
         """Release the supplied kernel handle."""
 
@@ -84,7 +100,27 @@ class _KernelJobs:
             ),
             ("TerminateJobObject", (wintypes.HANDLE, wintypes.UINT), wintypes.BOOL),
             ("CloseHandle", (wintypes.HANDLE,), wintypes.BOOL),
-            ("GetSystemDirectoryW", (wintypes.LPWSTR, wintypes.UINT), wintypes.UINT),
+            (
+                "CreateToolhelp32Snapshot",
+                (wintypes.DWORD, wintypes.DWORD),
+                wintypes.HANDLE,
+            ),
+            (
+                "Thread32First",
+                (wintypes.HANDLE, ctypes.POINTER(_ThreadEntry)),
+                wintypes.BOOL,
+            ),
+            (
+                "Thread32Next",
+                (wintypes.HANDLE, ctypes.POINTER(_ThreadEntry)),
+                wintypes.BOOL,
+            ),
+            (
+                "OpenThread",
+                (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD),
+                wintypes.HANDLE,
+            ),
+            ("ResumeThread", (wintypes.HANDLE,), wintypes.DWORD),
         )
         for name, arguments, result in signatures:
             function = getattr(self._kernel, name)
@@ -123,29 +159,33 @@ class _KernelJobs:
     def close(self, handle: int) -> None:
         self._kernel.CloseHandle(handle)
 
-    def taskkill_path(self) -> Path | None:
-        buffer = ctypes.create_unicode_buffer(32768)
-        length = self._kernel.GetSystemDirectoryW(buffer, len(buffer))
-        return Path(buffer.value) / "taskkill.exe" if 0 < length < len(buffer) else None
+    def resume(self, pid: int) -> bool:
+        # Popen closes the primary thread handle. A suspended helper has yet
+        # to execute any code that could create other threads.
+        snapshot = self._kernel.CreateToolhelp32Snapshot(_SNAP_THREADS, 0)
+        if not snapshot or snapshot == ctypes.c_void_p(-1).value:
+            return False
+        try:
+            entry = _ThreadEntry()
+            entry.size = ctypes.sizeof(entry)
+            found = self._kernel.Thread32First(snapshot, ctypes.byref(entry))
+            while found:
+                if entry.owner_pid == pid:
+                    return self._resume_thread(entry.thread_id)
+                entry.size = ctypes.sizeof(entry)
+                found = self._kernel.Thread32Next(snapshot, ctypes.byref(entry))
+            return False
+        finally:
+            self.close(snapshot)
 
-
-def taskkill(pid: int) -> None:
-    """Force termination of the Windows process tree rooted at pid."""
-    try:
-        executable = _KernelJobs().taskkill_path()
-        if executable is not None:
-            subprocess.run(  # noqa: S603  # PY-SEC-2: Absolute system executable and integer PID.
-                [str(executable), "/PID", str(pid), "/T", "/F"],
-                shell=False,
-                check=False,
-                timeout=5,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=CREATE_NO_WINDOW,
-            )
-    except OSError, subprocess.TimeoutExpired:
-        _LOGGER.debug("Process tree fallback failed")
+    def _resume_thread(self, thread_id: int) -> bool:
+        thread = self._kernel.OpenThread(_THREAD_SUSPEND_RESUME, 0, thread_id)
+        if not thread:
+            return False
+        try:
+            return int(self._kernel.ResumeThread(thread)) == 1
+        finally:
+            self.close(thread)
 
 
 class WindowsJob:
@@ -153,6 +193,7 @@ class WindowsJob:
 
     def __init__(self, pid: int, api: JobApi | None = None) -> None:
         """Create a job and assign the helper process to it."""
+        self._pid = pid
         self._api = api if api is not None else _KernelJobs()
         self._handle = self._api.create()
         if self._handle is not None and not (
@@ -162,6 +203,10 @@ class WindowsJob:
             self._handle = None
         if self._handle is None:
             _LOGGER.debug("Process job unavailable")
+
+    def resume(self) -> bool:
+        """Start the helper only after containment has succeeded."""
+        return self._handle is not None and self._api.resume(self._pid)
 
     def terminate(self) -> None:
         """Terminate the job and release its kernel handle."""
