@@ -1,0 +1,29 @@
+{
+  "harness_version": "0.10.0",
+  "role": "tester",
+  "agent": "claude",
+  "agent_version": "2.1.330",
+  "model": null,
+  "effort": null,
+  "skills": [
+    {
+      "name": "common",
+      "fingerprint": "d3e97ce562d327c5"
+    },
+    {
+      "name": "tester",
+      "fingerprint": "0636229b910c126d"
+    },
+    {
+      "name": "agent-claude",
+      "fingerprint": "c8df22cbe169a174"
+    },
+    {
+      "name": "python-guidelines",
+      "fingerprint": "1800d9c4439142d0"
+    }
+  ],
+  "mcp": [],
+  "plugins": [],
+  "prompt": "8412f4106ce54b4a"
+}
