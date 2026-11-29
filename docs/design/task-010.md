@@ -60,6 +60,7 @@ PyObjC has cp314 universal2 wheels).
 | Q2 | Network isolation is **not possible** for Word (Win, Mac), Pages, and LibreOffice on Win/Mac (Linux keeps `unshare`). Residual risk accepted; mitigations in section C. | Risks |
 | Q3 | Word/Pages on macOS are the user's own shared apps: we kill our helper tree, close only *our* document, quit the app only if we started it. Pages opens only `.docx/.doc/.rtf`. | `office/*_macos.py` |
 | Q4 | macOS share sheet via **PyObjC** (macOS-only dependency). Mail = Apple Mail compose service when Apple Mail is the default (or none set). | `share/macos*.py`, pyproject |
+| Q6 | Word is used only for `.docx/.docm/.dotx` that pass a link-risk scan (no external links, fields, auto-update). `.doc/.rtf/.dot` skip Word (LibreOffice, links disabled; Pages on macOS still takes `.doc/.rtf` with no link updates). Reason: Word cannot be told per-open not to update links and we must not change its global setting. | `office/word_guard.py` |
 | Q5 | Windows **system Share dialog is deferred** (needs WinRT window interop, cannot be tested without a machine). Windows mail = Simple MAPI only; no MAPI client = webmail hint. | `share/windows*.py` |
 
 ## Changes
@@ -214,7 +215,26 @@ Script steps, in this order, each in `try/finally`:
 3. Find the new `WINWORD.EXE` whose `CommandLine` contains `/Automation` and which was not in
    step 1; write its PID to `$env:PDFSIGNER_PID` (Python uses it to kill that process on
    Cancel/timeout: `taskkill /PID n /T /F`; if no file exists nothing else is killed).
-4. `Visible=$false`, `DisplayAlerts=0`, `AutomationSecurity=3`. **No `Options.*` changes.**
+4. `Visible=$false`, `DisplayAlerts=0`, `AutomationSecurity=3` (ForceDisable), then **read it back**; if it is not 3
+   print `PDFSIGNER:unavailable` and quit (fail closed). All of this happens **before** step 5. **No `Options.*` changes.**
+
+**Link-update guard (Word, both OS; security finding round 1).** `Documents.Open` has no per-call "do not update
+links" switch, and `Options.UpdateLinksAtOpen` is a global user setting that we must not change. So the guard is a
+**pre-open scan in Python** (`office/word_guard.py`, no OS code), run on the private copy before Word is started:
+- `.docx`/`.docm`/`.dotx`: open as zip (size and entry-count limits, no extraction to disk). Word is refused
+  (`ConverterUnavailable`, so the lookup falls to LibreOffice, which has `links-disabled`) when any of these is found:
+  a relationship with `TargetMode="External"` whose type is not `hyperlink`; any `oleObject` with a link (`r:id` to an
+  external target or `w:fldChar`/`instrText`/`fldSimple` containing `LINK`, `INCLUDEPICTURE`, `INCLUDETEXT`, `DDE`,
+  `DDEAUTO`, `IMPORT`, `AUTOTEXT`); `w:updateFields` in `settings.xml`; an external `attachedTemplate`; a corrupt or
+  oversized zip. Otherwise Word opens it.
+- `.doc`, `.rtf`, `.dot` and anything not scannable: **Word is not used** (fall back to LibreOffice; if absent, the
+  missing-converter message). Decision Q6 above.
+- The scan is a pure function `word_link_risk(path) -> bool`; unknown means risk. Tests use crafted zips.
+
+**macOS Word guard.** Same scan. In addition, the AppleScript, **before** `open`: saves the current
+`automation security`, sets it to force disable, reads it back (not force disable: `PDFSIGNER:unavailable`, no `open`),
+and restores the saved value in an `on error`/final block (the shared Word instance's settings are preserved). The test
+checks the script text orders `set automation security` before `open` and contains the restore.
 5. `Documents.Open(FileName, ConfirmConversions=$false, ReadOnly=$true, AddToRecentFiles=$false,
    PasswordDocument='x', PasswordTemplate='x', Revert=$false, WritePasswordDocument='x',
    WritePasswordTemplate='x', Format, Encoding, Visible=$false, OpenAndRepair=$false,
@@ -439,6 +459,11 @@ Unit (all OS):
 12. `test_code_quality`: ruff and mypy ×3 platforms.
 
 Real OS (run on the runner, details in "What CI proves"):
+- Windows (also): a native test makes a directory junction (`mklink /J`, no admin needed) used as an ancestor of the
+  private storage/save target; the code must refuse, and a sentinel file in the junction target stays untouched. Same on
+  macOS with a symlink ancestor (the existing POSIX symlink cases must run there, not be skipped).
+- Word guard: crafted docx (external OLE link, `INCLUDEPICTURE`, `updateFields`, external template, plain hyperlink only,
+  corrupt zip, `.doc`/`.rtf`) → expected risk/no-risk; a risky file never reaches the Word argv (fake runner not called).
 - Windows: real `%APPDATA%` path; settings and library round-trip in it; real job-object kill of a grandchild; PowerShell wrapper with a
   trivial script echoes an env path with spaces/Cyrillic/quotes unchanged; the Word script reports `unavailable` when Word is absent (skipped when present);
   `mapi32.dll` exports `MAPISendMailW`; registry read of a known key; `explorer.exe /select,` starts; Qt clipboard URL list readable by
