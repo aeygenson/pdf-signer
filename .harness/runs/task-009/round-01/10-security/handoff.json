@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "task_id": "task-009",
+  "round": 1,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "No high or critical security findings, with one low-severity menu contrast defect.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-009.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "install.sh",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/app.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/themes.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/resources/icons/LICENSE.txt",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/resources/icons/SOURCE.txt",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/icons.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/main_window.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/settings_dialog.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/signature_menu.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/toolbar_style.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/viewer_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_icons.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_settings.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-009/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-009/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "low",
+      "location": "pdf_signer/ui/toolbar_style.py:76",
+      "description": "New in task 009. In offscreen Fusion, open File in dark mode, select Open with Down, then apply the light palette while the menu stays open. The row stays selected, but its icon changes from highlighted white (#ffffff) to normal dark (#1d2025) on the blue highlight until selection moves. Palette refresh should apply the new highlighted foreground to the still-selected row and restore the new normal icon when that row loses selection. A local user can trigger this through a system palette change while a menu is open. The effect is limited to contrast."
+    }
+  ]
+}
