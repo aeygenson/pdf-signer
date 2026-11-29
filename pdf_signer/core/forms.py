@@ -1,6 +1,7 @@
 """Read and validate the form data of a live PDF document."""
 
 import unicodedata
+from collections.abc import Sequence
 from typing import cast
 
 import pymupdf
@@ -8,7 +9,8 @@ from pymupdf import mupdf
 
 from .fonts import has_glyph
 from .forms_model import FieldChange, FieldKind, FieldValue, FormError, FormField
-from .forms_read import read_fields
+from .forms_read import radio_selection, read_fields
+from .forms_write import write_changes
 
 
 class FormDocument:
@@ -64,8 +66,8 @@ class FormDocument:
                 previous = stops.setdefault(key, field)
                 if (
                     field.kind == FieldKind.RADIO
-                    and field.on_state == field.value
-                    and previous.on_state != previous.value
+                    and field.selected
+                    and not previous.selected
                 ):
                     stops[key] = field
         ordered = list(stops.values())
@@ -95,8 +97,24 @@ class FormDocument:
         )[: field.max_length]
         return cleaned, cleaned != normalized
 
+    def selected_radio(self, field: FormField) -> int | None:
+        """Return the selected widget, including one on a deleted source page."""
+        return next(
+            (
+                xref
+                for xref, selected in radio_selection(
+                    self._document, field.field_xref
+                ).items()
+                if selected
+            ),
+            None,
+        )
+
     def check(self, change: FieldChange) -> None:
         """Validate an edit without mutating the document."""
+        self._check(change, restoring=False)
+
+    def _check(self, change: FieldChange, *, restoring: bool) -> None:
         fields = [
             field
             for field in self.ordered(tuple(range(self._document.page_count)))
@@ -104,7 +122,38 @@ class FormDocument:
         ]
         if not fields:
             raise FormError("form.readonly")
-        _check_value(fields, change.new)
+        if not restoring:
+            _check_value(fields, change.new)
+        if (
+            not restoring
+            and change.new_widget is not None
+            and not any(
+                field.kind == FieldKind.RADIO
+                and field.xref == change.new_widget
+                and field.on_state == change.new
+                for field in fields
+            )
+        ):
+            raise FormError("form.value_invalid")
+
+    def apply(self, changes: Sequence[FieldChange]) -> set[int]:
+        """Write validated edits without changing the source file."""
+        return self._apply(changes, restoring=False)
+
+    def restore(self, changes: Sequence[FieldChange]) -> set[int]:
+        """Restore values previously read from this document for undo."""
+        return self._apply(changes, restoring=True)
+
+    def _apply(self, changes: Sequence[FieldChange], *, restoring: bool) -> set[int]:
+        if not changes:
+            return set()
+        for change in changes:
+            self._check(change, restoring=restoring)
+        fields = self.ordered(tuple(range(self._document.page_count)))
+        pages = write_changes(self._document, fields, changes)
+        for page in pages:
+            self._fields.pop(page, None)
+        return pages
 
     def _roots(self) -> mupdf.PdfObj:
         pdf = mupdf.pdf_document_from_fz_document(self._document.this)

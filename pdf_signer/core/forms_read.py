@@ -15,6 +15,7 @@ from .forms_model import (
     MAX_VALUE_CHARS,
     MULTI_SELECT,
     MULTILINE,
+    NO_TOGGLE_OFF,
     PASSWORD,
     PUSH_BUTTON,
     RADIO,
@@ -97,12 +98,33 @@ def _button_state(raw: mupdf.PdfObj, kind: FieldKind) -> str:
     if kind not in (FieldKind.CHECKBOX, FieldKind.RADIO):
         return ""
     normal = raw.pdf_dict_getp("AP/N")
-    for index in range(normal.pdf_dict_len()):
-        state = str(normal.pdf_dict_get_key(index).pdf_to_name())
-        if state != "Off":
-            return state
+    if not normal.pdf_is_stream():
+        for index in range(normal.pdf_dict_len()):
+            state = str(normal.pdf_dict_get_key(index).pdf_to_name())
+            if state != "Off":
+                return state
     state = str(raw.pdf_dict_gets("AS").pdf_to_name())
     return state if state and state != "Off" else "Yes"
+
+
+def radio_selection(document: pymupdf.Document, owner: int) -> dict[int, bool]:
+    """Read all radio widget states, including members that cannot be focused."""
+    pdf = mupdf.pdf_document_from_fz_document(document.this)
+    raw = pdf.pdf_load_object(owner)
+    kids = raw.pdf_dict_gets("Kids")
+    widgets = [kids.pdf_array_get(index) for index in range(kids.pdf_array_len())]
+    if not widgets:
+        return {owner: _selected(raw)}
+    return {
+        int(widget.pdf_to_num()): _selected(widget)
+        for widget in widgets
+        if widget.pdf_is_indirect()
+        and widget.pdf_dict_gets("Subtype").pdf_to_name() == "Widget"
+    }
+
+
+def _selected(raw: mupdf.PdfObj) -> bool:
+    return str(raw.pdf_dict_gets("AS").pdf_to_name()) not in ("", "Off")
 
 
 def _owner(pdf: mupdf.PdfDocument, xref: int, raw: mupdf.PdfObj) -> int:
@@ -134,6 +156,7 @@ def _read_field(
         return None
     flags = int(raw.pdf_dict_gets_inheritable("Ff").pdf_to_int())
     max_length = int(raw.pdf_dict_gets_inheritable("MaxLen").pdf_to_int())
+    font_size = float(widget.text_fontsize or 0)
     kind = _kind(field_type, flags)
     return FormField(
         xref=widget.xref,
@@ -155,8 +178,10 @@ def _read_field(
         options=_options(raw.pdf_dict_gets_inheritable("Opt")),
         on_state=_button_state(raw, kind),
         value=_value(raw.pdf_dict_gets_inheritable("V"), kind),
-        font_size=float(widget.text_fontsize or 0),
+        font_size=font_size if isfinite(font_size) and font_size > 0 else 0,
         order=0,
+        selected=kind in (FieldKind.CHECKBOX, FieldKind.RADIO) and _selected(raw),
+        no_toggle_off=bool(flags & NO_TOGGLE_OFF),
     )
 
 

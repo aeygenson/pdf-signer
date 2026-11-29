@@ -59,7 +59,7 @@ class Tools:
     def activate(self, kind: Kind, checked: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Preserve the existing positional callback signature.
         """Activate or clear the indicated overlay tool."""
         self.clear_signature()
-        if checked and not self.window.pages.editing_overlay.finish_text(commit=True):
+        if checked and not self.window.editing.finish_edits():
             self.clear_tool()
             return
         self.kind = kind if checked else None
@@ -79,10 +79,7 @@ class Tools:
 
     def arm_signature(self, image_id: str) -> bool:
         """Arm a signature after completing the current text edit."""
-        if (
-            self.window.document is None
-            or not self.window.pages.editing_overlay.finish_text(commit=True)
-        ):
+        if self.window.document is None or not self.window.editing.finish_edits():
             return False
         self.clear_tool()
         self.kind = Kind.SIGNATURE
@@ -99,7 +96,7 @@ class Tools:
     def apply_style(self, name: str, value: float | str) -> None:
         """Apply a style to selected text overlays or store it as a default."""
         overlay = self.window.pages.editing_overlay
-        if not overlay.finish_text(commit=True):
+        if not self.window.editing.finish_edits():
             self.sync_selection()
             return
         selected = [

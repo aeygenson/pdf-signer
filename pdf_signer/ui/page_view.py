@@ -1,6 +1,5 @@
 """Lay out PDF pages and handle viewport navigation."""
 
-from bisect import bisect_right
 from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import QEvent, QPoint, QRectF, Qt, QTimer, Signal
@@ -19,10 +18,12 @@ from pdf_signer.core.document import PdfDocument
 from pdf_signer.core.search import SearchHit
 
 from .page_item import PageItem
+from .page_visibility import nearby_pages, page_at_top
 from .render_queue import RenderQueue
 from .search_highlights import paint_search_hits
 
 if TYPE_CHECKING:
+    from .form_layer import FormInteraction
     from .overlay_interaction import OverlayInteraction
 
 PAGE_LAYER = 0
@@ -48,6 +49,7 @@ class PageView(QGraphicsView):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.document: PdfDocument | None = None
         self.overlay: OverlayInteraction | None = None
+        self.forms: FormInteraction | None = None
         self.pages: list[PageItem] = []
         self.bottoms: list[float] = []
         self.highlights: list[QGraphicsRectItem] = []
@@ -63,8 +65,7 @@ class PageView(QGraphicsView):
         self._background()
 
     def _background(self) -> None:
-        color = self.palette().color(QPalette.ColorRole.Dark)
-        self.setBackgroundBrush(color)
+        self.setBackgroundBrush(self.palette().color(QPalette.ColorRole.Dark))
 
     def changeEvent(self, event: QEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
         """Refresh the scene background when the palette changes."""
@@ -74,6 +75,8 @@ class PageView(QGraphicsView):
             QEvent.Type.ApplicationPaletteChange,
         ):
             self._background()
+            if self.forms:
+                self.forms.restyle()
 
     def viewportEvent(self, event: QEvent) -> bool:  # noqa: N802  # PY-NAME-6: Qt override.
         """Refresh cached rendering when the display scale changes."""
@@ -109,6 +112,8 @@ class PageView(QGraphicsView):
         self.current_page = min(index, document.page_count - 1)
         if self.overlay:
             self.overlay.rebuild()
+        if self.forms:
+            self.forms.rebuild()
         self.fit(self.mode)
         self.go_to(min(index, document.page_count - 1))
 
@@ -126,21 +131,21 @@ class PageView(QGraphicsView):
 
     def event(self, event: QEvent) -> bool:
         """Offer shortcut override events to the text editor."""
-        overlay = getattr(self, "overlay", None)
-        if (
-            event.type() == QEvent.Type.ShortcutOverride
-            and overlay
-            and overlay.shortcut_override(event)
-        ):
-            return True
+        if event.type() == QEvent.Type.ShortcutOverride:
+            overlay = getattr(self, "overlay", None)
+            if overlay and overlay.shortcut_override(event):
+                return True
         return super().event(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
         """Dispatch a press to the overlay controller or the page view."""
         if self.overlay and self.overlay.press(event):
-            event.accept()
-        else:
+            if self.forms:
+                self.forms.finish()
+        elif not self.forms or not self.forms.press(event):
             super().mousePressEvent(event)
+            return
+        event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
         """Dispatch a pointer move to the overlay controller or page view."""
@@ -165,23 +170,22 @@ class PageView(QGraphicsView):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
         """Offer key presses to the editing controls."""
-        if self.overlay and self.overlay.key(event):
+        if (self.forms and self.forms.key(event)) or (
+            self.overlay and self.overlay.key(event)
+        ):
             event.accept()
         else:
             super().keyPressEvent(event)
 
     def nearby_pages(self) -> list[int]:
         """Return the visible pages and adjacent render candidates."""
-        bounds = self.mapToScene(self.viewport().rect()).boundingRect()
-        start = min(bisect_right(self.bottoms, bounds.top()), len(self.pages) - 1)
-        end = min(bisect_right(self.bottoms, bounds.bottom()), len(self.pages) - 1)
-        center = bounds.center().y()
-        visible = range(start, end + 1)
-        nearest = sorted(
-            visible,
-            key=lambda i: abs(self.pages[i].sceneBoundingRect().center().y() - center),
-        )
-        return nearest + [i for i in (start - 1, end + 1) if 0 <= i < len(self.pages)]
+        return nearby_pages(self)
+
+    def focusNextPrevChild(self, forward: bool) -> bool:  # noqa: N802, FBT001  # PY-NAME-6, PY-DEF-3: Qt focus traversal override.
+        """Offer Tab or Shift+Tab to the active form."""
+        if self.forms and self.forms.step(1 if forward else -1):
+            return True
+        return super().focusNextPrevChild(forward)
 
     def viewport_changed(self) -> None:
         """Update the current page and schedule rendering after scrolling."""
@@ -191,6 +195,8 @@ class PageView(QGraphicsView):
                 self.current_page = index
                 self.page_changed.emit(index)
             self.renders.schedule()
+            if self.forms:
+                self.forms.refresh()
 
     def go_to(self, index: int, rect: QRectF | None = None) -> None:
         """Scroll to the page or center a page-local rectangle."""
@@ -206,10 +212,7 @@ class PageView(QGraphicsView):
 
     def page_at_top(self) -> int:
         """Return the page index at the viewport's top edge."""
-        return min(
-            bisect_right(self.bottoms, self.mapToScene(QPoint()).y()),
-            len(self.pages) - 1,
-        )
+        return page_at_top(self)
 
     def fit(self, mode: str, anchor: QPoint | None = None) -> None:
         """Adjust zoom to the requested fitting mode."""

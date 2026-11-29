@@ -44,7 +44,7 @@ class Sharing(QObject):
         window = self.window
         if self._busy or self._menu_open:
             return
-        if not window.pages.editing_overlay.finish_text(commit=True):
+        if not window.editing.finish_edits():
             return
         document = window.document
         if document is None:
@@ -165,7 +165,7 @@ class Sharing(QObject):
     def _share(self, target_id: str, choice: str | None) -> None:
         if self._busy:
             return
-        if not self.window.pages.editing_overlay.finish_text(commit=True):
+        if not self.window.editing.finish_edits():
             return
         path = self._path
         saved_file = self._saved_file

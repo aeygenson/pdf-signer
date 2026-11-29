@@ -10,6 +10,7 @@ MAX_VALUE_CHARS: Final = 10_000
 READ_ONLY: Final = 1
 MULTILINE: Final = 1 << 12
 PASSWORD: Final = 1 << 13
+NO_TOGGLE_OFF: Final = 1 << 14
 RADIO: Final = 1 << 15
 PUSH_BUTTON: Final = 1 << 16
 COMBO: Final = 1 << 17
@@ -55,6 +56,8 @@ class FormField:
     value: FieldValue
     font_size: float
     order: int
+    selected: bool = False
+    no_toggle_off: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +67,8 @@ class FieldChange:
     field_xref: int
     old: FieldValue
     new: FieldValue
+    old_widget: int | None = None
+    new_widget: int | None = None
 
 
 class FormError(Exception):

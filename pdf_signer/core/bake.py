@@ -10,6 +10,7 @@ import pymupdf
 from .bake_image import insert_signature
 from .document import PdfDocument
 from .fonts import ASCENT, overlay_font_path
+from .forms_save import has_widgets, prepare_forms, select_form_pages
 from .geometry import PageGeometry, Point
 from .overlay import COLORS, MARK_PATHS, TEXT_KINDS, Kind, OverlayItem, line_height
 from .save import SaveError
@@ -37,6 +38,7 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
     *,
     raster_pages: frozenset[int] = frozenset(),
     images: Mapping[str, bytes] | None = None,
+    flatten: bool = False,
 ) -> bytes:
     """Return the baked PDF bytes after verifying that redacted content is gone."""
     by_page = defaultdict(list)
@@ -45,7 +47,8 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
     known: dict[str, int] = {}
     try:
         with pymupdf.open("pdf", document.export_bytes()) as out:
-            out.select(list(document.order))
+            select_form_pages(out, document.order)
+            text_added = prepare_forms(out, flatten=flatten)
             whiteouts_by_page = {
                 index: rects
                 for index, source in enumerate(document.order)
@@ -57,7 +60,6 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
                     ]
                 )
             }
-            text_added = False
             redacted_images = strip_previews(out, set(whiteouts_by_page))
             fingerprints = image_fingerprints(out, redacted_images)
             terms = set()
@@ -117,6 +119,8 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
                         else:
                             _check_pending_redactions(page)
                     if index in raster_pages:
+                        if has_widgets(page):
+                            raise SaveError("save.whiteout_form")
                         page = rasterize(page, whiteouts)
                     text_added |= _bake_page(
                         page, geometry, items_on_page, font_name, images or {}, known
@@ -124,6 +128,8 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
                     page.set_rotation(geometry.rotation)
                 elif index in raster_pages:
                     page = out[index]
+                    if has_widgets(page):
+                        raise SaveError("save.whiteout_form")
                     rotation = page.rotation
                     page.set_rotation(0)
                     rasterize(page, []).set_rotation(rotation)
@@ -155,6 +161,8 @@ def bake(  # noqa: C901, PLR0915  # PY-DEF-2: Preserve the bake sequence pending
                 | (layered_pages - raster_pages)
             )
             if affected:
+                if not flatten and any(has_widgets(out[index]) for index in affected):
+                    raise SaveError("save.whiteout_form")
                 key = (
                     "save.retained_image"
                     if affected == affected_images

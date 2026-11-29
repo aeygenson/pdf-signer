@@ -28,6 +28,7 @@ class Settings:
     thumbnail_size: int = 200
     thumbnail_width: int | None = None
     thumbnails_visible: bool = True
+    form_highlight: bool = True
     window: dict[str, int] = field(default_factory=lambda: {"w": 1100, "h": 800})
     _extra: dict[str, object] = field(default_factory=dict, repr=False)
 
@@ -56,6 +57,7 @@ class Settings:
                 v is None or (type(v) is int and 0 < v <= 16777215)
             ),
             "thumbnails_visible": lambda v: type(v) is bool,
+            "form_highlight": lambda v: type(v) is bool,
         }
         broken = False
         try:
