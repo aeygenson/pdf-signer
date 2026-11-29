@@ -1,0 +1,1 @@
+Yes, to the developer. Implement the round 3 additions A, B, C and Step 6 as written in docs/design/task-008.md (user's decision 'Yes, with fallback').
