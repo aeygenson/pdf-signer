@@ -210,14 +210,45 @@ User's live check (KDE/Wayland, real files): open a real Cyrillic `.docx` via Fi
 sign it; Save → `<name>_signed.pdf`; check in Okular. Open a document while LibreOffice is open with another file: both fine.
 Cancel a conversion of a large document; then `pgrep -a soffice` shows nothing of ours. "Open with" from Dolphin on a `.docx`.
 
+## Round 3 additions (user-approved after the security review)
+
+### A. Offline conversion (task.md: "headless, offline")
+- Isolation modes, chosen per launcher in `convert.py` (or a new `convert_isolation.py` if it passes 300 lines):
+  - Native: argv is prefixed with `unshare --net --map-root-user` when a one-time probe works. Probe: run
+    `unshare --net --map-root-user true` (argv list, short timeout, cached in a module-level value, injectable for tests).
+    The `unshare` binary is found with `shutil.which`; absent or non-zero exit → probe failed.
+  - Flatpak: add `--unshare=network` to the `flatpak run` argv.
+  - Snap, or a failed probe: NO refusal (user's decision). Convert anyway in the fallback mode below.
+- Mode name returned/logged: `isolated` or `links-disabled`. The log line has only the mode and the target extension, never a path.
+- Always (also when isolated) seed the temp profile `registrymodifications.xcu` with: `Writer/Content/Update/Link = 2` (never),
+  plus related keys for external images/OLE/fields that the developer verifies on LibreOffice 26.2 (for example
+  `Writer/Content/Update/Field`, `Writer/Content/Update/Chart`, and the load option for linked graphics); the developer lists
+  the verified keys in notes. Keys that LibreOffice 26.2 does not know are not added.
+- Tests: a fake converter that opens a socket fails with `OSError` under isolation (skip with reason if the probe fails on the machine);
+  the fallback mode is chosen when the probe is patched to fail and when the launcher is snap; flatpak argv contains `--unshare=network`;
+  a real LibreOffice test with a document that has an external image link (local `http://127.0.0.1:<port>` server in the test) converts
+  and the server received no request, in both modes (probe patched to fail for `links-disabled`).
+
+### B. ZIP content check
+`_has_office_format` must not accept any ZIP. For a ZIP, read `[Content_Types].xml` and accept only if the main part content type is
+Word (`...wordprocessingml.document.main+xml`, `...wordprocessingml.template.main+xml`, also the macro-enabled variants `.docm`-style
+`...ms-word.document.macroEnabled.main+xml`), or read `mimetype` and accept only `application/vnd.oasis.opendocument.text` and
+`application/vnd.oasis.opendocument.text-template`. Content decides, not the suffix: an .odt saved as .docx still converts. An xlsx/pptx/ods
+renamed to .docx, a ZIP without either member, or a corrupt ZIP → `convert.failed`, no process started. Tests for each.
+
+### C. Macros
+Seed `DisableMacrosExecution=true` (`org.openoffice.Office.Common/Security/Scripting`, the verified path on 26.2) in addition to the
+security level. Test: a real LibreOffice test with a document whose macro would write a marker file on load; after conversion the marker does not exist.
+If an inert macro document cannot be built reliably in the test, the developer says so in notes and tests the profile content plus the key's presence in the file.
+
 ## Risks
 - Snap and flatpak LibreOffice run in sandboxes that may not see `/tmp`; flatpak gets `--filesystem=<workdir>`,
   snap cannot be fixed without guessing. They are detected and tried; a failure shows `convert.failed`.
   Only the fake tests cover them on this machine. Not a blocker for the user (native `/usr/bin/soffice`).
 - `killpg` after the wrapper has exited and been reaped could in theory hit a reused group id; the window is
   microseconds and the group is ours. A converter that detaches into a new session escapes the kill (soffice does not).
-- Documents can reference external links/images; macros are blocked by the seeded security level, link updating is not
-  explicitly tested. LibreOffice runs with the user's permissions: the usual risk of opening an untrusted document.
+- Documents can reference external links/images; see Round 3 additions A (offline) and C (macros). In `links-disabled` mode a
+  key unknown to LibreOffice could leave a fetch possible; the real test with a local server is the check. LibreOffice runs with the user's permissions: the usual risk of opening an untrusted document.
 - Profile creation makes the first conversion slower (several seconds); the progress dialog covers it.
 - Keep each new file ≤ 300 lines; `main_window.py` is at 289.
 
@@ -233,4 +264,5 @@ Cancel a conversion of a large document; then `pgrep -a soffice` shows nothing o
 2. `converter_find.py` + `convert.py` + string keys + core tests with the fake converter (argv, errors, temp dir, source untouched, logs).
 3. `PdfDocument.from_converted`, `default_save_name(edited=…)`, `save_actions` and title changes + tests.
 4. UI: `convert_worker.py`, `convert_actions.py`, `open_pdf` branch, open filter, drop, Recent, argv, `.desktop` MimeType + UI tests (incl. Share).
+6. Round 3 additions A, B, C with their tests; gate clean again.
 5. Real LibreOffice integration tests; gate (ruff, mypy, full pytest) clean; developer notes list the verified macro-security key.
