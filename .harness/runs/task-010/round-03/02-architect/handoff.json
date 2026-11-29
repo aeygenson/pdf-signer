@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-010",
+  "round": 3,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Word guard now rejects altChunk element and aFChunk relationships, matching the design.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_tester_word_guard_altchunk.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
