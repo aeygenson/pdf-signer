@@ -3,5 +3,9 @@
   "workflow": "task",
   "round": 1,
   "max_rounds": 5,
-  "stage": "done"
+  "stage": "done",
+  "pull_request": {
+    "number": 6,
+    "url": "https://github.com/aeygenson/pdf-signer/pull/6"
+  }
 }
