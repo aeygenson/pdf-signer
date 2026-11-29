@@ -78,7 +78,9 @@ class IconColors(NamedTuple):
 class SvgIconEngine(QIconEngine):
     """Render SVG strokes at the requested device pixel size."""
 
-    def __init__(self, name: str, svg: bytes, colors: IconColors) -> None:
+    def __init__(
+        self, name: str, svg: bytes, colors: IconColors, *, menu: bool = False
+    ) -> None:
         """Validate the source and keep a cache for this palette."""
         super().__init__()
         if not QSvgRenderer(QByteArray(svg)).isValid():
@@ -86,12 +88,13 @@ class SvgIconEngine(QIconEngine):
         self._name = name
         self._svg = svg
         self._colors = colors
+        self._menu = menu
         self._cache: dict[tuple[str, int, int], QPixmap] = {}
 
     def _color(self, mode: QIcon.Mode) -> str:
         if mode == QIcon.Mode.Disabled:
             return self._colors.disabled.name()
-        if mode in (QIcon.Mode.Selected, QIcon.Mode.Active):
+        if mode == QIcon.Mode.Selected or (mode == QIcon.Mode.Active and self._menu):
             return self._colors.selected.name()
         return self._colors.normal.name()
 
@@ -120,7 +123,7 @@ class SvgIconEngine(QIconEngine):
 
     def clone(self) -> SvgIconEngine:
         """Copy the source and colours for Qt's implicit sharing."""
-        return SvgIconEngine(self._name, self._svg, self._colors)
+        return SvgIconEngine(self._name, self._svg, self._colors, menu=self._menu)
 
     def actualSize(  # noqa: N802  # PY-NAME-6: Qt override.
         self, size: QSize, _mode: QIcon.Mode, _state: QIcon.State
@@ -129,7 +132,7 @@ class SvgIconEngine(QIconEngine):
         return size
 
 
-def make_icon(key: str, colors: IconColors) -> QIcon:
+def make_icon(key: str, colors: IconColors, *, menu: bool = False) -> QIcon:
     """Build a palette-aware icon for the given action key."""
     name = ICON_FILES[key]
-    return QIcon(SvgIconEngine(name, load_svg(name), colors))
+    return QIcon(SvgIconEngine(name, load_svg(name), colors, menu=menu))

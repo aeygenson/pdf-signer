@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-009",
+  "round": 1,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Toolbar hover retains the normal icon colour, menu highlights use the highlighted colour, and all four regression tests pass.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/ui/icons.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/toolbar_style.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_icons.py",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

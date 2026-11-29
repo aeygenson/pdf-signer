@@ -16,7 +16,7 @@ from pytestqt.qtbot import QtBot
 from pdf_signer.i18n import set_language, tr, translator
 from pdf_signer.settings import Settings
 from pdf_signer.themes import apply_theme
-from pdf_signer.ui.icons import ICON_DIR, ICON_FILES, load_svg
+from pdf_signer.ui.icons import ICON_DIR, ICON_FILES, IconColors, load_svg, make_icon
 from pdf_signer.ui.main_window import MainWindow
 from pdf_signer.ui.settings_dialog import SettingsDialog
 
@@ -122,6 +122,78 @@ def _mean_opaque_luminance(image: QImage) -> float:
                     + 0.0722 * pixel.blue()
                 )
     return sum(opaque) / len(opaque)
+
+
+def _icon_image(icon: QIcon, mode: QIcon.Mode) -> QImage:
+    return icon.pixmap(QSize(24, 24), mode).toImage()
+
+
+def _opaque_colours(image: QImage) -> set[str]:
+    return {
+        image.pixelColor(x, y).name()
+        for y in range(image.height())
+        for x in range(image.width())
+        if image.pixelColor(x, y).alpha() == 255
+    }
+
+
+def test_active_toolbar_icon_uses_normal_colour(qapp: QApplication) -> None:
+    apply_theme(qapp, "light")
+    colors = IconColors.from_palette(qapp.palette())
+    icon = make_icon("open", colors)
+    active = _icon_image(icon, QIcon.Mode.Active)
+    assert active == _icon_image(icon, QIcon.Mode.Normal)
+    assert _mean_opaque_luminance(active) < 128
+    selected = _icon_image(icon, QIcon.Mode.Selected)
+    assert _opaque_colours(selected) == {colors.selected.name()}
+
+
+def test_active_menu_icon_uses_highlighted_colour(qapp: QApplication) -> None:
+    apply_theme(qapp, "light")
+    colors = IconColors.from_palette(qapp.palette())
+    icon = make_icon("open", colors, menu=True)
+    active = _icon_image(icon, QIcon.Mode.Active)
+    assert active == _icon_image(icon, QIcon.Mode.Selected)
+    assert _opaque_colours(active) == {colors.selected.name()}
+    assert active != _icon_image(icon, QIcon.Mode.Normal)
+
+
+def test_refresh_restores_toolbar_hover_colours(window: MainWindow) -> None:
+    action = window.actions["open"]
+    assert _mean_opaque_luminance(_icon_image(action.icon(), QIcon.Mode.Active)) < 128
+    window.file_menu.hovered.emit(action)
+    window.toolbar_style.refresh()
+    for action in window.actions.values():
+        icon = action.icon()
+        assert _icon_image(icon, QIcon.Mode.Active) == _icon_image(
+            icon, QIcon.Mode.Normal
+        )
+
+
+def test_file_menu_highlight_restores_shared_icons(
+    window: MainWindow, qapp: QApplication
+) -> None:
+    menu = window.file_menu
+    open_action = window.actions["open"]
+    quit_action = window.actions["quit"]
+    original = _icon_image(open_action.icon(), QIcon.Mode.Normal)
+    menu.hovered.emit(open_action)
+    highlighted = _icon_image(open_action.icon(), QIcon.Mode.Active)
+    assert _opaque_colours(highlighted) == {
+        qapp.palette().highlightedText().color().name()
+    }
+    assert highlighted != original
+    menu.hovered.emit(quit_action)
+    assert _icon_image(open_action.icon(), QIcon.Mode.Active) == original
+    quit_icon = quit_action.icon()
+    assert _icon_image(quit_icon, QIcon.Mode.Active) != _icon_image(
+        quit_icon, QIcon.Mode.Normal
+    )
+    menu.aboutToHide.emit()
+    quit_icon = quit_action.icon()
+    assert _icon_image(quit_icon, QIcon.Mode.Active) == _icon_image(
+        quit_icon, QIcon.Mode.Normal
+    )
 
 
 def test_theme_changes_recolour_icons_without_showing_window(
