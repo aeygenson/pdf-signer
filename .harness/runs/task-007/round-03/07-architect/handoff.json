@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 3,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Result matches the approved design; the user's live check in Firefox and Okular is still pending.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-007.md",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

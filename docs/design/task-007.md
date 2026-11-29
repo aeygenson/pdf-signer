@@ -328,6 +328,11 @@ file is unchanged.
   check proves it. Text extraction cannot see widget text, so tests use rendering.
 - A signed document saved after our rewrite always loses its signature; the warning is the
   only protection. Flatten removes it entirely.
+- Accepted by the user (round 3): after deleting a page, a surviving annotation may still
+  reference a deleted widget's appearance stream, which can stay in the saved file and hold
+  field text (`core/forms_audit.py` collects widget and value references, not the appearance
+  subtree). A later shared audit of removed widgets and their appearance subtrees (whiteout
+  and page deletion) could close it.
 - Thumbnails are not refreshed after a form edit until the next reload (cosmetic).
 - Tab as a window shortcut can collide with Qt focus navigation: tests cover Tab with focus
   in the view and in an editor.
