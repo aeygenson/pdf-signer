@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-007",
+  "round": 1,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Full suite passes and extra independent tests for Cyrillic appearance, refused edits and flatten also pass; live Firefox/Okular check left to the user.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_forms_tester.py",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-007.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
