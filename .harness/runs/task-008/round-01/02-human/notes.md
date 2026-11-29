@@ -1,0 +1,1 @@
+Design approved by the user ('Approve'), including the MimeType= addition in packaging/pdf-signer.desktop.in (not the default handler). Implement as designed.
