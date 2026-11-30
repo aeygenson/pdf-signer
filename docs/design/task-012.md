@@ -33,10 +33,14 @@ Word registry CLSID **and** App Paths `Winword.exe` is a file; `%SystemRoot%\Sys
 Put the detection functions in new `core/office/detect.py` to keep size down.
 
 ### 2. `core/office/script_run.py` (new)
-`run_helper(argv, env, cancel, timeout) -> HelperResult(status: HelperStatus, outcome: TreeOutcome, output: str)`;
+`run_helper(argv, env, cancel, timeout) -> HelperResult(status, outcome, output, returncode)`;
 `HelperStatus = OK | UNAVAILABLE | FAILED | CANCELLED | TIMEOUT`. Uses `run_tree(capture=True)`. The status comes from the
 **last non-empty stdout line** `PDFSIGNER:ok|unavailable|failed` (also `PDFSIGNER:state:<running|stopped>:<value>` parsed by
-macOS Word, see 5); exit code != 0 or no marker = FAILED. Helper mapping to errors lives in one function
+macOS Word, see 5). A nonzero exit or missing final marker is FAILED, except that Word on Windows
+treats a verified PowerShell startup denial as unavailable. Verification uses a process-creation
+denial or a native denial exit code with empty stdout. The constant script writes
+`PDFSIGNER:started` before Word automation. An unexplained exit, explicit document failure,
+Cancel, and timeout remain terminal. The standard helper mapping lives in
 `raise_for(result)`: CANCELLED→`ConvertCancelled`, TIMEOUT→`ConvertError("convert.timeout")`, UNAVAILABLE→`ConverterUnavailable`,
 FAILED→`ConvertError("convert.failed")`. Logs: converter name and status only.
 
@@ -137,7 +141,9 @@ existing test asserts the old texts.
 2. Exact argv/env/script for each converter with names `a b.docx`, `Договор №1.docx`, `it's.docx`, `q"uote.docx`,
    `a;b&c$d.docx`, `$(touch x).docx`, ``a`b.docx``, `a;b.docx`, `-x.docx`: script text contains none of them; path is one element
    (env value or argv); `-EncodedCommand` decodes to the constant; `set automation security` precedes `open` in the macOS text.
-3. Result mapping: ok/unavailable/failed/no marker/non-zero exit; fallback chain Word→Pages→LibreOffice; all unavailable; cancel and
+3. Result mapping: ok/unavailable/failed/no marker/non-zero exit; Windows PowerShell startup denial
+   tries LibreOffice, while an explicit Word document failure or unexplained exit ends the chain;
+   fallback chain Word→Pages→LibreOffice; all unavailable; cancel and
    timeout end the chain and do not try the next converter; risky docx never reaches the runner (runner mock not called).
 4. Follow-up 1: fake runner for macOS Word: probe values restored in cleanup argv after normal, failure, Cancel and time-out; Word
    `stopped` → cleanup quits; probe failure → unavailable with no `open`; cleanup failing twice → `_unsafe`, later convert is

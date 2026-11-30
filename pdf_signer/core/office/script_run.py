@@ -33,6 +33,7 @@ class HelperResult:
     status: HelperStatus
     outcome: TreeOutcome
     output: str
+    returncode: int | None
 
 
 def last_line(output: str) -> str:
@@ -60,7 +61,7 @@ def run_helper(
             "PDFSIGNER:ok": HelperStatus.OK,
             "PDFSIGNER:unavailable": HelperStatus.UNAVAILABLE,
         }.get(last_line(result.output), HelperStatus.FAILED)
-    return HelperResult(status, result.outcome, result.output)
+    return HelperResult(status, result.outcome, result.output, result.returncode)
 
 
 def raise_for(result: HelperResult) -> None:

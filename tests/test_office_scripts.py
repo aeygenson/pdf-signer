@@ -63,6 +63,9 @@ def test_windows_word_exact_argv_and_path_environment(
     ]
     assert b64decode(argv[-1]).decode("utf-16le") == WINDOWS_SCRIPT
     assert name not in WINDOWS_SCRIPT
+    assert WINDOWS_SCRIPT.index("Write-Output 'PDFSIGNER:started'") < (
+        WINDOWS_SCRIPT.index("New-Object -ComObject Word.Application")
+    )
     assert WINDOWS_SCRIPT.index(
         "$word.AutomationSecurity -eq 3"
     ) < WINDOWS_SCRIPT.index("$word.Documents.Open")
@@ -173,7 +176,9 @@ def test_helper_result_uses_exit_status_and_last_stdout_marker(
 ) -> None:
     monkeypatch.setattr(script_run, "run_tree", Mock(return_value=process))
     result = script_run.run_helper(["helper"], {}, None, 10)
-    assert result == script_run.HelperResult(status, process.outcome, process.output)
+    assert result == script_run.HelperResult(
+        status, process.outcome, process.output, process.returncode
+    )
     if error is None:
         script_run.raise_for(result)
     else:

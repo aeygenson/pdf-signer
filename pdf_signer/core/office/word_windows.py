@@ -7,16 +7,22 @@ from base64 import b64encode
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Event
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from pdf_signer.core.convert_types import ConverterUnavailable
+from pdf_signer.core.share.runner import TreeOutcome
 
-from .script_run import HelperStatus, raise_for, run_helper
+from .script_run import HelperStatus, last_line, raise_for, run_helper
 from .word_guard import WORD_SUFFIXES, word_link_risk
 from .word_windows_process import terminate_word
 from .word_windows_script import SCRIPT
 
 log = logging.getLogger(__name__)
+
+# Native access, software restriction policy, and image signature denials.
+_START_DENIAL_CODES: Final = frozenset(
+    {0xC0000022, 0xC0000361, 0xC0000362, 0xC0000363, 0xC0000364, 0xC0000428}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +57,13 @@ class WordWindowsConverter:
             b64encode(SCRIPT.encode("utf-16le")).decode("ascii"),
         ]
         result = run_helper(argv, env, cancel, timeout)
+        if result.outcome is TreeOutcome.START_DENIED or (
+            result.outcome is TreeOutcome.DONE
+            and result.returncode in _START_DENIAL_CODES
+            and not last_line(result.output)
+        ):
+            log.debug("Office helper %s: %s", self.name, HelperStatus.UNAVAILABLE)
+            raise ConverterUnavailable
         log.debug("Office helper %s: %s", self.name, result.status)
         if result.status in {
             HelperStatus.CANCELLED,

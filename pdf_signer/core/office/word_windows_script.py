@@ -4,6 +4,7 @@ from typing import Final
 
 SCRIPT: Final = r"""
 $ErrorActionPreference = 'Stop'
+Write-Output 'PDFSIGNER:started'
 $word = $null
 $doc = $null
 $owned = $false

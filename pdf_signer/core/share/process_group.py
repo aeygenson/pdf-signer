@@ -15,6 +15,7 @@ class TreeOutcome(StrEnum):
     DONE = "done"
     TIMEOUT = "timeout"
     CANCELLED = "cancelled"
+    START_DENIED = "start_denied"
     FAILED = "failed"
 
 

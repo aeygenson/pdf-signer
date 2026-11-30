@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 3,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Verified Windows PowerShell startup denial now falls back to LibreOffice, with the Linux suite and quality gate passing.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-012.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/script_run.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows_script.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/process_group.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_office_boundary.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_office_scripts.py",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

@@ -24,6 +24,8 @@ from .process_windows import (
 )
 
 _OUTPUT_LIMIT: Final = 64 * 1024
+# Access denied, invalid image signature, and access disabled by policy.
+_WINDOWS_START_DENIED: Final = frozenset({5, 577, 1260})
 
 
 def run_tree(
@@ -56,6 +58,35 @@ def run_tree(
         return TreeResult(TreeOutcome.FAILED, None)
 
 
+def _start_tree_process(
+    argv: Sequence[str],
+    env: Mapping[str, str] | None,
+    stdout: int,
+    *,
+    windows: bool,
+) -> subprocess.Popen[bytes] | None:
+    try:
+        return subprocess.Popen(  # noqa: S603  # PY-SEC-2: Caller supplies argv without a shell.
+            list(argv),
+            shell=False,
+            stdin=subprocess.DEVNULL,
+            stdout=stdout,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            start_new_session=not windows,
+            creationflags=(
+                CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | CREATE_SUSPENDED
+                if windows
+                else 0
+            ),
+            env=env,
+        )
+    except OSError as error:
+        if windows and getattr(error, "winerror", None) in _WINDOWS_START_DENIED:
+            return None
+        raise
+
+
 def _run_tree(
     argv: Sequence[str],
     timeout: float,
@@ -65,21 +96,13 @@ def _run_tree(
 ) -> TreeResult:
     windows = current_os() is HostOs.WINDOWS
     deadline = monotonic() + timeout
-    process = subprocess.Popen(  # noqa: S603  # PY-SEC-2: Caller supplies argv without a shell.
-        list(argv),
-        shell=False,
-        stdin=subprocess.DEVNULL,
-        stdout=stdout,
-        stderr=subprocess.DEVNULL,
-        close_fds=True,
-        start_new_session=not windows,
-        creationflags=(
-            CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | CREATE_SUSPENDED
-            if windows
-            else 0
-        ),
-        env=env,
-    )
+    process = _start_tree_process(argv, env, stdout, windows=windows)
+    if process is None:
+        if cancelled.is_set():
+            return TreeResult(TreeOutcome.CANCELLED, None)
+        if monotonic() >= deadline:
+            return TreeResult(TreeOutcome.TIMEOUT, None)
+        return TreeResult(TreeOutcome.START_DENIED, None)
     job = None
     try:
         if windows:
