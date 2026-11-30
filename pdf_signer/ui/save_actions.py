@@ -1,5 +1,7 @@
 """Coordinate PDF save dialogs, verification, and document reload."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -23,6 +25,7 @@ class SaveActions:
     def __init__(self, window: MainWindow) -> None:
         """Insert the save actions into the window's menu and toolbar."""
         self.window = window
+        self._operation_depth = 0
         for key, handler, shortcut in (
             ("save", self.save, "Ctrl+S"),
             ("save.as", self.save_as, "Ctrl+Shift+S"),
@@ -31,8 +34,26 @@ class SaveActions:
             window.file_menu.insertAction(window.recent_menu.menuAction(), action)
             window.toolbar.insertAction(window.file_slot, action)
 
+    @property
+    def document_operation_active(self) -> bool:
+        """Return whether a document operation is still on the UI stack."""
+        return self._operation_depth > 0
+
+    @contextmanager
+    def document_operation(self) -> Iterator[None]:
+        """Keep OS file-open delivery out of a document operation's nested loops."""
+        self._operation_depth += 1
+        try:
+            yield
+        finally:
+            self._operation_depth -= 1
+
     def save(self) -> bool:
         """Save the current edits to the existing PDF after confirmation."""
+        with self.document_operation():
+            return self._save()
+
+    def _save(self) -> bool:
         window = self.window
         document = window.document
         if document is None or not window.editing.finish_edits():
@@ -47,6 +68,10 @@ class SaveActions:
 
     def save_as(self, *, flatten: bool = False) -> bool:
         """Prompt for and save to a new PDF path."""
+        with self.document_operation():
+            return self._save_as(flatten=flatten)
+
+    def _save_as(self, *, flatten: bool) -> bool:
         window = self.window
         document = window.document
         if document is None or not window.editing.finish_edits():

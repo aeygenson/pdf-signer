@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 4,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Fixed file-open reentrancy during save and bounded Windows PDF reads, with Linux regressions passing and native CI pending.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/ui/open_events.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/main_window.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_open_events.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_document.py",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-011.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

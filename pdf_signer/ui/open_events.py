@@ -1,5 +1,6 @@
 """Deliver Qt file-open events once the main window is ready."""
 
+from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -19,14 +20,16 @@ class FileOpenFilter(QObject):
         """Start with no window and an empty queue."""
         super().__init__(parent)
         self._window: MainWindow | None = None
-        self._pending: list[Path | None] = []
+        self._pending: deque[Path | None] = deque()
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._deliver)
 
     def attach(self, window: MainWindow) -> None:
         """Attach the window and schedule pending requests in arrival order."""
         self._window = window
-        for path in self._pending:
-            self._schedule(window, path)
-        self._pending.clear()
+        if self._pending:
+            self._timer.start(0)
 
     def eventFilter(self, _watched: QObject, event: QEvent) -> bool:  # noqa: N802  # PY-NAME-6: Qt override.
         """Consume file-open events and leave other Qt events alone."""
@@ -38,17 +41,28 @@ class FileOpenFilter(QObject):
             request = (
                 path if path.suffix.lower() == ".pdf" or is_convertible(path) else None
             )
-            if self._window is not None:
-                self._schedule(self._window, request)
-            elif len(self._pending) < 8:
+            if self._window is not None or len(self._pending) < 8:
                 self._pending.append(request)
+                if self._window is not None and len(self._pending) == 1:
+                    self._timer.start(0)
         return True
 
-    def _schedule(self, window: MainWindow, path: Path | None) -> None:
-        def deliver() -> None:
+    def _deliver(self) -> None:
+        window = self._window
+        if window is None:
+            return
+        # A modal dialog can close before the surrounding save or open is done.
+        if window.editing.saving.document_operation_active:
+            self._timer.start(50)
+            return
+        # Keep the head queued through delivery so a nested event cannot rearm it.
+        path = self._pending[0]
+        try:
             if path is None:
                 window._open_error("error.invalid")
             else:
                 window.open_pdf(path)
-
-        QTimer.singleShot(0, window, deliver)
+        finally:
+            self._pending.popleft()
+            if self._pending:
+                self._timer.start(0)

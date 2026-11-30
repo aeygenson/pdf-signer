@@ -194,22 +194,23 @@ class MainWindow(QMainWindow):
 
     def open_pdf(self, path: Path) -> bool:
         """Open a PDF or start conversion after confirming discard."""
-        if self.converting.busy or not self.editing.saving.confirm_discard():
-            return False
-        if is_convertible(path):
-            return self.converting.open(path)
-        try:
-            document = open_with_password(self, path)
-        except PdfOpenError as error:
-            self._open_error(str(error))
-            return False
-        if document is None:
-            return False
-        self.set_document(document)
-        self.settings.add_recent(cast(Path, document.path))
-        self.save_settings()
-        self._refresh_recent()
-        return True
+        with self.editing.saving.document_operation():
+            if self.converting.busy or not self.editing.saving.confirm_discard():
+                return False
+            if is_convertible(path):
+                return self.converting.open(path)
+            try:
+                document = open_with_password(self, path)
+            except PdfOpenError as error:
+                self._open_error(str(error))
+                return False
+            if document is None:
+                return False
+            self.set_document(document)
+            self.settings.add_recent(cast(Path, document.path))
+            self.save_settings()
+            self._refresh_recent()
+            return True
 
     def set_document(self, document: PdfDocument, *, index: int = 0) -> None:
         """Replace the active document and reset the viewer and editor."""
@@ -282,17 +283,18 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
         """Confirm unsaved edits before closing the window."""
-        if not self.editing.saving.confirm_discard():
-            event.ignore()
-            return
-        self.converting.cancel()
-        self.editing.clear()
-        self.save_settings()
-        self.pages.renders.reset()
-        self.thumbnails.model.timer.stop()
-        if self.document:
-            self.pages.document = None
-            self.thumbnails.model.document = None
-            self.document.close()
-            self.document = None
-        super().closeEvent(event)
+        with self.editing.saving.document_operation():
+            if not self.editing.saving.confirm_discard():
+                event.ignore()
+                return
+            self.converting.cancel()
+            self.editing.clear()
+            self.save_settings()
+            self.pages.renders.reset()
+            self.thumbnails.model.timer.stop()
+            if self.document:
+                self.pages.document = None
+                self.thumbnails.model.document = None
+                self.document.close()
+                self.document = None
+            super().closeEvent(event)

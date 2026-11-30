@@ -16,6 +16,7 @@ def test_windows_open_keeps_path_and_releases_source_handle(
 ) -> None:
     monkeypatch.setattr(document, "current_os", lambda: HostOs.WINDOWS)
     source = pdf_factory()
+    monkeypatch.setattr(document, "_WINDOWS_PDF_LIMIT", source.stat().st_size)
     opened = PdfDocument.open(source)
     try:
         assert opened.path == source
@@ -25,6 +26,18 @@ def test_windows_open_keeps_path_and_releases_source_handle(
         assert opened.search("Signing sample")
     finally:
         opened.close()
+
+
+def test_windows_open_rejects_oversized_pdf(
+    pdf_factory: PdfFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = pdf_factory()
+    monkeypatch.setattr(document, "current_os", lambda: HostOs.WINDOWS)
+    monkeypatch.setattr(
+        document, "_WINDOWS_PDF_LIMIT", source.stat().st_size - 1, raising=False
+    )
+    with pytest.raises(PdfOpenError, match=r"error.pdf_too_large"):
+        PdfDocument.open(source).close()
 
 
 def test_geometry_and_coordinates(pdf_factory: PdfFactory) -> None:

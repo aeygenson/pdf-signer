@@ -1,10 +1,11 @@
 from pathlib import Path
 
+import pymupdf
 import pytest
 from conftest import PdfFactory
-from PySide6.QtCore import QEvent, QUrl
+from PySide6.QtCore import QEvent, QTimer, QUrl
 from PySide6.QtGui import QFileOpenEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 from pytestqt.qtbot import QtBot
 
 from pdf_signer.settings import Settings
@@ -70,5 +71,40 @@ def test_file_open_filter_defers_and_bounds_requests(
         qtbot.waitUntil(lambda: len(requests) == 8 and len(errors) == 2)
         assert requests[-1] == Path("later.docx")
         assert errors[-1] == "error.invalid"
+    finally:
+        qapp.removeEventFilter(events)
+
+
+def test_file_open_waits_for_save_confirmation(
+    qapp: QApplication, qtbot: QtBot, window: MainWindow, pdf_factory: PdfFactory
+) -> None:
+    original = pdf_factory("original.pdf", count=2)
+    incoming = pdf_factory("incoming.pdf", count=1)
+    assert window.open_pdf(original)
+    document = window.document
+    observed = []
+    events = FileOpenFilter()
+    events.attach(window)
+
+    def accept_overwrite() -> None:
+        observed.append(window.document)
+        dialog = qapp.activeModalWidget()
+        assert isinstance(dialog, QMessageBox)
+        dialog.button(QMessageBox.StandardButton.Yes).click()
+
+    def request_open() -> None:
+        qapp.sendEvent(qapp, QFileOpenEvent(str(incoming)))
+        QTimer.singleShot(100, accept_overwrite)
+
+    qapp.installEventFilter(events)
+    try:
+        QTimer.singleShot(0, request_open)
+        assert window.editing.saving.save()
+        assert observed == [document]
+        with pymupdf.open(original) as saved:
+            assert saved.page_count == 2
+        qtbot.waitUntil(
+            lambda: window.document is not None and window.document.path == incoming
+        )
     finally:
         qapp.removeEventFilter(events)
