@@ -53,6 +53,12 @@ Settings and the default signature library live in
 `~/Library/Application Support/pdf-signer`. macOS can ask for Word or Pages
 Automation permission again after an update to an ad-hoc signed build.
 
+## Signing (future, not implemented)
+
+The builds are unsigned and the workflows hold no secrets. If signing is added
+later, it will be a separate job on reviewed `main` only, with a protected
+environment and a fresh runner, receiving the unsigned artifact as data.
+
 ## Data and source
 
 The installed and source versions share their data folders. Uninstalling keeps

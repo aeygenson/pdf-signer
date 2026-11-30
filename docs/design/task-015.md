@@ -5,9 +5,7 @@ Source: `docs/design.md` item 10b and 3.8, `docs/architecture.md` row "10b insta
 `docs/run-from-source.md`. User decisions of 2026-11-30: unsigned for now, macOS arm64
 only, Windows x64, office programs stay external.
 
-**Status: round 2. Tools were accepted by the user in round 1. Round 2 amends the design
-after the security review (section "Round 2 amendments" at the end); where it differs from
-the text above, the amendments win.**
+**Status: round 2. Tools accepted by the user in round 1. "Round 2 amendments" win over the text above.**
 
 ## Goal
 
@@ -53,21 +51,12 @@ Licences (all are build tools; none is linked into the app's Python code):
   Both packages ship `LICENSE` and `THIRD_PARTY.md` in the app folder; `docs/install.md` names the
   source repository (AGPL source offer).
 
-**Python 3.14 support (not verified by the architect, who has no network in this step).** From
-memory, PyInstaller 6.x gained 3.14 support in late 2025 (6.16/6.17) and the project pins
-`PySide6-Essentials 6.12.0`, `PyMuPDF 2.2`. Step 1 is a gate: the developer reads the PyPI page of the
-candidate (release date, classifier `Programming Language :: Python :: 3.14`, hooks-contrib version
-needed), also checks that `PySide6-Essentials` and `PyMuPDF` are handled by its hooks, writes versions
-and dates into notes.md, pins them, and **stops with `needs_human` if 3.14 is not supported**
-(no fallback to 3.13: `requires-python` is `>=3.14,<3.15`). Inno Setup: pin the newest 6.x on the day
-and check that `Languages\Russian.isl` exists in it.
+**Python 3.14 support.** The round 1 developer checked the PyInstaller, hooks-contrib and Inno Setup
+versions and dates (see round 1 notes.md and `pyproject.toml`); no fallback to 3.13 (`requires-python` is `>=3.14,<3.15`).
 
-**Size (estimates, to be measured in CI).** Windows app folder 150-250 MB, installer about 60-90 MB;
-macOS `.app` 150-250 MB, `.dmg` about 70-100 MB (Qt Essentials, PyMuPDF and the heif libraries dominate). The
-build prints sizes in the step summary and **fails above 450 MB for the app folder** to catch an accidental
-include (for example a whole PySide6 or a `.venv`). Excluded modules: PySide6 add-ons we do not import
-(`QtWebEngine*`, `Qt3D*`, `QtQuick*`, `QtMultimedia*` if present) via `--exclude-module`; the
-developer lists what the build actually pulls in and trims it.
+**Size (estimates, measured in CI).** App folder 150-250 MB, installer/.dmg about 60-100 MB. The
+build prints sizes in the step summary and **fails above 450 MB for the app folder** (accidental include).
+PySide6 add-ons we do not import (`QtWebEngine*`, `Qt3D*`, `QtQuick*`, `QtMultimedia*`) are excluded with `--exclude-module`.
 
 ## Frozen resources, icons and data paths
 
@@ -158,42 +147,32 @@ The table is checked against `core/convert` (the set of convertible suffixes) pl
   `lipo -archs` of the main executable must equal `arm64` (build fails otherwise).
 - Qt file-open event: `FileOpenFilter` (task 10) is installed before the window exists and queues early events: nothing to add.
 
-### Signing hook (kept easy to add) — binding below is superseded by A1
+### Signing hook (kept easy to add) — see A1 for the binding rule
 
-
-`signing.py` defines `REQUIRED = {"windows": ("WINDOWS_CERT_PFX_BASE64", "WINDOWS_CERT_PASSWORD"), "macos": ("MACOS_SIGN_IDENTITY", "MACOS_CERT_P12_BASE64", "MACOS_CERT_PASSWORD")}`
-(names only) and `signing_requested(env, target)`: true only when **all** names are present and non-blank. In `package.yml` there is **one step per OS,
-named `Sign (skipped without secrets)`**, placed after the build and before the smoke test, with `if: env.<FIRST_NAME> != ''`; the job-level `env:`
-maps those secrets and nowhere else is `secrets.` used. Today the secrets do not exist, so the step is skipped.
-The step calls `python packaging/signing.py <target> <path>`, whose `sign()` **fails loudly** ("signing is not implemented yet; add keychain import and signtool here")
-when reached, so nobody ships an unsigned file believing it signed. Secrets are never echoed or written to files in the repo.
+`signing.py` defines `REQUIRED` (names only) and `signing_requested(env, target)`: true only when **all** names are present and non-blank.
+It is an inert hook: `python packaging/signing.py <target> <path>` prints `signing skipped: no certificate configured` and exits 0 when
+not requested; `sign()` fails loudly if reached. No workflow binds any secret (A1). Secrets are never echoed or written to files in the repo.
 
 ## Round 2 amendments (security review of round 1)
 
-Four findings; each has a fix for the developer's fix round (CI-driven rounds follow).
+Four findings, fixed in the developer's round 2 (CI-driven rounds follow).
+**A1. No secret bindings in any workflow (high; user decision "unsigned for now", 2026-11-30).**
+- No file in `.github/workflows/` contains `secrets.` or a `secrets:` key. The job-level `env:`
+  with the five certificate names is removed from `package.yml`. Build, pip and smoke steps
+  and PR code can never see a secret.
+- The `Sign (skipped without secrets)` step stays as an inert hook: no `env:` secrets, no `if:`
+  on secrets; it runs `python packaging/signing.py <target> <path>`, which, with the
+  environment as it is, prints `signing skipped: no certificate configured` and exits 0.
+  `signing_requested` / `sign()` stay as they are (`sign()` fails loudly if reached).
+- Future step (documented in a comment and in `docs/install.md`, NOT implemented): when the
+  user approves signing, it is a separate job on reviewed `main` only, with a protected
+  `environment` (required reviewers) and a fresh runner, that downloads the unsigned artifact
+  as data and holds the secrets only for the signing command.
+- Tests: no workflow file contains `secrets.`; no `secrets:` key; `signing.py` run as a
+  subprocess with an empty env exits 0 and prints "skipped"; `sign()` raises.
 
-**A1. Secrets must not reach unreviewed code (high; replaces "Signing hook" binding).**
-- `package.yml` has **no job-level `env:` with secrets** and no `secrets:` key at job or
-  workflow level. `secrets.` may appear only in the `env:` of the one step
-  `Sign (skipped without secrets)`, so build, pip and smoke steps never see them.
-- That step has `if: github.event_name == 'push' && github.ref == 'refs/heads/main'` (never on
-  pull requests or other branches, so unreviewed code cannot run with the secrets). The
-  skip-without-secrets logic moves into code: `python packaging/signing.py <target> <path>`
-  prints `signing skipped: no certificate configured` and exits 0 when
-  `signing_requested(os.environ, target)` is false; when true it calls `sign()`, which still
-  fails loudly (not implemented). The `if: env.X != ''` condition is dropped.
-- Comment in the step: a real signing job should later become a separate job with
-  `environment: release-signing` (protected, required reviewers), run only on `main`, download
-  the unsigned artifact and hold the secrets only for the signing command.
-- Tests (replace test 5 workflow part): no `secrets.` outside the Sign step's `env:`; that
-  step's `if:` equals the main-push condition; no `secrets: inherit`; names in `env:` equal
-  `REQUIRED`; `signing.py` run as a subprocess with an empty env exits 0 and prints "skipped";
-  `sign()` raises.
-
-**A2. Provenance in install instructions (medium).** `docs/install.md` (already corrected by the
-architect in this round) sends users only to the canonical repository, a successful `main` run at
-a reviewed commit, and says PR artifacts are for reviewers. The developer keeps it so and adds a
-test that the file contains "main" and no instruction to install from pull-request runs.
+**A2. Provenance in install instructions (medium).** `docs/install.md` sends users only to the canonical
+repository and a successful `main` run; PR artifacts are for reviewers. Test: it mentions "main" and never says to install from PR runs.
 
 **A3. Windows "Share via desktop mail" in the frozen app (medium, regression).**
 `pdf_signer/core/share/windows_mail.py:118` starts
@@ -210,11 +189,9 @@ process, without system Python. The launcher stays under 300 lines and the 3-lin
 above becomes "about 15 lines". Tests: the launcher dispatch function (put the logic in a
 function `mapi_helper_args(argv) -> list[str] | None` so it is unit-testable) returns the tail for
 the exact allow-listed form and `None` for other forms, including `-m other.module`; the
-Windows argv contains the hidden import; the Windows smoke test (CI) runs
+Windows argv contains the hidden import; the Windows smoke test runs
 `pdf-signer.exe -I -m pdf_signer.core.share.windows_mapi` with no path and expects the helper's
-own usage/failure exit (not a new window), within 20 s. The developer reads `windows_mapi.py`
-to pick the exact expected exit code and notes it. Residual: the real compose window needs a
-live check with a desktop mail client on Windows (user's list).
+own failure exit (no new window) within 20 s. Residual: the real compose window is a live check on Windows.
 
 **A4. Build dependency graph pinned (medium).** Two direct pins are not enough. Add
 `packaging/constraints-windows.txt` and `packaging/constraints-macos.txt`: exact `==` pins of
@@ -223,9 +200,8 @@ dependencies (altgraph, packaging, setuptools, pefile and pywin32-ctypes on Wind
 on macOS, and any other the pinned version declares) and the existing runtime pins.
 Developer generates them from the pinned packages' PyPI metadata (no Windows or Mac here);
 `package.yml` installs with `pip install -c packaging/constraints-<os>.txt -e ".[build]"`
-and then a step `python packaging/check_pins.py packaging/constraints-<os>.txt` compares
-`pip freeze --exclude-editable` with the file and **fails the job on any difference** (so the
-first CI round exposes missing or extra lines; fix by editing the file). `THIRD_PARTY.md` lists
+and `python packaging/check_pins.py packaging/constraints-<os>.txt` **fails the job** if
+`pip freeze --exclude-editable` differs from the file. `THIRD_PARTY.md` lists
 the licence of each build-only package, including pywin32-ctypes (BSD-3-Clause, to be
 confirmed from its metadata). Tests: every non-comment line of both files is `name==version`;
 `pyinstaller` and `pyinstaller-hooks-contrib` versions equal the extra's; the workflow uses
@@ -258,19 +234,17 @@ release of a pinned version is out of reach of this task).
 ## CI (`.github/workflows/package.yml`)
 
 - Triggers, `permissions: contents: read`, `concurrency` and `defaults.run.shell: bash` exactly as `ci.yml`. Jobs `Package (windows)` on `windows-2025`, `Package (macos-arm)` on `macos-15`, timeout 40 min, `fail-fast: false`.
-- Steps: checkout (`persist-credentials: false`), setup-python 3.14 with pip cache, `pip install -e ".[build]"`, (Windows) `choco install innosetup --version <pin> -y --no-progress`, build script, optional signing step, smoke test, size summary, uploads.
+- Steps: checkout (`persist-credentials: false`), setup-python 3.14, pip install (A4), (Windows) `choco install innosetup`, build, inert signing hook (A1), smoke test, size summary, uploads.
 - Actions: only `actions/checkout`, `actions/setup-python`, `actions/upload-artifact`, **pinned to the same SHAs as in `ci.yml`**.
 - Artifacts, 14 days: `windows-installer` (the `*-setup.exe`), `macos-dmg` (the `.dmg`), `screenshots-built-windows`, `screenshots-built-macos-arm` (`if: always()`), plus the Inno log.
 - No release, no tag, no upload other than `upload-artifact`.
 
 ## Docs
 
-- `docs/install.md` (new, English like the other docs; the installer UI is ru/en): download the artifact zip from the Actions run, unzip, install.
-  Windows first start: SmartScreen "More info" → "Run anyway". macOS first start: right-click the app → Open → Open; or System Settings → Privacy & Security → "Open Anyway";
-  (optional, Terminal) `xattr -dr com.apple.quarantine "/Applications/PDF Signer.app"`. "Open with" steps; how to make PDF Signer the default yourself (it never does it); uninstall (Windows: Settings → Apps; macOS: drag the app to the Bin);
-  data folders (kept on uninstall; how to delete them by hand); the source repository for the AGPL; Python is not needed. Also states: Word, Pages, LibreOffice are not included.
-- `docs/run-from-source.md`: replace "No installer yet" and the "task 10b" notes with a link to `docs/install.md`; add the live checks below.
-- `docs/architecture.md` row 10b: file list and "done".
+- `docs/install.md` (English): install from the artifact zip; first start of an unsigned app (SmartScreen "More info" → "Run anyway"; macOS right-click → Open, or
+  Privacy & Security → "Open Anyway"); "Open with"; making it the default yourself; uninstall; data folders (kept on uninstall); AGPL source link; no Python needed;
+  Word, Pages, LibreOffice not included; the future signing step (A1).
+- `docs/run-from-source.md` links to it. `docs/architecture.md` row 10b: file list and "done".
 
 ## Tests (Linux gate, pure unit tests; the tester adds none that need Windows or macOS)
 
@@ -278,7 +252,7 @@ release of a pinned version is out of reach of this task).
 2. **Not default** (Windows): every generated registry line has root `HKCU`; none targets the default value of a suffix key, none contains `UserChoice`, `RegisteredApplications` or `HKLM`; each `OpenWithProgids` line has `uninsdeletevalue`, each ProgId/Applications line `uninsdeletekey`. The `.iss` has `PrivilegesRequired=lowest`, no `admin`, x64 settings, one `AppId`.
 3. **Not default** (macOS): every document type has `LSHandlerRank == "Alternate"`; no `Owner`/`Default` anywhere; the role is one of Editor/Viewer; `patch_info_plist` applied twice equals applied once (temp plist); version, minimum system, document type count 5.
 4. `.iss` `[CustomMessages]`: every key has an `en` and a `ru` line; `[Languages]` has both.
-5. `signing_requested`: false for no variables, for some, for blank values; true for all; the workflow file has `if:` on each `Sign (skipped without secrets)` step; `secrets.` appears only in the job-level `env:` lines for the names in `REQUIRED`; `sign()` raises when called.
+5. `signing_requested`: false for no variables, for some, for blank values; true for all; no workflow file contains `secrets.` (A1); `signing.py` skips with exit 0 without secrets; `sign()` raises when called.
 6. Workflow text checks (no PyYAML): every `uses:` is `actions/...@<40 hex>`; the SHAs equal those in `ci.yml`; `permissions` is `contents: read`; same triggers as `ci.yml`; uploads named as listed; no `release`/`tag`/`gh ` publishing commands.
 7. `pyinstaller_argv` (both OS): has `--onedir`, `--windowed`, `--noconfirm`, `--clean`, the resources `--add-data`; has no `--onefile`, no `--upx-dir`; paths with spaces stay single elements. `build()` removes `build-out/` first (temp dir).
 8. `verify_bundle` with a fake tree: passes when complete, names the missing file when not; size limit; `lipo` result parsing (`arm64` ok, `x86_64 arm64` rejected).
@@ -301,14 +275,14 @@ release of a pinned version is out of reach of this task).
 
 - **Python 3.14 + PyInstaller is unverified here** (see Decisions): Step 1 gate.
 - **Hidden imports/plugins**: PySide6 plugins (`platforms`, `imageformats`, `iconengines` for SVG), PyMuPDF and pillow-heif native libs may need `--collect-all`/`--hidden-import`; the smoke test is the check. Expect the first CI run to need a fix round.
-- **Windowed exe has no console** (`stdout` is `None`): logging uses handlers that tolerate this; any crash is silent for the user. Residual risk, accepted.
-- **Antivirus/SmartScreen** may flag an unsigned PyInstaller exe; documented in `docs/install.md`; signing later reduces it.
-- **macOS ad-hoc signature** changes with every build, so privacy permissions the user granted (Automation for Word/Pages) may be asked again after an update. Accepted for the unsigned phase.
-- **`NSAppleEventsUsageDescription` is English only** (an `InfoPlist.strings` for ru is a possible follow-up); app UI strings are not touched.
-- **`BUNDLE_ID`** (`app.pdfsigner.PDFSigner` in `doctypes.py`) is a placeholder identifier; changing it later makes macOS treat it as another app. The user may choose another one before the first release.
+- **Windowed exe has no console** (`stdout` is `None`): a crash is silent for the user. Accepted.
+- **Antivirus/SmartScreen** may flag an unsigned exe; documented in `docs/install.md`.
+- **macOS ad-hoc signature** changes with every build, so Automation permissions may be asked again after an update. Accepted.
+- **`NSAppleEventsUsageDescription` is English only**; app UI strings are not touched.
+- **`BUNDLE_ID`** (`app.pdfsigner.PDFSigner`) is a placeholder; changing it later makes macOS treat it as another app.
 - Whiteout stays a visual cover, not redaction; unchanged. Rare races caused by the user's own action (uninstalling or updating while the app is open, opening the same file from Explorer twice at once) are documented residual risks.
-- `choco` and the Inno Setup installer are downloaded from the internet on every run: pinned by version, not by hash (chocolatey checksum check is on by default). Accepted; the same as LibreOffice today.
-- The shell `hdiutil` volume step can fail on a busy runner; the build retries `hdiutil detach` once with `-force` and fails otherwise.
+- `choco` and Inno Setup are downloaded on every run: pinned by version, not by hash. Accepted; as LibreOffice today.
+- `hdiutil detach` may fail on a busy runner; the build retries once with `-force`.
 
 ## Ask first (developer stops with `needs_human`)
 
@@ -320,11 +294,6 @@ release of a pinned version is out of reach of this task).
 
 ## Steps (one developer round)
 
-1. **Gate**: check PyInstaller / hooks-contrib / Inno Setup versions and Python 3.14 support; write versions and dates in notes.md; stop if unsupported.
-2. `pyproject.toml` extra `build`, `.gitignore`, `THIRD_PARTY.md`, `tests/packaging_modules.py`.
-3. `packaging/doctypes.py`, `icons.py`, `signing.py`, `launcher.py` with tests 1, 5 (function part), 9.
-4. Windows: `build_windows.py`, `pdf-signer.iss`, tests 2, 4, 7, 8.
-5. macOS: `build_macos.py`, tests 3, 7, 8.
-6. `tests/ci_smoke_built.py` (and shared capture helpers if needed).
-7. `.github/workflows/package.yml`, tests 5 (workflow part), 6, 10, 11, 12.
-8. Docs: `docs/install.md`, `docs/run-from-source.md`, `docs/architecture.md`. Run the full suite and the gate on Linux; notes.md lists what ran locally (Linux only) and what only CI can show.
+Round 1 built steps 1-8 (gate on tool versions; `build` extra, `.gitignore`, `THIRD_PARTY.md`; doctypes, icons, signing,
+launcher; Windows build and `.iss`; macOS build; smoke test; workflow; docs) with tests 1-12. Round 2 (one small change): A1-A4 above,
+then the full suite and the gate on Linux; notes.md lists what ran locally and what only CI can show.

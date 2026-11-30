@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 2,
+  "role": "architect",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Design A1 updated to the user's decision (no secrets. in any workflow); developer must remove the secret bindings and update tests.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-015.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/install.md",
+      "action": "modified"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": ".github/workflows/package.yml:79",
+      "description": "Job-level env still binds five secrets.* values. Design A1 (user decision 2026-11-30) says no workflow contains 'secrets.'. Remove them (and any if: on them), keep the inert Sign step that runs packaging/signing.py and skips with exit 0, and add the test: no 'secrets.' in any file under .github/workflows."
+    }
+  ]
+}
