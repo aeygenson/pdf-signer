@@ -261,7 +261,7 @@ def test_cocoa_share_choice_cannot_switch_to_a_same_title_service(
     bridge = macos_bridge.system_bridge()
     assert bridge is not None
     service = ShareService(MacBackend(desktop, bridge))
-    path = tmp_path / _UGLY
+    path = tmp_path / (_UGLY.replace('"', "") if sys.platform == "win32" else _UGLY)
     path.write_bytes(b"%PDF-1.7")
     targets = service.targets(path=path)
     sheet = next(target for target in targets if target.id == TargetId.SHARE_SHEET)
