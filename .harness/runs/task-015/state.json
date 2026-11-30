@@ -4,6 +4,6 @@
   "round": 4,
   "max_rounds": 5,
   "stage": {
-    "working": "tester"
+    "working": "security"
   }
 }
