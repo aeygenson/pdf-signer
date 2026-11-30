@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 1,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "No high or critical security findings, with one conditional macOS share-service routing defect.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-014.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/macos_bridge.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/macos_files.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/saved_file.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "read"
+    },
+    {
+      "path": ".github/scripts/install-libreoffice-macos.sh",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_ui.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_macos.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_macos_native.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_convert_process.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-014/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-014/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/share/macos_bridge.py:154",
+      "description": "New in task 014. Service IDs use display titles and discovery order, and service.py:93 refreshes them immediately before dispatch. Two installed services titled Upload returned in order A,B at menu discovery and B,A on refresh cause the user's selection of A to hand the PDF URL to B. Reproduced with two fake Cocoa services and a disposable path. An unintended installed extension would receive access to the attachment if the native list changes this way. Bind menu choices to the original service identity and recheck that exact service, or fail closed when identity cannot be verified."
+    }
+  ]
+}
