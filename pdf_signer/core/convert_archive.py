@@ -4,7 +4,7 @@ import zlib
 from pathlib import Path
 from typing import Final
 from xml.etree import ElementTree as ET
-from zipfile import BadZipFile, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 
 from pdf_signer.core.zip_bounds import bounded_directory
 
@@ -70,6 +70,12 @@ def is_writer_archive(source: Path) -> bool:
             ):
                 return False
             with ZipFile(stream) as archive:
+                if any(
+                    entry.flag_bits & 1
+                    or entry.compress_type not in {ZIP_STORED, ZIP_DEFLATED}
+                    for entry in archive.infolist()
+                ):
+                    return False
                 if "mimetype" in archive.namelist():
                     return (
                         _read_member(archive, "mimetype", max(map(len, _ODF_TYPES)))

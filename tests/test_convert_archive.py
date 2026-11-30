@@ -1,6 +1,6 @@
 from pathlib import Path
 from struct import pack_into
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_LZMA, ZIP_STORED, ZipFile
 
 import pytest
 
@@ -32,11 +32,31 @@ def test_word_archive_accepts_supported_main_part_types(
     assert is_writer_archive(source)
 
 
-def test_writer_archive_accepts_odf_text_template(tmp_path: Path) -> None:
+@pytest.mark.parametrize("method", [ZIP_STORED, ZIP_DEFLATED])
+def test_writer_archive_accepts_odf_text_template(method: int, tmp_path: Path) -> None:
     source = tmp_path / "template.doc"
-    with ZipFile(source, "w") as archive:
+    with ZipFile(source, "w", compression=method) as archive:
         archive.writestr("mimetype", "application/vnd.oasis.opendocument.text-template")
     assert is_writer_archive(source)
+
+
+def test_writer_archive_rejects_lzma_metadata(tmp_path: Path) -> None:
+    source = tmp_path / "document.odt"
+    with ZipFile(source, "w", compression=ZIP_LZMA) as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+    assert not is_writer_archive(source)
+
+
+def test_writer_archive_rejects_encrypted_entry(tmp_path: Path) -> None:
+    source = tmp_path / "document.odt"
+    with ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        archive.writestr("content.xml", "<document/>")
+    data = bytearray(source.read_bytes())
+    central_header = data.rindex(b"PK\x01\x02")
+    pack_into("<H", data, central_header + 8, 1)
+    source.write_bytes(data)
+    assert not is_writer_archive(source)
 
 
 @pytest.mark.parametrize(
