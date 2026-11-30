@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Work matches the design; the security medium on PowerShell startup denial matches the design's 'no marker = failed' rule; user must do the Linux check and the deferred live check.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-012.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/script_run.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
