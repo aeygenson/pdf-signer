@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 1,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "architect",
+  "summary": "The signing design exposes future certificate secrets to the entire packaging job, including runs of unreviewed branch code.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-015.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/package.yml",
+      "action": "read"
+    },
+    {
+      "path": "docs/install.md",
+      "action": "read"
+    },
+    {
+      "path": "packaging/signing.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/launcher.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/doctypes.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/windows/pdf-signer.iss",
+      "action": "read"
+    },
+    {
+      "path": "packaging/macos/build_macos.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/app.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_mail.py",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_installed.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_smoke_built.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_packaging_metadata.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-015/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-015/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": ".github/workflows/package.yml:35",
+      "description": "New in task 015. If the named repository secrets are configured, job-level env gives the certificate and password to checkout, pip, the build scripts and the smoke-tested app. A collaborator who can run unreviewed code through a same-repository PR or harness branch can access the key material before Sign runs. GitHub withholds secrets from normal fork PRs and the task uses no credentials today. The unsafe binding is prescribed in docs/design/task-015.md under Signing hook and enforced at tests/test_packaging_metadata.py:149. Keep the unsigned job credential-free and preserve an inert hook. Any later signing job should use a protected environment, reviewed refs and credentials scoped to signing. PY-SEC-4 and PY-LOG-3."
+    },
+    {
+      "severity": "medium",
+      "location": "docs/install.md:3",
+      "description": "New in task 015. The instructions accept any successful Package run and then tell users how to override OS warnings. Pull-request runs can emit identically named installers from contributor-controlled code, and a green run does not establish provenance. A contributor could direct a user to their run and gain code execution if the user installs that artifact. Direct installation instructions to the canonical repository and a successful main-branch run at a reviewed commit, while keeping PR artifacts for CI review."
+    },
+    {
+      "severity": "medium",
+      "location": "packaging/launcher.py:5",
+      "description": "New installed-build regression. Windows Share via the registered desktop mail client calls sys.executable with -I -m and a module name at pdf_signer/core/share/windows_mail.py:118. In a frozen build sys.executable is PDF Signer, and its launcher reads the module name as a document argument. A user selecting desktop mail can spawn another viewer and get no compose window. Preserve separate-process MAPI dispatch in the frozen build without system Python and add packaged coverage. The permitted correction needs architect review because the current design forbids app changes."
+    },
+    {
+      "severity": "medium",
+      "location": "pyproject.toml:22",
+      "description": "New build-only dependency resolution is unpinned below the two direct pins. The package metadata allows floating altgraph and platform-specific macholib, pefile and pywin32-ctypes, among others. CI resolves these on each build, so future upstream versions can change build inputs without a repository diff. Pin or constrain the new build dependency graph for both runners and record its licences, including pywin32-ctypes. No compromise was observed."
+    }
+  ]
+}
