@@ -1,0 +1,1 @@
+Design approved by the orchestrator on the user's standing instruction to continue development; it only maps already-approved decisions (task-010 Step 5, Q5 deferral). Developer: implement everything in ONE round, ending green on Linux; the orchestrator runs real CI and reports back.
