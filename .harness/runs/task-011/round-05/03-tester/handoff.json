@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 5,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Round 5 test-only fixes are correct; full suite 531 passed, 10 skipped on Linux.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_share_linux.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_ui.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
