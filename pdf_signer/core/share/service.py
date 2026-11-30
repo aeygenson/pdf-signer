@@ -87,14 +87,13 @@ class ShareService:
     def _dispatch(
         self, target_id: str, path: Path, choice: str | None, saved_file: SavedFile
     ) -> ShareResult:
-        target = next(
-            (
-                target
-                for target in self.targets(refresh=True, path=saved_file.path)
-                if target.id == target_id
-            ),
-            None,
-        )
+        backend = self._backend
+        if isinstance(backend, MacBackend) and target_id == TargetId.SHARE_SHEET:
+            # Match the menu's discovery and keep its native services for dispatch.
+            targets = self._targets if path == self._target_path else []
+        else:
+            targets = self.targets(refresh=True, path=saved_file.path)
+        target = next((target for target in targets if target.id == target_id), None)
         if target is None:
             return ShareResult(ok=False, error_key="share.error.unavailable")
         if choice is None:
@@ -109,7 +108,6 @@ class ShareService:
             return ShareResult(
                 ok=True, copy_file=True, notice_key="share.notice.copied"
             )
-        backend = self._backend
         if backend is None:
             return ShareResult(ok=False, error_key="share.error.unavailable")
         return backend.share(target_id, saved_file.path, choice)

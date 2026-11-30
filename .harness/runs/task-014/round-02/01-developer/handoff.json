@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "macOS share choices dispatch to their original native service or fail safely, with the regression and three full Linux runs passing.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/share/macos.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/macos_bridge.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_macos.py",
+      "action": "modified"
+    },
+    {
+      "path": ".harness/runs/task-014/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-014/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

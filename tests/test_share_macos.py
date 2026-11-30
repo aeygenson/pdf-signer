@@ -123,7 +123,10 @@ def test_macos_mail_subject_and_sheet_dispatch(
         macos_bridge.MAIL_SERVICE, path, path.name
     )
     native_bridge.perform.reset_mock()
-    assert backend.share(TargetId.SHARE_SHEET, path, None).ok
+    missing_choice = backend.share(TargetId.SHARE_SHEET, path, None)
+    assert missing_choice.error_key == "share.error.unavailable"
+    native_bridge.perform.assert_not_called()
+    assert backend.share(TargetId.SHARE_SHEET, path, "Messages").ok
     native_bridge.perform.assert_called_once_with("Messages", path, None)
     native_bridge.services.return_value = [
         macos_bridge.ShareService("AirDrop", "AirDrop")
@@ -243,6 +246,38 @@ def test_cocoa_timeout_prevents_late_perform(
     factory.sharingServiceNamed_.assert_not_called()
 
 
+@pytest.mark.parametrize("refresh_menu", [False, True])
+def test_cocoa_share_choice_cannot_switch_to_a_same_title_service(
+    cocoa: tuple[Mock, Queue[Callable[[], None]]],
+    desktop: host_env.HostEnv,
+    tmp_path: Path,
+    *,
+    refresh_menu: bool,
+) -> None:
+    factory, _ = cocoa
+    chosen = Mock(title=Mock(return_value="Upload"))
+    other = Mock(title=Mock(return_value="Upload"))
+    factory.sharingServicesForItems_.return_value = [chosen, other]
+    bridge = macos_bridge.system_bridge()
+    assert bridge is not None
+    service = ShareService(MacBackend(desktop, bridge))
+    path = tmp_path / _UGLY
+    path.write_bytes(b"%PDF-1.7")
+    targets = service.targets(path=path)
+    sheet = next(target for target in targets if target.id == TargetId.SHARE_SHEET)
+    factory.sharingServicesForItems_.return_value = [other, chosen]
+    if refresh_menu:
+        service.targets(refresh=True, path=path)
+    result = service.share(TargetId.SHARE_SHEET, path, sheet.choices[0].id)
+    other.performWithItems_.assert_not_called()
+    if refresh_menu:
+        assert result.error_key == "share.error.unavailable"
+        chosen.performWithItems_.assert_not_called()
+    else:
+        assert result.ok
+        chosen.performWithItems_.assert_called_once_with([path.resolve()])
+
+
 def test_cocoa_deduplicates_and_falls_back_to_usable_named_services(
     cocoa: tuple[Mock, Queue[Callable[[], None]]], tmp_path: Path
 ) -> None:
@@ -252,14 +287,14 @@ def test_cocoa_deduplicates_and_falls_back_to_usable_named_services(
     factory.sharingServicesForItems_.return_value = [service, service]
     bridge = macos_bridge.system_bridge()
     assert bridge is not None
-    assert [option.id for option in bridge.services(path)] == [
-        "Messages",
-        "Messages (2)",
-    ]
-    assert bridge.perform("Messages (2)", path, None)
+    first, second = bridge.services(path)
+    assert (first.title, second.title) == ("Messages", "Messages (2)")
+    assert first.id != second.id
+    assert bridge.perform(second.id, path, None)
     factory.sharingServicesForItems_.side_effect = NativeError
     unavailable = Mock(canPerformWithItems_=Mock(return_value=False))
     factory.sharingServiceNamed_.side_effect = [None, service, unavailable]
-    assert bridge.services(path) == [macos_bridge.ShareService("Messages", "Messages")]
+    (fallback,) = bridge.services(path)
+    assert fallback.title == "Messages"
     factory.sharingServicesForItems_.assert_called_with([path])
-    assert not bridge.perform("Messages (2)", path, None)
+    assert not bridge.perform(second.id, path, None)

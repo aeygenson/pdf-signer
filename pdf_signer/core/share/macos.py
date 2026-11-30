@@ -80,16 +80,11 @@ class MacBackend:
         ]
 
     def share(self, target_id: str, path: Path, choice: str | None) -> ShareResult:
-        """Execute a target validated against the latest discovery."""
+        """Execute a target from the current discovery."""
         if target_id == TargetId.SHARE_SHEET:
-            selected = (
-                next(iter(self._choices), None)
-                if (choice is None and len(self._choices) == 1)
-                else next((item for item in self._choices if item.id == choice), None)
-            )
-            if selected is None:
+            if choice is None or not any(item.id == choice for item in self._choices):
                 return _UNAVAILABLE
-            return self._perform(selected.id, path, None)
+            return self._perform(choice, path, None)
         if choice is not None:
             return _UNAVAILABLE
         if target_id == TargetId.MAIL and self._mail:

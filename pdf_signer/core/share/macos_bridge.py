@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Event, current_thread, main_thread
 from types import ModuleType
 from typing import Any, Final, Protocol, cast
+from uuid import uuid4
 
 _log = logging.getLogger(__name__)
 MAIL_SERVICE: Final = "com.apple.share.Mail.compose"
@@ -147,16 +148,20 @@ class _CocoaBridge:
                 and service.canPerformWithItems_(items)
             ]
         choices = []
+        labels: set[str] = set()
         for service in services:
             title = str(service.title() or "").strip()
             if not title:
                 continue
-            identifier, index = title, 2
-            while identifier in self._services:
-                identifier = f"{title} ({index})"
+            label, index = title, 2
+            while label in labels:
+                label = f"{title} ({index})"
                 index += 1
+            labels.add(label)
+            # An old menu choice must never resolve to a newly discovered object.
+            identifier = uuid4().hex
             self._services[identifier] = service
-            choices.append(ShareService(identifier, identifier))
+            choices.append(ShareService(identifier, label))
         return choices
 
     def mail_usable(self, path: Path) -> bool:
