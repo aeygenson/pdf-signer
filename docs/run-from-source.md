@@ -75,7 +75,8 @@ The CI workflow runs the full suite, the ruff/mypy gate and real LibreOffice tes
 on Ubuntu 24.04, Windows Server 2025, and macOS 15 on Apple Silicon and Intel. On Windows and macOS it also runs
 the `real_desktop` tests and captures the main window, toolbar, File menu and full desktop in light and dark themes.
 The Actions run summary holds `screenshots-<id>` and the JUnit XML in `reports-<id>` for 14 days.
-On failure, open the named step and look for the failing test in the pytest `-ra` summary or the screenshot file in the capture error.
+On failure, open the named step and look for the pytest test ID or the screenshot filename in the log.
+If a test takes more than three minutes, pytest prints its stack and exits. The verbose log identifies the timed-out test and preceding failures.
 The workflow runs on pull requests, pushes to `main` and `harness/**`, and manual dispatch. The live checks above cover Word, Pages, mail clients,
 Telegram, WhatsApp, the share sheet, Dock drop and "Open with" from Explorer/Finder (see `docs/design/task-010.md`).
 

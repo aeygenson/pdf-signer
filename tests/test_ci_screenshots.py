@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -6,7 +7,8 @@ import pytest
 from ci_screenshots import validate_png
 from PySide6.QtGui import QImage
 
-_SCRIPT = Path(__file__).with_name("ci_screenshots.py")
+_SCRIPT = Path(__file__).resolve().with_name("ci_screenshots.py")
+_ROOT = _SCRIPT.parents[1]
 
 
 def _run_screenshots(output: Path, platform: str) -> subprocess.CompletedProcess[str]:
@@ -19,6 +21,8 @@ def _run_screenshots(output: Path, platform: str) -> subprocess.CompletedProcess
             "--expect-platform",
             platform,
         ],
+        cwd=_ROOT,
+        env={**os.environ, "PYTHONPATH": str(_ROOT)},
         capture_output=True,
         text=True,
         encoding="utf-8",

@@ -11,6 +11,7 @@ from PySide6.QtGui import QImage
 from .forms import FormDocument
 from .geometry import PageGeometry, Rect
 from .links import PageLink, read_links
+from .platform import HostOs, current_os
 from .render import render_page
 from .search import SearchHit, find_text
 from .share.saved_file import SavedFile
@@ -59,7 +60,13 @@ class PdfDocument:
         path = Path(path).absolute()
         saved_file = SavedFile.read(path)
         try:
-            document = pymupdf.open(path)
+            if current_os() == HostOs.WINDOWS:
+                # A file-backed MuPDF stream blocks atomic replacement on Windows.
+                document = pymupdf.open(
+                    stream=path.read_bytes(), filetype=path.suffix.strip(".")
+                )
+            else:
+                document = pymupdf.open(path)
         except (FileNotFoundError, pymupdf.FileNotFoundError) as error:
             raise PdfOpenError("error.missing") from error
         except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase) as error:

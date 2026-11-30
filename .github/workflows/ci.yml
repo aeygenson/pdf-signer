@@ -23,7 +23,7 @@ jobs:
   test:
     name: Test (${{ matrix.id }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -48,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Python 3.14
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: "3.14"
           cache: pip
@@ -66,7 +66,17 @@ jobs:
       - name: Install LibreOffice (macOS)
         if: runner.os == 'macOS'
         timeout-minutes: 10
-        run: brew install --cask libreoffice
+        run: |
+          if ! brew install --cask libreoffice; then
+            echo "LibreOffice cask install failed. Refreshing Homebrew metadata before one retry."
+            if ! brew update; then
+              echo "Homebrew metadata refresh failed. Retrying the cask install once."
+            fi
+            if ! brew install --cask libreoffice; then
+              echo "::error::LibreOffice cask install failed after the Homebrew refresh attempt."
+              exit 1
+            fi
+          fi
       - name: Resolve macOS temporary directory
         if: runner.os == 'macOS'
         # Private storage rejects symlink ancestors, including the /var alias.
@@ -76,6 +86,20 @@ jobs:
       - name: Install the project
         timeout-minutes: 10
         run: |
+          # The wheel-content test builds without pip's isolated build environment.
+          python - <<'PY'
+          import subprocess
+          import sys
+          import tomllib
+
+          with open("pyproject.toml", "rb") as project:
+              requirements = tomllib.load(project)["build-system"]["requires"]
+          subprocess.run(
+              [sys.executable, "-m", "pip", "install", *requirements],
+              check=True,
+              timeout=240,
+          )
+          PY
           python -m pip install -e ".[dev]"
           python -m pip list
       - name: Check LibreOffice is present
@@ -85,9 +109,10 @@ jobs:
         timeout-minutes: 10
         run: python -m pytest -q -ra tests/test_code_quality.py
       - name: Full test suite
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: >-
-          python -m pytest -q -ra --durations=10 -o faulthandler_timeout=300
+          python -m pytest -v -ra --durations=10
+          -o faulthandler_timeout=180 -o faulthandler_exit_on_timeout=true
           --junitxml=reports/junit-${{ matrix.id }}.xml
       - name: Real desktop tests
         if: matrix.shot != ''
@@ -95,7 +120,8 @@ jobs:
         env:
           PDF_SIGNER_REAL_DESKTOP: '1'
         run: >-
-          python -m pytest -q -ra -m real_desktop
+          python -m pytest -v -ra -m real_desktop
+          -o faulthandler_timeout=180 -o faulthandler_exit_on_timeout=true
           --junitxml=reports/junit-real-${{ matrix.id }}.xml
       - name: Screenshots
         if: matrix.shot != ''
@@ -103,7 +129,7 @@ jobs:
         run: python tests/ci_screenshots.py --out shots --expect-platform ${{ matrix.shot }}
       - name: Upload screenshots
         if: always() && matrix.shot != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: screenshots-${{ matrix.id }}
           path: shots/
@@ -111,7 +137,7 @@ jobs:
           if-no-files-found: warn
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: reports-${{ matrix.id }}
           path: reports/

@@ -15,7 +15,7 @@ def test_catalogues() -> None:
         }, key
     package = Path(__file__).resolve().parents[1] / "pdf_signer"
     for path in package.rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
