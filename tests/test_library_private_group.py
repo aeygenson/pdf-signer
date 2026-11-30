@@ -41,7 +41,7 @@ def test_library_behind_group_writable_ancestors(  # noqa: PLR0915  # PY-DEF-2: 
     item = library.add_item("p_me", SIGNATURE, png, label="Existing", source="scan")
     Settings(theme="dark").save()
     root = share / "pdf-signer"
-    files = [root / "library.json", root / "signatures" / f"{item.id}.png"]
+    files = [root / "library.sqlite3"]
     before = [
         (file.read_bytes(), file.stat().st_mode, file.stat().st_mtime_ns)
         for file in files

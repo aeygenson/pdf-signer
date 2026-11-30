@@ -4,6 +4,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
+from pdf_signer.library.db import LibraryDb
 from pdf_signer.library.hand_fonts import FONTS
 from pdf_signer.library.imaging import make_png
 from pdf_signer.library.model import SIGNATURE
@@ -58,9 +59,9 @@ def test_font_inventory_independent() -> None:
     ],
 )
 def test_hostile_index_never_crashes_and_keeps_pngs(lib_env: Path, bad: object) -> None:
-    lib = Library()
-    me = lib.people()[0]
-    lib.add_item(me.id, SIGNATURE, _png(), label="k", source="typed")
+    images = lib_env / "signatures"
+    images.mkdir(parents=True)
+    (images / "s_test.png").write_bytes(_png())
     pngs = {p.name: p.read_bytes() for p in lib_env.rglob("*.png")}
     assert pngs
     (lib_env / "library.json").write_text(json.dumps(bad))
@@ -81,11 +82,12 @@ def test_binary_garbage_index(lib_env: Path) -> None:
     assert len(Library().people()) == 2
 
 
-def test_delete_person_removes_pngs(lib_env: Path) -> None:
+def test_delete_person_removes_blob(lib_env: Path) -> None:
     lib = Library()
     p = lib.add_person("Tmp")
     it = lib.add_item(p.id, SIGNATURE, _png(), label="k", source="typed")
-    before = len(list(lib_env.rglob("*.png")))
+    db = LibraryDb(lib_env / "library.sqlite3")
+    assert db.png(it.id) == _png()
     lib.delete_person(p.id)
-    assert len(list(lib_env.rglob("*.png"))) == before - 1
+    assert db.png(it.id) is None
     assert not any(i.id == it.id for i in Library().items())

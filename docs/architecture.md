@@ -58,7 +58,7 @@ Added by later tasks (new files only):
 | Task | New modules | Hooks used from task 1 |
 |---|---|---|
 | 2 overlay + save + page ops + passwords | Full list and interfaces in `docs/design/task-002.md`: `core/{overlay,undo,pageops,bake,save,datefmt,fonts}.py`, `ui/{overlay_items,text_editor,tools,save_actions,page_actions,password_dialog,thumbnail_delegate,date_settings}.py`; overlay font DejaVu Sans (Bitstream Vera licence, not OFL) in `resources/fonts/` | `PageView` scene layers, `geometry`, toolbar slot, `MainWindow.set_document()` |
-| 3 signature library | Full list and interfaces in `docs/design/task-003.md`: `library/{model,store,hand_fonts,imaging,render_typed,scan_source,from_scan}.py`, `core/bake_image.py`, `ui/{signature_menu,signature_paint,signature_tool,library_dialog,library_people,typed_dialog,scan_dialog,scan_view,scan_preview}.py`, handwriting fonts in `resources/fonts/handwriting/` | `paths.library_dir()`, i18n, overlay items, bake. Hotkeys are stored per item in `library.json` (not in `settings`) |
+| 3 signature library | Full list and interfaces in `docs/design/task-003.md`: `library/{model,store,hand_fonts,imaging,render_typed,scan_source,from_scan}.py`, `core/bake_image.py`, `ui/{signature_menu,signature_paint,signature_tool,library_dialog,library_people,typed_dialog,scan_dialog,scan_view,scan_preview}.py`, handwriting fonts in `resources/fonts/handwriting/` | `paths.library_dir()`, i18n, overlay items, bake. Hotkeys are stored per item in `library.sqlite3` |
 | 7 forms (planned as task 4) | Full list and interfaces in `docs/design/task-007.md`: `core/forms*.py`, `core/forms_undo.py`, `ui/form_{actions,layer,editors}.py`. Values go into the live document by an xref-level writer (no MuPDF field API, no JS); fonts: standard-14 field font if it can show the text, else bundled DejaVu embedded and set in `/DA` and `/DR`; flatten and orphan-field pruning run in `bake` right after `select`, before overlays | `PageView` form layer (z 10), `bake` pipeline, `SaveActions`, undo stack |
 | 5 Word/LibreOffice | `core/convert.py`, `ui/conversion_dialog.py` | Open the temporary conversion result as a pathless `PdfDocument` via `MainWindow.set_document()`. Retain the original path in the conversion workflow for the proposed save name. |
 | 10a Windows + macOS code | `paths.py`, `core/platform.py`, `core/office/`, `core/share/`. Task 11 adds `app.create_window`, `ui/open_events.py`, `ui/shortcuts.py` and CI on Linux, Windows and both macOS architectures. Word, Pages and native sharing are tracked in `docs/design/task-010.md`. | `paths.*` as the only place that knows OS directories |
@@ -202,10 +202,15 @@ HOME):
 | What | Path | Perms |
 |---|---|---|
 | Settings | `~/.config/pdf-signer/settings.json` | dir 0700, file 0600 |
-| Library (task 3) | `~/.local/share/pdf-signer/library.json`, `signatures/*.png` | dir 0700, file 0600 |
+| Library (tasks 3 and 16) | `library.sqlite3` in the OS data directory, with legacy data in `legacy-library/` | dir 0700, file 0600 on POSIX |
 | venv, fonts, icon (installer) | `~/.local/share/pdf-signer/venv`, … | |
 | Launcher | `~/.local/bin/pdf-signer` | 0755 |
 | Desktop file | `~/.local/share/applications/pdf-signer.desktop` | |
+
+The standard-library SQLite store updates images and metadata in one transaction.
+Startup verifies the old index and PNGs against the new database before publishing
+it and moving the legacy files. The signature manager imports and exports a
+versioned JSON bundle for the whole library.
 
 `$XDG_CONFIG_HOME` / `$XDG_DATA_HOME` are honoured when set and absolute.
 
@@ -314,7 +319,7 @@ directory and Python environment variables), installs icon to
 `MimeType=application/pdf;`, `Icon=pdf-signer`, `Categories=Office;Viewer;`), runs
 `update-desktop-database` if present. Idempotent (second run = same state).
 `uninstall.sh` removes launcher, desktop file, icon and the venv and app files;
-it **keeps** `library.json`/`signatures/` and asks (`[y/N]`, default no, no prompt
+it **keeps** `library.sqlite3`, `legacy-library/` and any remaining legacy files and asks (`[y/N]`, default no, no prompt
 bypass when stdin is not a tty: keep) before deleting them; it never touches
 `~/.config/pdf-signer/settings.json` unless the user answers yes to a second question.
 Empty dirs it created are removed. Both scripts take `$HOME` as given (so tests use a

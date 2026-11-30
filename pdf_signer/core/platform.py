@@ -43,6 +43,41 @@ def current_os(platform: str | None = None) -> HostOs:
     return HostOs.OTHER
 
 
+def process_exists(pid: int) -> bool:
+    """Check whether a staging file's owner process could still be running."""
+    if not 0 < pid <= 0x7FFFFFFF:
+        return False
+    if sys.platform == "win32":
+        return _windows_process_exists(pid)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _windows_process_exists(pid: int) -> bool:
+    if sys.platform != "win32":
+        return False
+    import ctypes  # noqa: PLC0415  # PY-IMP-5: The kernel process query is Windows-only.
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_process = kernel.OpenProcess
+    open_process.restype = ctypes.c_void_p
+    handle = open_process(0x00100000, 0, pid)  # SYNCHRONIZE
+    if not handle:
+        # ERROR_INVALID_PARAMETER identifies a missing process. For access
+        # denied or an unknown result, preserve the staging file.
+        return ctypes.get_last_error() != 87
+    try:
+        result = int(kernel.WaitForSingleObject(ctypes.c_void_p(handle), 0))
+        return result != 0
+    finally:
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+
+
 def _registry_value(hive: str, key: str, name: str) -> str | None:
     if sys.platform == "win32":
         import winreg  # noqa: PLC0415  # PY-IMP-5: Only Windows provides the registry API.

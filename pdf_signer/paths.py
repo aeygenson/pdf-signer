@@ -41,6 +41,39 @@ def signature_dir(root: Path) -> Path:
     return root / "signatures"
 
 
+def library_db(root: Path) -> Path:
+    """Return the SQLite library path."""
+    return root / "library.sqlite3"
+
+
+def library_sidecars(root: Path) -> tuple[Path, ...]:
+    """Return SQLite's possible companion paths for the library."""
+    path = library_db(root)
+    return tuple(
+        path.with_name(path.name + suffix) for suffix in ("-journal", "-wal", "-shm")
+    )
+
+
+def legacy_backup_dir(root: Path) -> Path:
+    """Return the directory reserved for migrated legacy files."""
+    return root / "legacy-library"
+
+
+def library_staging_prefix(root: Path) -> str:
+    """Return the filename prefix reserved for staged library databases."""
+    return f"{library_db(root).name}.migrating-"
+
+
+def legacy_index_backup(root: Path) -> Path:
+    """Return the old application's invalid index backup path."""
+    return library_index(root).with_suffix(".json.bad")
+
+
+def legacy_image(root: Path, item_id: str) -> Path:
+    """Return the legacy image path for a validated item ID."""
+    return signature_dir(root) / f"{item_id}.png"
+
+
 def linux_office_locations(home: Path) -> tuple[Path, tuple[Path, Path]]:
     """Return the Linux Snap launcher and Flatpak installation roots."""
     return Path("/snap/bin/libreoffice"), (

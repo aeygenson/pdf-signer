@@ -10,6 +10,7 @@ SIGNATURE, INITIALS = "signature", "initials"
 KINDS = (SIGNATURE, INITIALS)
 HOTKEYS = tuple("1234567890")
 MIN_WIDTH, MAX_SIDE, MAX_BYTES = 600, 4000, 8_000_000
+MAX_ITEMS, MAX_PEOPLE, MAX_BUNDLE_BYTES = 2000, 200, 160_000_000
 ID = re.compile(r"[a-z]_[0-9a-f_a-z]{1,40}")
 
 
@@ -46,6 +47,15 @@ class LibraryError(Exception):
         super().__init__(key)
 
 
+@dataclass(frozen=True, slots=True)
+class ImportResult:
+    """Summarize additions and duplicates from a library import."""
+
+    added: int
+    skipped: int
+    people: int
+
+
 def defaults() -> list[Person]:
     """Return the built-in people for a new library."""
     return [Person("p_me", None, "me"), Person("p_wife", None, "wife")]
@@ -65,7 +75,8 @@ def valid_id(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and ID.fullmatch(value) is not None
 
 
-def _person(raw: object) -> Person | None:
+def parse_person(raw: object) -> Person | None:
+    """Validate a stored person record."""
     if not isinstance(raw, dict) or not valid_id(raw.get("id")):
         return None
     role, name = raw.get("role"), raw.get("name")
@@ -78,7 +89,8 @@ def _person(raw: object) -> Person | None:
     return None
 
 
-def _item(raw: object) -> LibraryItem | None:
+def parse_item(raw: object) -> LibraryItem | None:
+    """Validate a stored item record."""
     if not isinstance(raw, dict) or not valid_id(raw.get("id")):
         return None
     width, height = raw.get("width"), raw.get("height")
@@ -98,6 +110,7 @@ def _item(raw: object) -> LibraryItem | None:
         or not isinstance(label, str)
         or not clean_name(label)
         or not isinstance(created, str)
+        or any(0xD800 <= ord(character) <= 0xDFFF for character in created)
     ):
         return None
     return LibraryItem(
@@ -139,8 +152,8 @@ def parse_library(
         or raw["version"] != 1
     ):
         raise ValueError("Invalid library version")
-    people, dropped_people = _parse_entries(raw.get("people", []), _person)
-    items, dropped_items = _parse_entries(raw.get("items", []), _item)
+    people, dropped_people = _parse_entries(raw.get("people", []), parse_person)
+    items, dropped_items = _parse_entries(raw.get("items", []), parse_item)
     if not people:
         people = {person.id: person for person in defaults()}
     keys = set()

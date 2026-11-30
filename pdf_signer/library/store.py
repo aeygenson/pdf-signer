@@ -1,47 +1,28 @@
 """Manage signature library people, items, and shortcuts."""
 
 from dataclasses import replace
+from pathlib import Path
 from secrets import token_hex
 
-from PySide6.QtCore import Signal
-
-from pdf_signer.core.fsutil import (
-    atomic_write_bytes,
-    ensure_private_dir,
-    read_private_bytes,
-)
 from pdf_signer.i18n import tr
 
+from .legacy import created, image_size
 from .model import (
     HOTKEYS,
     INITIALS,
     KINDS,
-    MAX_BYTES,
+    ImportResult,
     LibraryError,
     LibraryItem,
     Person,
     clean_name,
 )
-from .storage import LibraryStorage, _created, _size, log
+from .storage import LibraryStorage
+from .transfer_io import export_library, import_library
 
 
 class Library(LibraryStorage):
     """Load, recover, and update a signature library."""
-
-    changed = Signal()
-
-    def _commit(self, people: list[Person], items: list[LibraryItem]) -> None:
-        if (people, items) != (self._people, self._items):
-            self._write(people, items)
-            self._people, self._items = people, items
-            self.changed.emit()
-
-    def _unlink(self, item_id: str) -> None:
-        try:
-            ensure_private_dir(self._directory, create=False)
-            self._png(item_id).unlink(missing_ok=True)
-        except OSError as error:
-            log.warning("Could not remove library image (%s)", type(error).__name__)
 
     def people(self) -> list[Person]:
         """Return a copy of the people list."""
@@ -76,6 +57,7 @@ class Library(LibraryStorage):
 
     def add_person(self, name: str) -> Person:
         """Add a person to the library."""
+        self._prepare()
         name = clean_name(name)
         if not name:
             raise LibraryError("library.empty_name")
@@ -87,6 +69,7 @@ class Library(LibraryStorage):
 
     def rename_person(self, person_id: str, name: str) -> None:
         """Update a person's display name."""
+        self._prepare()
         person = self._person(person_id)
         name = clean_name(name)
         if not name:
@@ -99,6 +82,7 @@ class Library(LibraryStorage):
 
     def delete_person(self, person_id: str) -> list[str]:
         """Remove a person and return the affected item IDs."""
+        self._prepare()
         person = self._person(person_id)
         if len(self._people) == 1:
             raise LibraryError("library.last_person")
@@ -107,12 +91,11 @@ class Library(LibraryStorage):
             [entry for entry in self._people if entry != person],
             [entry for entry in self._items if entry.person != person_id],
         )
-        for item_id in removed:
-            self._unlink(item_id)
         return removed
 
     def move_person(self, person_id: str, delta: int) -> None:
         """Move a person by the given offset."""
+        self._prepare()
         people = self.people()
         old = people.index(self._person(person_id))
         people.insert(min(len(people) - 1, max(0, old + delta)), people.pop(old))
@@ -122,10 +105,11 @@ class Library(LibraryStorage):
         self, person_id: str, kind: str, png: bytes, *, label: str, source: str
     ) -> LibraryItem:
         """Validate and store a new signature or initials entry."""
+        self._prepare()
         person = self._person(person_id)
         if kind not in KINDS or source not in ("typed", "scan"):
             raise LibraryError("library.bad_item")
-        width, height = _size(png)
+        width, height = image_size(png)
         group_count = sum(item.kind == kind for item in self.items(person_id))
         key = None
         if not group_count and person.role in ("me", "wife"):
@@ -133,32 +117,20 @@ class Library(LibraryStorage):
             if self.by_hotkey(key) is not None:
                 key = None
         item_id = "s_" + token_hex(8)
-        try:
-            self._prepare()
-            while self._png(item_id).exists() or any(
-                item.id == item_id for item in self._items
-            ):
-                item_id = "s_" + token_hex(8)
-            item = LibraryItem(
-                item_id,
-                person_id,
-                kind,
-                self._label(label, kind, group_count + 1),
-                width,
-                height,
-                source,
-                key,
-                _created(),
-            )
-            atomic_write_bytes(self._png(item_id), png, mode=0o600)
-        except OSError as error:
-            log.warning("Could not write signature PNG (%s)", type(error).__name__)
-            raise LibraryError("library.save_failed") from None
-        try:
-            self._commit(self._people, [*self._items, item])
-        except LibraryError:
-            self._unlink(item.id)
-            raise
+        while any(item.id == item_id for item in self._items):
+            item_id = "s_" + token_hex(8)
+        item = LibraryItem(
+            item_id,
+            person_id,
+            kind,
+            self._label(label, kind, group_count + 1),
+            width,
+            height,
+            source,
+            key,
+            created(),
+        )
+        self._commit(self._people, [*self._items, item], {item.id: png})
         return item
 
     def _label(self, label: str, kind: str, n: int) -> str:
@@ -171,6 +143,7 @@ class Library(LibraryStorage):
 
     def rename_item(self, item_id: str, label: str) -> None:
         """Update the display label of an entry."""
+        self._prepare()
         item = self.get(item_id)
         group = self._group(item)
         label = self._label(label, item.kind, group.index(item) + 1)
@@ -187,6 +160,7 @@ class Library(LibraryStorage):
 
     def move_item(self, item_id: str, delta: int) -> None:
         """Move an entry within its group by the given offset."""
+        self._prepare()
         item = self.get(item_id)
         group = self._group(item)
         old = group.index(item)
@@ -198,6 +172,7 @@ class Library(LibraryStorage):
 
     def assign_person(self, item_id: str, person_id: str) -> None:
         """Assign an entry to another person."""
+        self._prepare()
         self._person(person_id)
         item = self.get(item_id)
         if item.person != person_id:
@@ -209,6 +184,7 @@ class Library(LibraryStorage):
 
     def set_hotkey(self, item_id: str, key: str | None) -> None:
         """Assign or clear an entry's keyboard shortcut."""
+        self._prepare()
         item = self.get(item_id)
         if key is not None and key not in HOTKEYS:
             raise LibraryError("library.bad_hotkey")
@@ -226,11 +202,11 @@ class Library(LibraryStorage):
 
     def delete_item(self, item_id: str) -> bool:
         """Delete the entry and its stored image."""
+        self._prepare()
         items = [item for item in self._items if item.id != item_id]
         if len(items) == len(self._items):
             return False
         self._commit(self._people, items)
-        self._unlink(item_id)
         return True
 
     def by_hotkey(self, key: str) -> LibraryItem | None:
@@ -243,13 +219,23 @@ class Library(LibraryStorage):
 
     def png_bytes(self, item_id: str) -> bytes:
         """Read the stored PNG for an entry."""
-        item = self.get(item_id)
+        return self._read_image(self.get(item_id))
+
+    def export_to(self, path: Path) -> None:
+        """Save the whole library as one private bundle."""
+        self._prepare()
         try:
-            ensure_private_dir(self._root, create=False)
-            ensure_private_dir(self._directory, create=False)
-            png = read_private_bytes(self._png(item_id), MAX_BYTES)
-            if _size(png) == (item.width, item.height):
-                return png
-        except OSError, LibraryError:
-            pass
-        raise LibraryError("library.missing_image")
+            self._check_export_target(path)
+        except (OSError, RuntimeError) as error:
+            raise LibraryError("library.save_failed") from error
+        export_library(self._db, path)
+
+    def import_from(self, path: Path) -> ImportResult:
+        """Validate and add the entries from a library bundle."""
+        self._prepare()
+        with self._changing():
+            snapshot, result = import_library(
+                self._db, path, self._revision, self._label
+            )
+        self._accept(snapshot.people, snapshot.items, snapshot.revision)
+        return result

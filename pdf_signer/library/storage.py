@@ -1,180 +1,211 @@
-"""Read, recover, and write the private signature library index."""
+"""Open the SQLite library or expose legacy data in read-only mode."""
 
-import json
 import logging
-from dataclasses import asdict
-from datetime import UTC, datetime
-from itertools import islice
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, Signal
 
-from pdf_signer.core.fsutil import (
-    atomic_write_bytes,
-    ensure_private_dir,
-    read_private_bytes,
-    validate_private_file,
+from pdf_signer.core.fsutil import ensure_private_dir, validate_private_file
+from pdf_signer.paths import (
+    legacy_backup_dir,
+    library_db,
+    library_dir,
+    library_sidecars,
+    library_staging_prefix,
 )
-from pdf_signer.i18n import tr
-from pdf_signer.paths import library_dir, library_index, signature_dir
 
-from .imaging import png_info
-from .model import (
-    MAX_BYTES,
-    MAX_SIDE,
-    MIN_WIDTH,
-    SIGNATURE,
-    LibraryError,
-    LibraryItem,
-    Person,
-    defaults,
-    parse_library,
-    valid_id,
+from .db import DbProblem, LibraryDb, StaleError
+from .legacy import image_size, legacy_paths, legacy_png, read_legacy
+from .migrate import (
+    MigrationError,
+    clean_staging,
+    create_empty,
+    finish_backup,
+    has_legacy,
+    migrate,
 )
+from .model import LibraryError, LibraryItem, Person, defaults
 
 log = logging.getLogger("pdf_signer.library.store")
-_INDEX_LIMIT = 2_000_000
-
-
-def _size(png: bytes) -> tuple[int, int]:
-    if (
-        len(png) <= MAX_BYTES
-        and png.startswith(b"\x89PNG\r\n\x1a\n")
-        and len(png) >= 24
-    ):
-        w = int.from_bytes(png[16:20], "big")
-        h = int.from_bytes(png[20:24], "big")
-        if (
-            MIN_WIDTH <= w <= MAX_SIDE
-            and 1 <= h <= MAX_SIDE
-            and png_info(png) == (w, h, True, True)
-        ):
-            return w, h
-    raise LibraryError("library.bad_image")
-
-
-def _created() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 class LibraryStorage(QObject):
-    """Keep the private index and image locations used by the library."""
+    """Track the current library snapshot and its storage availability."""
+
+    changed = Signal()
 
     def __init__(self, root: Path | None = None) -> None:
         """Load the library rooted at the specified directory."""
         super().__init__()
         self._root = (library_dir() if root is None else root).absolute()
-        self._index = library_index(self._root)
-        self._directory = signature_dir(self._root)
+        self._db = LibraryDb(library_db(self._root))
         self._people = defaults()
         self._items: list[LibraryItem] = []
-        self._extra: dict[str, object] = {}
-        self._readonly = False
+        self._revision = 0
+        self._legacy = False
+        self.read_only = False
         self.open_error: str | None = None
+        self.notice: str | None = None
+        self.notice_args: dict[str, int] = {}
         self._load()
 
-    def _png(self, item_id: str) -> Path:
-        return self._directory / f"{item_id}.png"
+    def reload(self) -> None:
+        """Refresh metadata and retry opening a temporarily unavailable database."""
+        before = self._state()
+        self._load()
+        if before != self._state():
+            self.changed.emit()
+
+    def _state(self) -> tuple[int, str | None, bool, str | None]:
+        return self._revision, self.open_error, self.read_only, self.notice
 
     def _load(self) -> None:
+        self.open_error = None
+        self.read_only = False
         try:
-            ensure_private_dir(self._root, create=False)
-            try:
-                ensure_private_dir(self._directory, create=False)
-            except FileNotFoundError:
-                pass
-            else:
-                for path in self._directory.glob("*.png"):
-                    validate_private_file(path)
-            validate_private_file(self._index.with_suffix(".json.bad"))
-            data = read_private_bytes(self._index, _INDEX_LIMIT)
-            if not data:
+            self._open()
+        except DbProblem as error:
+            self._open_failed(f"library.open_{error.kind}")
+        except PermissionError:
+            self._open_failed("library.open_permissions")
+        except OSError:
+            self._open_failed("library.open_io")
+
+    def _open(self) -> None:
+        ensure_private_dir(self._root)
+        clean_staging(self._root)
+        backup_failed = False
+        if not self._db.path.exists() and not self._db.path.is_symlink():
+            if self._legacy:
+                self.read_only = True
                 return
-            if len(data) > _INDEX_LIMIT:
-                raise ValueError("Oversized library index")  # noqa: TRY301  # PY-ERR-8: Oversize and parse failures use the same existing recovery path.
-            people, items, self._extra, dropped = parse_library(json.loads(data))
-            self._people = people
-            self._items = [item for item in items if self._png(item.id).exists()]
-            if dropped or len(items) != len(self._items):
-                log.warning(
-                    "Skipped %d invalid library records and %d missing images",
-                    dropped,
-                    len(items) - len(self._items),
+            if has_legacy(self._root):
+                try:
+                    report = migrate(self._root)
+                except MigrationError as error:
+                    self._people, self._items, _ = read_legacy(self._root)
+                    self.read_only = self._legacy = True
+                    self._revision = 0
+                    self.notice = "library.migration_failed"
+                    self.notice_args = {}
+                    log.warning(
+                        "Could not migrate library (%s)", type(error.__cause__).__name__
+                    )
+                    return
+                self.notice = (
+                    "library.migrated_partial" if report.skipped else "library.migrated"
                 )
-        except FileNotFoundError:
-            pass
-        except ValueError, RecursionError:
-            self._recover()
-        except OSError as error:
-            self._open_failed(error)
+                self.notice_args = {"n": report.skipped}
+                backup_failed = report.backup_failed
+            else:
+                create_empty(self._root)
+        self._legacy = False
+        if self.notice == "library.migration_failed":
+            self.notice = None
+        self._check_location()
+        self._db.check()
+        snapshot = self._db.load()
+        self._people, self._items = snapshot.people, snapshot.items
+        self._revision = snapshot.revision
+        if snapshot.dropped:
+            self.notice = "library.rows_skipped"
+            self.notice_args = {"n": snapshot.dropped}
+        if backup_failed or not finish_backup(self._root):
+            self.notice = "library.backup_failed"
+            self.notice_args = {}
+        elif self.notice == "library.backup_failed":
+            self.notice = None
 
-    def _open_failed(self, error: OSError) -> None:
-        self._readonly = True
-        self.open_error = (
-            "library.open_permissions"
-            if isinstance(error, PermissionError)
-            else "library.open_io"
+    def _check_location(self) -> None:
+        ensure_private_dir(self._root, create=False)
+        try:
+            validate_private_file(self._db.path)
+        except PermissionError:
+            # Publication can briefly leave the staged hard link in place.
+            clean_staging(self._root)
+            validate_private_file(self._db.path)
+        journal, wal, shm = library_sidecars(self._root)
+        validate_private_file(journal)
+        if any(path.exists() or path.is_symlink() for path in (wal, shm)):
+            raise DbProblem("corrupt")
+
+    def _check_export_target(self, path: Path) -> None:
+        target = path.resolve()
+        protected = (
+            self._db.path,
+            *library_sidecars(self._root),
+            *legacy_paths(self._root),
+            legacy_backup_dir(self._root),
         )
-        log.warning("Could not open library (%s)", type(error).__name__)
+        if any(target.is_relative_to(entry) for entry in protected):
+            raise LibraryError("library.save_failed")
+        if target.parent == self._root and target.name.startswith(
+            library_staging_prefix(self._root)
+        ):
+            raise LibraryError("library.save_failed")
 
-    def _recover(self) -> None:
-        log.warning("Invalid signature library index")
-        try:
-            self._index.replace(self._index.with_suffix(".json.bad"))
-        except OSError as error:
-            self._open_failed(error)
-            return
-        items: list[LibraryItem] = []
-        for path in sorted(islice(self._directory.glob("*.png"), 500)):
-            if not valid_id(path.stem):
-                continue
-            try:
-                w, h = _size(read_private_bytes(path, MAX_BYTES))
-            except LibraryError, OSError:
-                continue
-            items.append(
-                LibraryItem(
-                    path.stem,
-                    self._people[0].id,
-                    SIGNATURE,
-                    tr("library.recovered", n=len(items) + 1),
-                    w,
-                    h,
-                    "scan",
-                    None,
-                    _created(),
-                )
-            )
-        try:
-            self._write(self._people, items)
-        except LibraryError:
-            self._readonly = True
-        self._items = items
+    def _open_failed(self, key: str) -> None:
+        self.read_only = True
+        self.open_error = key
+        self._people, self._items = defaults(), []
+        self._revision = 0
+        log.warning("Could not open library (%s)", key)
 
     def _prepare(self) -> None:
-        if self._readonly:
+        self.reload()
+        if self.open_error == "library.open_locked":
+            raise LibraryError("library.busy")
+        if self.open_error:
             raise LibraryError("library.save_failed")
-        try:
-            ensure_private_dir(self._root)
-            ensure_private_dir(self._directory)
-            validate_private_file(self._index)
-        except PermissionError:
-            self._readonly = True
-            raise
+        if self.read_only:
+            raise LibraryError("library.read_only")
 
-    def _write(self, people: list[Person], items: list[LibraryItem]) -> None:
-        payload = dict(
-            self._extra,
-            version=1,
-            people=[asdict(p) for p in people],
-            items=[asdict(item) for item in items],
-        )
-        data = json.dumps(payload, ensure_ascii=True).encode()
-        if len(data) > _INDEX_LIMIT:
-            raise LibraryError("library.save_failed")
+    def _commit(
+        self,
+        people: list[Person],
+        items: list[LibraryItem],
+        new_png: dict[str, bytes] | None = None,
+    ) -> None:
+        if (people, items) == (self._people, self._items):
+            return
+        with self._changing():
+            revision = self._db.commit(people, items, new_png or {}, self._revision)
+        self._accept(people, items, revision)
+
+    @contextmanager
+    def _changing(self) -> Iterator[None]:
         try:
-            self._prepare()
-            atomic_write_bytes(self._index, data, mode=0o600)
+            self._check_location()
+            yield
+        except StaleError as error:
+            self.reload()
+            raise LibraryError("library.changed") from error
+        except DbProblem as error:
+            raise LibraryError(
+                "library.busy" if error.kind == "locked" else "library.save_failed"
+            ) from error
         except OSError as error:
-            log.warning("Could not save library (%s)", type(error).__name__)
-            raise LibraryError("library.save_failed") from None
+            raise LibraryError("library.save_failed") from error
+
+    def _accept(
+        self, people: list[Person], items: list[LibraryItem], revision: int
+    ) -> None:
+        self._revision = revision
+        self._people, self._items = people, items
+        self.changed.emit()
+
+    def _read_image(self, item: LibraryItem) -> bytes:
+        png: bytes | None
+        try:
+            if self._legacy:
+                png = legacy_png(self._root, item.id)
+            else:
+                self._check_location()
+                png = self._db.png(item.id)
+            if png is not None and image_size(png) == (item.width, item.height):
+                return png
+        except (OSError, LibraryError, DbProblem) as error:
+            raise LibraryError("library.missing_image") from error
+        raise LibraryError("library.missing_image")
