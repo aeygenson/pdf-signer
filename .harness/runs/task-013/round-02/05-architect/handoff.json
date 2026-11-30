@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-013",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Final review approved; the deferred Windows live check (docs/run-from-source.md steps 6-8) needs the user.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-013.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
