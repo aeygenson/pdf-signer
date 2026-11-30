@@ -1,0 +1,1 @@
+Design approved by the orchestrator on the user's standing instruction to continue the plan ('Сейчас продолжаю делать план'); it only implements decisions the user already approved in task-010. Developer: implement everything in ONE round, ending green on Linux; the orchestrator runs real CI on GitHub and reports back.
