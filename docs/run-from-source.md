@@ -28,9 +28,12 @@ Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`
 4. File → Open a `.docx` with Cyrillic text **with Microsoft Word installed**. A progress dialog with Cancel appears, then the PDF opens.
    Word's automation window must stay hidden and an already open Word must stay untouched. Try Cancel once and check in Task Manager that the automation instance exits.
 5. Repeat step 4 for `.docx` and `.odt` **with LibreOffice only** (uninstall or rename Word's launcher if needed).
-6. Share → Mail with classic Outlook or Thunderbird as the default mail program: a new message opens with the PDF attached
-   (subject = file name). Close it without sending.
-   On a machine without a MAPI client (new Outlook, webmail only): no Mail item, a hint about web mail; Show in folder and Copy file still work.
+6. Set **classic Outlook** (or Thunderbird) as the default mail program. Choose Share → Mail and verify that a new message
+   opens with the PDF attached and the file name as the subject. Close it without sending. If available, include a classic
+   Outlook installation that registers its provider through Windows Installer.
+   Repeat on a machine with **new Outlook for Windows** (`olk.exe`) only. It lacks Simple MAPI, so the Share menu should
+   hide Mail and show the web-mail hint on Show in folder and Copy file. These actions let you attach the PDF manually.
+   On a **web-mail-only** machine, verify the same menu and use Show in folder to find the PDF in your browser's attachment picker.
 7. Share → Show in folder (try a file name with spaces and Cyrillic): Explorer opens with the file selected.
    Share → Copy file, then paste into Explorer and into a chat app: a real file arrives.
 8. Share → Telegram (installed): chat picker with the file; not installed: no Telegram item.
