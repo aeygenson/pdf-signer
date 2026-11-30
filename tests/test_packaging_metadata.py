@@ -1,5 +1,7 @@
 import plistlib
 import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -120,6 +122,20 @@ def test_signing_needs_complete_credentials(
             signing.sign(target, tmp_path / "artifact")
 
 
+@pytest.mark.parametrize("target", ["windows", "macos"])
+def test_signing_cli_skips_without_credentials(target: str, tmp_path: Path) -> None:
+    result = subprocess.run(  # noqa: S603  # PY-SEC-2: Fixed script and separate arguments.
+        [sys.executable, str(PACKAGING / "signing.py"), target, str(tmp_path)],
+        env={},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "signing skipped: no certificate configured"
+
+
 def test_workflow_uses_existing_pinned_actions_and_triggers() -> None:
     workflows = ROOT / ".github/workflows"
     package = (workflows / "package.yml").read_text(encoding="utf-8")
@@ -146,17 +162,40 @@ def test_workflow_only_uses_secrets_to_gate_signing(
 ) -> None:
     signing = load("signing.py", monkeypatch)
     workflow = (ROOT / ".github/workflows/package.yml").read_text(encoding="utf-8")
-    job_env, steps = workflow.split("    steps:\n")
-    secret_names = {name for names in signing.REQUIRED.values() for name in names}
-    assert set(re.findall(r"secrets\.(\w+)", job_env)) == secret_names
-    assert "secrets." not in steps
-    assert steps.count("name: Sign (skipped without secrets)") == 2
-    for target, names in signing.REQUIRED.items():
-        assert re.search(
-            rf"name: Sign \(skipped without secrets\)\n +if: [^\n]+env\.{names[0]} != ''\n"
-            rf" +run: python packaging/signing.py {target} ",
-            steps,
-        )
+    blocks = re.split(r"(?=^      - name: )", workflow, flags=re.MULTILINE)
+    assert len(blocks) > 1
+    assert not re.search(r"^\s*secrets\s*:", workflow, re.MULTILINE)
+    signing_steps = [
+        block
+        for block in blocks
+        if block.startswith("      - name: Sign (skipped without secrets)\n")
+    ]
+    (step,) = signing_steps
+    assert re.findall(r"^        if: (.+)$", step, re.MULTILINE) == [
+        "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+    ]
+    env = re.search(r"^        env:\n((?: {10}[^\n]+\n)+)", step, re.MULTILINE)
+    assert env is not None
+    assert "secrets." not in workflow.replace(env[0], "", 1)
+    assert "        run: python packaging/signing.py " in step
+    assert set(env[1].splitlines()) == {
+        f"          {name}: ${{{{ matrix.target == '{target}' && secrets.{name} || '' }}}}"
+        for target, names in signing.REQUIRED.items()
+        for name in names
+    }
+
+
+def test_install_docs_direct_users_to_reviewed_main_artifacts() -> None:
+    instructions = (ROOT / "docs/install.md").read_text(encoding="utf-8")
+    introduction = instructions.split("## Windows x64", maxsplit=1)[0]
+    assert "**main** branch" in introduction
+    assert "maintainer reviewed" in introduction
+    assert "canonical" in introduction
+    assert "Do not install artifacts from pull-request runs" in introduction
+    without_warning = instructions.replace(
+        "Do not install artifacts from pull-request runs", ""
+    )
+    assert not re.search(r"(?:pull.request|\bPR\b) runs?", without_warning, re.I)
 
 
 def test_freezer_dependencies_are_build_only() -> None:

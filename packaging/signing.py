@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
@@ -32,7 +33,8 @@ def main() -> None:
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
     if not signing_requested(os.environ, args.target):
-        parser.error("Signing credentials are incomplete.")
+        sys.stdout.write("signing skipped: no certificate configured\n")
+        return
     sign(args.target, args.path)
 
 

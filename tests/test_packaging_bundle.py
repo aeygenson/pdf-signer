@@ -30,6 +30,10 @@ def test_freezer_argv_keeps_paths_with_spaces(
         == f"{ROOT / 'pdf_signer/resources'}:pdf_signer/resources"
     )
     assert argv[-1] == str(PACKAGING / "launcher.py")
+    if target == "windows":
+        assert argv[argv.index("--hidden-import") + 1] == (
+            "pdf_signer.core.share.windows_mapi"
+        )
 
 
 def test_clean_output_removes_failed_run(

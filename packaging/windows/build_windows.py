@@ -21,7 +21,12 @@ from icons import render_pngs, write_ico
 
 def pyinstaller_argv(out: Path, icon: Path) -> list[str]:
     """Return the Windows freezer command."""
-    return [*freezer_args(out, EXE_NAME, icon), str(ROOT / "packaging/launcher.py")]
+    return [
+        *freezer_args(out, EXE_NAME, icon),
+        "--hidden-import",
+        "pdf_signer.core.share.windows_mapi",
+        str(ROOT / "packaging/launcher.py"),
+    ]
 
 
 def verify_bundle(app_dir: Path) -> None:

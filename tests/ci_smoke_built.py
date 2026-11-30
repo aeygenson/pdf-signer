@@ -152,6 +152,18 @@ def _profile_env(profile: Path) -> dict[str, str]:
     return env
 
 
+def _exercise_mapi_helper(executable: Path, env: Mapping[str, str]) -> None:
+    result = subprocess.run(  # noqa: S603  # PY-SEC-2: Installed executable and fixed helper arguments.
+        [str(executable), "-I", "-m", "pdf_signer.core.share.windows_mapi"],
+        env=env,
+        check=False,
+        timeout=20,
+    )
+    # The helper exits with usage status before loading MAPI when no path is given.
+    if result.returncode != 2:
+        raise ValueError(f"MAPI helper exit status was {result.returncode}, expected 2")
+
+
 def _macos(dmg: Path, profile: Path, out: Path) -> None:
     app = macos_copy(dmg, profile)
     executable = app / "Contents/MacOS/pdf-signer"
@@ -198,12 +210,14 @@ def main() -> None:
             with windows_install(
                 artifact, profile, out / "inno-install.log"
             ) as executable:
+                env = _profile_env(profile)
+                _exercise_mapi_helper(executable, env)
                 _exercise(
                     [str(executable), str(sample)],
                     sample,
                     profile / "pdf-signer/settings.json",
                     "windows",
-                    env=_profile_env(profile),
+                    env=env,
                     screenshot=out / "built-windows-main.png",
                 )
         else:

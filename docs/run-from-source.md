@@ -102,7 +102,9 @@ Use the matching artifact and the steps in [Install PDF Signer](install.md).
   Explorer **Open with** and **Choose another app**, and uninstall from Settings.
   If you choose PDF Signer as the default for a PDF, double-click one and confirm
   that the right document opens. Check that installation leaves your previous
-  default in place until you choose a new one.
+  default in place until you choose a new one. With a desktop mail client
+  registered, choose **Share → Mail** in the installed app and confirm that
+  the compose window opens with the PDF attached.
 - After either uninstall, verify that your data folder and signature library remain.
 
 ## CI checks (GitHub Actions)
@@ -120,8 +122,9 @@ The Actions run summary holds `screenshots-<id>` and the JUnit XML in `reports-<
 The separate **Package** workflow builds the Windows x64 installer and macOS arm64
 disk image. It opens a sample PDF in the installed Windows app and in the macOS
 app copied from the disk image, captures the desktop, and checks that the app
-exits cleanly. It also checks Windows registry entries and uninstall, and sends
-a file-open event through LaunchServices on macOS. See `screenshots-built-windows`
+exits cleanly. It also checks Windows registry entries, uninstall and the installed
+MAPI helper's usage exit, and sends a file-open event through LaunchServices on
+macOS. See `screenshots-built-windows`
 and `screenshots-built-macos-arm` in the run summary.
 On failure, open the named step and look for the pytest test ID or the screenshot filename in the log.
 If a test takes more than three minutes, pytest prints its stack and exits. The verbose log identifies the timed-out test and preceding failures.
