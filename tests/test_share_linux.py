@@ -5,7 +5,7 @@ from urllib.parse import unquote
 
 import pytest
 
-from pdf_signer.core.share import ShareService, TargetId, linux_telegram
+from pdf_signer.core.share import ShareResult, ShareService, TargetId, linux_telegram
 from pdf_signer.core.share.linux import LinuxBackend
 from pdf_signer.core.share.linux_env import LinuxEnv
 from pdf_signer.core.share.runner import LaunchStatus, RunResult
@@ -239,6 +239,7 @@ def test_phone_uses_only_reachable_valid_device_ids(
             "https://www.evernote.com/client/web",
             "share.hint.evernote",
         ),
+        (TargetId.YAHOO_WEB, "https://mail.yahoo.com/", "share.hint.yahoo"),
     ],
 )
 def test_file_manager_and_web_commands(
@@ -251,9 +252,10 @@ def test_file_manager_and_web_commands(
         {"xdg-open": "/usr/bin/xdg-open", "gdbus": "/usr/bin/gdbus"}
     )
     targets = desktop.service.targets(refresh=True)
-    assert [target.id for target in targets[:2]] == [
+    assert [target.id for target in targets[:3]] == [
         TargetId.WHATSAPP_WEB,
         TargetId.EVERNOTE_WEB,
+        TargetId.YAHOO_WEB,
     ]
     assert any(target.id == target_id and target.hint_key == hint for target in targets)
     assert desktop.service.share(TargetId.SHOW_IN_FOLDER, path).ok
@@ -279,9 +281,7 @@ def test_file_manager_and_web_commands(
     *_, reveal_call = desktop.calls
     desktop.show = RunResult(None, "")
     result = desktop.service.share(target_id, path)
-    assert result.ok
-    assert result.copy_file
-    assert result.notice_key == hint
+    assert result == ShareResult(ok=True, copy_file=True, notice_key=hint)
     assert desktop.calls[-1:] == [reveal_call]
     assert desktop.launches == [
         ["xdg-open", url],

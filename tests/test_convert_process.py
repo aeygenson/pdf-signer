@@ -42,7 +42,7 @@ def _wait_for_marker(marker: Path) -> list[int]:
 def _running(pid: int) -> bool:
     try:
         status = Path(f"/proc/{pid}/stat").read_text()
-    except FileNotFoundError:
+    except FileNotFoundError, ProcessLookupError:
         return False
     # A container's init can retain a killed and already inactive orphan as a zombie.
     return not status.rsplit(")", 1)[-1].startswith((" Z ", " X "))
@@ -56,6 +56,14 @@ def _assert_dead(pids: list[int]) -> None:
     assert not any(map(_running, pids))
     with pytest.raises(ProcessLookupError):
         os.kill(pids[0], 0)
+
+
+def test_process_exits_while_reading_proc_stat(monkeypatch: pytest.MonkeyPatch) -> None:
+    def disappeared(_path: Path) -> str:
+        raise ProcessLookupError
+
+    monkeypatch.setattr(Path, "read_text", disappeared)
+    assert not _running(123)
 
 
 @pytest.mark.parametrize("mode", ["cancel", "timeout", "exit"])

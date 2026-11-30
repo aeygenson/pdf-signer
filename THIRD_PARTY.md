@@ -7,6 +7,8 @@
 | PyMuPDF | 2.2 | AGPL-3.0 |
 | [Pillow](https://github.com/python-pillow/Pillow/tree/13.0.0) | 13.0.0 | MIT-CMU |
 | [pillow-heif source](https://github.com/bigcat88/pillow_heif) | 1.9.0 | BSD-3-Clause |
+| [pyobjc-core](https://pypi.org/project/pyobjc-core/13.1/) (macOS) | 13.1 | MIT |
+| [pyobjc-framework-Cocoa](https://pypi.org/project/pyobjc-framework-Cocoa/13.1/) (macOS) | 13.1 | MIT |
 | [libheif](https://github.com/strukturag/libheif/tree/v1.23.7), bundled in the pillow-heif wheel | 1.23.7 | LGPL-3.0 |
 | [libde265](https://github.com/strukturag/libde265/tree/v1.1.3), bundled in the pillow-heif wheel | 1.1.3 | LGPL-3.0 |
 | [x265](https://github.com/Multicorewareinc/x265/tree/4.3), bundled in the pillow-heif wheel | 4.3 | GPL-2.0-or-later |

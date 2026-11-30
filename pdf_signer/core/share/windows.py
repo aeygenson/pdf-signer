@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from .host_env import HostEnv
-from .linux_files import EVERNOTE_URL, WHATSAPP_URL
+from .linux_files import EVERNOTE_URL, WHATSAPP_URL, YAHOO_URL
 from .model import ShareResult, ShareTarget, TargetId
 from .runner import LaunchStatus
 from .windows_apps import telegram_exe, whatsapp_installed
@@ -48,6 +48,12 @@ class WindowsBackend:
                 hint_key="share.hint.evernote",
             ),
             ShareTarget(
+                TargetId.YAHOO_WEB,
+                "share.yahoo_web",
+                available=True,
+                hint_key="share.hint.yahoo",
+            ),
+            ShareTarget(
                 TargetId.SHOW_IN_FOLDER,
                 "share.show_in_folder",
                 available=True,
@@ -66,6 +72,8 @@ class WindowsBackend:
             return web_target(env, path, WHATSAPP_URL, "share.hint.whatsapp")
         if target_id == TargetId.EVERNOTE_WEB:
             return web_target(env, path, EVERNOTE_URL, "share.hint.evernote")
+        if target_id == TargetId.YAHOO_WEB:
+            return web_target(env, path, YAHOO_URL, "share.hint.yahoo")
         if target_id == TargetId.WHATSAPP and self._whatsapp:
             return web_target(env, path, "whatsapp:", "share.hint.whatsapp_app")
         if target_id == TargetId.MAIL and self._mail:

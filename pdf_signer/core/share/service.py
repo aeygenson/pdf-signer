@@ -6,6 +6,7 @@ from pathlib import Path
 from time import monotonic
 
 from .backends import default_backend
+from .macos import MacBackend
 from .model import ShareBackend, ShareResult, ShareTarget, TargetId
 from .saved_file import SavedFile
 
@@ -27,12 +28,24 @@ class ShareService:
         self._ttl = min(ttl, 5.0)
         self._expires = float("-inf")
         self._targets: list[ShareTarget] = []
+        self._target_path: Path | None = None
 
-    def targets(self, *, refresh: bool = False) -> list[ShareTarget]:
+    def targets(
+        self, *, refresh: bool = False, path: Path | None = None
+    ) -> list[ShareTarget]:
         """Return available targets, optionally forcing a fresh local probe."""
-        if refresh or self._clock() >= self._expires:
-            backend = self._backend
-            targets = backend.targets() if backend is not None else []
+        backend = self._backend
+        mac = isinstance(backend, MacBackend)
+        if (
+            refresh
+            or self._clock() >= self._expires
+            or (mac and path != self._target_path)
+        ):
+            if isinstance(backend, MacBackend):
+                targets = backend.targets(path)
+                self._target_path = path
+            else:
+                targets = backend.targets() if backend is not None else []
             hint = next(
                 (
                     target.hint_key
@@ -75,7 +88,11 @@ class ShareService:
         self, target_id: str, path: Path, choice: str | None, saved_file: SavedFile
     ) -> ShareResult:
         target = next(
-            (target for target in self.targets(refresh=True) if target.id == target_id),
+            (
+                target
+                for target in self.targets(refresh=True, path=saved_file.path)
+                if target.id == target_id
+            ),
             None,
         )
         if target is None:

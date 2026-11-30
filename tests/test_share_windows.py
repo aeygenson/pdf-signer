@@ -9,6 +9,7 @@ from pdf_signer.core.share import ShareService, TargetId
 from pdf_signer.core.share.backends import default_backend
 from pdf_signer.core.share.host_env import HostEnv
 from pdf_signer.core.share.linux import LinuxBackend
+from pdf_signer.core.share.macos import MacBackend
 from pdf_signer.core.share.runner import LaunchStatus, run
 from pdf_signer.core.share.windows import WindowsBackend
 from pdf_signer.core.share.windows_apps import telegram_exe
@@ -63,7 +64,7 @@ def desktop(tmp_path: Path) -> Desktop:
     [
         ("linux", LinuxBackend),
         ("win32", WindowsBackend),
-        ("darwin", type(None)),
+        ("darwin", MacBackend),
         ("freebsd", type(None)),
     ],
 )
@@ -101,6 +102,7 @@ def test_service_refreshes_available_apps_and_webmail_hint(desktop: Desktop) -> 
     assert [target.id for target in targets] == [
         TargetId.WHATSAPP_WEB,
         TargetId.EVERNOTE_WEB,
+        TargetId.YAHOO_WEB,
         TargetId.SHOW_IN_FOLDER,
         TargetId.COPY_FILE,
     ]
@@ -113,6 +115,7 @@ def test_service_refreshes_available_apps_and_webmail_hint(desktop: Desktop) -> 
         TargetId.WHATSAPP,
         TargetId.WHATSAPP_WEB,
         TargetId.EVERNOTE_WEB,
+        TargetId.YAHOO_WEB,
         TargetId.SHOW_IN_FOLDER,
         TargetId.COPY_FILE,
     ]
@@ -190,6 +193,7 @@ def test_windows_launch_argv_keeps_the_path_in_one_element(
             "https://www.evernote.com/client/web",
             "share.hint.evernote",
         ),
+        (TargetId.YAHOO_WEB, "https://mail.yahoo.com/", "share.hint.yahoo"),
     ],
 )
 def test_url_targets_open_fixed_url_reveal_and_copy(

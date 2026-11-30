@@ -62,7 +62,7 @@ Intel Macs are not supported: PyMuPDF 2.2 publishes no macOS x86_64 package (use
 
 ### Live check on macOS (deferred, no Mac yet)
 
-This checklist also covers sharing and Dock file opening planned for later tasks.
+Use a disposable PDF for the sharing and Dock file-opening checks.
 
 1. Steps 1 to 3 and 10 of the Windows list (open, sign, save, themes, look).
 2. Open a `.docx` with **Microsoft Word installed**. Word may ask once for Automation permission
@@ -77,8 +77,14 @@ This checklist also covers sharing and Dock file opening planned for later tasks
    cleanup quit or, for Word, its automation-security restore. Use a disposable unsaved document in the
    replacement instance and verify that any cleanup quit uses the app's default save prompt.
 4. With only LibreOffice (`/Applications/LibreOffice.app`): conversion works, also while LibreOffice is open.
-5. Share → Mail (Apple Mail compose with the PDF attached); Share → Share: submenu with Messages, AirDrop, WhatsApp/Telegram if installed; pick Messages.
-6. Share → Show in folder (Finder reveals the file); Copy file, paste into Finder and a chat app.
+5. Set Apple Mail as the default mail app and choose Share → Mail. Confirm that Apple Mail composes a
+   message with the PDF attached and its filename as the subject. Open Share → Share sheet… and try
+   sending to yourself with Messages and AirDrop. With Telegram or WhatsApp installed, try each app
+   entry and its sharing extension if listed. With another mail app as default, look for that app's
+   sharing extension in Share sheet….
+6. Choose Show in folder and confirm that Finder selects the PDF. Choose Copy file and paste it into
+   Finder and a chat app. Choose Yahoo Mail (web), confirm that Yahoo opens in the default browser
+   and Finder reveals the PDF, then compose a message and paste or drag in the attachment.
 7. **Dock drop**: with the program running (started from the `.app` is task 10b, so start `python -m pdf_signer` and drop a PDF on the **Python**
    Dock icon, or use Finder "Open With" once an app bundle exists). The PDF must open in the running window. Report if nothing happens.
 
@@ -87,9 +93,12 @@ This checklist also covers sharing and Dock file opening planned for later tasks
 The CI workflow runs the full suite, the ruff/mypy gate and real LibreOffice tests
 on Ubuntu 24.04, Windows Server 2025, and macOS 15 on Apple Silicon. On Windows and macOS it also runs
 the `real_desktop` tests and captures the main window, toolbar, File menu and full desktop in light and dark themes.
-Windows also captures the open Share menu. Its tests check MAPI registration and the helper export, argument handling,
+Windows and macOS also capture the open Share menu. Windows tests check MAPI registration and the helper export, argument handling,
 Explorer launch and the native clipboard file list. Use the Windows live check above to verify mail compose and attachment
 delivery, the Explorer selection, and pasting into Explorer and chat apps.
+macOS tests check PyObjC import, file URL round-tripping, native share service discovery, Finder launch,
+and the file URL on the native pasteboard. Use the macOS live check for compose and delivery through
+Apple Mail, Messages, AirDrop, Telegram and WhatsApp.
 The Actions run summary holds `screenshots-<id>` and the JUnit XML in `reports-<id>` for 14 days.
 On failure, open the named step and look for the pytest test ID or the screenshot filename in the log.
 If a test takes more than three minutes, pytest prints its stack and exits. The verbose log identifies the timed-out test and preceding failures.

@@ -126,17 +126,23 @@ def test_stale_cleanup_tolerates_missing_root_and_failed_deletion(
     assert old.is_dir()
 
 
-def test_ci_macos_cask_retries_and_requires_libreoffice() -> None:
-    workflow = (
-        Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
-    ).read_text(encoding="utf-8")
+def test_ci_macos_installs_verified_libreoffice_and_requires_it() -> None:
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     step = workflow.split("Install LibreOffice (macOS)", 1)[1].split("- name:", 1)[0]
-    assert "timeout-minutes: 15" in step
-    assert "for attempt in 1 2 3 4" in step
-    assert "brew install --cask libreoffice" in step
-    assert "brew update" in step
-    assert "sleep $((attempt*30))" in step
-    assert "::error::LibreOffice cask install failed after 4 attempts" in step
-    assert "exit 1" in step
+    script = ".github/scripts/install-libreoffice-macos.sh"
+    assert f"run: bash {script}" in step
+    installer = (root / script).read_text(encoding="utf-8")
+    assert "for attempt in 1 2" in installer
+    assert "brew install --cask libreoffice" in installer
+    assert "brew update" in installer
+    assert "download.documentfoundation.org/libreoffice/stable" in installer
+    assert '"$url.sha256"' in installer
+    assert "shasum -a 256" in installer
+    assert (
+        "::error::LibreOffice cask failed and no verified official DMG installed"
+        in installer
+    )
+    assert installer.rstrip().endswith("exit 1")
     assert "continue-on-error" not in step
     assert "test_real_libreoffice.py::test_libreoffice_is_found" in workflow

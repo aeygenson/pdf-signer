@@ -111,7 +111,7 @@ def _capture_share_menu(window: MainWindow, path: Path, platform: str) -> None:
             if tr("share.copy_file") in labels:
                 try:
                     if (
-                        platform == "windows"
+                        platform in ("windows", "cocoa")
                         and tr("share.show_in_folder") not in labels
                     ):
                         raise ValueError(f"{path.name}: Show in folder is missing")
@@ -151,7 +151,7 @@ def _capture_theme(
         if not widget.grab().save(str(path), "PNG"):
             raise ValueError(f"{path.name}: widget capture could not be saved")
     menu.close()
-    if platform in ("windows", "offscreen"):
+    if platform in ("windows", "offscreen", "cocoa"):
         _capture_share_menu(window, out / f"share-{theme}.png", platform)
     window.activateWindow()
     QTest.qWait(500)
