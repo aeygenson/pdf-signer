@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 4,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The credential-free workflow and round-4 regressions passed security review and the local gate.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-015.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/install.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/package.yml",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "THIRD_PARTY.md",
+      "action": "read"
+    },
+    {
+      "path": "packaging/bundle_build.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/check_pins.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/constraints-macos.txt",
+      "action": "read"
+    },
+    {
+      "path": "packaging/constraints-windows.txt",
+      "action": "read"
+    },
+    {
+      "path": "packaging/doctypes.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/launcher.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/signing.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/macos/build_macos.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/windows/build_windows.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/windows/pdf-signer.iss",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_installed.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_smoke_built.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_packaging_launcher.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_packaging_metadata.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-015/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-015/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}
