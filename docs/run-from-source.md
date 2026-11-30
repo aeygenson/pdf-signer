@@ -1,6 +1,7 @@
 # Run PDF Signer from source (Linux, Windows, macOS)
 
-No installer yet (task 10b). Python **3.14** is required (`requires-python = ">=3.14,<3.15"`).
+To use a packaged build on Windows or macOS, see [Install PDF Signer](install.md).
+Running from source requires Python **3.14** (`requires-python = ">=3.14,<3.15"`).
 Data folders: Linux `~/.config/pdf-signer` and `~/.local/share/pdf-signer`;
 Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`.
 
@@ -18,7 +19,8 @@ Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`
    ```
    If scripts are blocked: `Set-ExecutionPolicy -Scope Process Bypass` for this window only.
 3. Open a PDF: `python -m pdf_signer C:\path\file.pdf` or File → Open.
-   Windows launchers can pass the document path as an argument. Explorer file association is part of task 10b.
+   Windows launchers can pass the document path as an argument. See the [installer instructions](install.md)
+   for Explorer file associations.
 
 ### Live check on Windows (deferred, no machine yet)
 
@@ -38,7 +40,7 @@ Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`
    Share → Copy file, then paste into Explorer and into a chat app: a real file arrives.
 8. Share → Telegram (installed): chat picker with the file; not installed: no Telegram item.
    Share → WhatsApp (desktop, installed): the app opens, paste the file. Share → WhatsApp / Evernote (web): the browser opens, paste or drag the file.
-9. Run `python -m pdf_signer file.pdf` and confirm that the file opens. After task 10b, also try Explorer → Open with → PDF Signer.
+9. Run `python -m pdf_signer file.pdf` and confirm that the file opens.
 10. Note anything that looks wrong (fonts, sizes on a scaled display, dialogs).
 
 The Windows system Share dialog is not in this task (decision Q5).
@@ -85,8 +87,23 @@ Use a disposable PDF for the sharing and Dock file-opening checks.
 6. Choose Show in folder and confirm that Finder selects the PDF. Choose Copy file and paste it into
    Finder and a chat app. Choose Yahoo Mail (web), confirm that Yahoo opens in the default browser
    and Finder reveals the PDF, then compose a message and paste or drag in the attachment.
-7. **Dock drop**: with the program running (started from the `.app` is task 10b, so start `python -m pdf_signer` and drop a PDF on the **Python**
-   Dock icon, or use Finder "Open With" once an app bundle exists). The PDF must open in the running window. Report if nothing happens.
+7. **Dock drop**: with the installed app running, drop a PDF on the **PDF Signer**
+   Dock icon. The PDF must open in the running window.
+
+## Installed app live checks
+
+Use the matching artifact and the steps in [Install PDF Signer](install.md).
+
+- On macOS (expected around 2026-12-07), install from a browser-downloaded DMG and
+  check the Gatekeeper prompt, Finder **Open With**, the app icon, the Dock drop,
+  and Word or Pages Automation prompts. If you choose PDF Signer as the default
+  for a PDF, double-click one and confirm that the right document opens.
+- On Windows, check the SmartScreen prompt, the Start-menu entry and icon,
+  Explorer **Open with** and **Choose another app**, and uninstall from Settings.
+  If you choose PDF Signer as the default for a PDF, double-click one and confirm
+  that the right document opens. Check that installation leaves your previous
+  default in place until you choose a new one.
+- After either uninstall, verify that your data folder and signature library remain.
 
 ## CI checks (GitHub Actions)
 
@@ -100,6 +117,12 @@ macOS tests check PyObjC import, file URL round-tripping, native share service d
 and the file URL on the native pasteboard. Use the macOS live check for compose and delivery through
 Apple Mail, Messages, AirDrop, Telegram and WhatsApp.
 The Actions run summary holds `screenshots-<id>` and the JUnit XML in `reports-<id>` for 14 days.
+The separate **Package** workflow builds the Windows x64 installer and macOS arm64
+disk image. It opens a sample PDF in the installed Windows app and in the macOS
+app copied from the disk image, captures the desktop, and checks that the app
+exits cleanly. It also checks Windows registry entries and uninstall, and sends
+a file-open event through LaunchServices on macOS. See `screenshots-built-windows`
+and `screenshots-built-macos-arm` in the run summary.
 On failure, open the named step and look for the pytest test ID or the screenshot filename in the log.
 If a test takes more than three minutes, pytest prints its stack and exits. The verbose log identifies the timed-out test and preceding failures.
 The workflow runs on pull requests, pushes to `main` and `harness/**`, and manual dispatch. The live checks above cover Word, Pages, mail clients,

@@ -57,7 +57,7 @@ def validate_png(path: Path, minimum_width: int) -> QImage:
     return image
 
 
-def _sample(path: Path) -> None:
+def sample_pdf(path: Path) -> None:
     font = (
         Path(__file__).resolve().parents[1]
         / "pdf_signer/resources/fonts/DejaVuSans.ttf"
@@ -75,11 +75,7 @@ def _sample(path: Path) -> None:
         document.save(path)
 
 
-def _capture_desktop(app: QApplication, platform: str, path: Path) -> None:
-    if platform == "offscreen":
-        if not app.primaryScreen().grabWindow(0).save(str(path), "PNG"):
-            raise ValueError(f"{path.name}: Qt screen capture could not be saved")
-        return
+def capture_desktop(platform: str, path: Path) -> None:
     env = os.environ.copy()
     if platform == "windows":
         powershell = (
@@ -156,7 +152,11 @@ def _capture_theme(
     window.activateWindow()
     QTest.qWait(500)
     desktop = out / f"desktop-{theme}.png"
-    _capture_desktop(app, platform, desktop)
+    if platform == "offscreen":
+        if not app.primaryScreen().grabWindow(0).save(str(desktop), "PNG"):
+            raise ValueError(f"{desktop.name}: Qt screen capture could not be saved")
+    else:
+        capture_desktop(platform, desktop)
     validate_png(desktop, 600)
     validate_png(out / f"menu-{theme}.png", 200)
     main = validate_png(out / f"main-{theme}.png", 600)
@@ -174,7 +174,7 @@ def _capture(app: QApplication, platform: str, out: Path, profile: Path) -> int:
     import pdf_signer.settings  # noqa: PLC0415  # PY-IMP-5: Isolate the home first.
 
     source = profile / "sample.pdf"
-    _sample(source)
+    sample_pdf(source)
     window = pdf_signer.app.create_window(
         app, pdf_signer.settings.Settings(language="en", theme="light")
     )

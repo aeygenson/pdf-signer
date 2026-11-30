@@ -26,6 +26,17 @@ platform-specific bundled libraries as well.
 
 Each handwriting font includes its original `OFL.txt`.
 
+The installer build uses these tools alongside the app's AGPL-3.0 licence.
+Inno Setup builds the separate Windows installer. PyInstaller's bootloader
+exception permits distribution of the frozen app under its own licence.
+
+| Build tool | Version | Licence |
+| --- | --- | --- |
+| [PyInstaller](https://pypi.org/project/pyinstaller/6.22.3/) | 6.22.3 | GPLv2-or-later with the bootloader exception |
+| [pyinstaller-hooks-contrib](https://pypi.org/project/pyinstaller-hooks-contrib/2026.10/) | 2026.10 | GPL-2.0-or-later (standard hooks), Apache-2.0 (runtime hooks) |
+| altgraph, macholib, pefile (PyInstaller dependencies) | Resolved by pip | MIT |
+| [Inno Setup](https://github.com/jrsoftware/issrc/blob/is-6_7_1/license.txt) (Windows build tool) | 6.7.1 | Inno Setup License |
+
 | Family | File | Google Fonts source | Licence | Reserved font name | Russian Cyrillic |
 | --- | --- | --- | --- | --- | --- |
 | Marck Script | `MarckScript-Regular.ttf` | [marckscript](https://github.com/google/fonts/tree/main/ofl/marckscript) | SIL OFL 1.1 | Marck Script | Yes |

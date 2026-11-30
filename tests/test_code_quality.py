@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -24,8 +25,9 @@ def test_code_quality(module: str, args: tuple[str, ...]) -> None:
             f"{module} is missing. Install the dev extra with pip install -e '.[dev]'."
         )
     result = subprocess.run(  # noqa: S603  # PY-SEC-2: Tool and arguments are fixed above.
-        [sys.executable, "-m", module, *args, "pdf_signer", "tests"],
+        [sys.executable, "-m", module, *args, "pdf_signer", "tests", "packaging"],
         cwd=ROOT,
+        env={**os.environ, "MYPYPATH": str(ROOT / "packaging")},
         capture_output=True,
         text=True,
         check=False,
