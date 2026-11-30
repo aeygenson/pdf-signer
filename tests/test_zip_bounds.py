@@ -77,3 +77,43 @@ def test_multidisk_archive_is_rejected() -> None:
         assert not bounded_directory(
             stream, size_limit=512, entry_limit=1, directory_limit=64
         )
+
+
+def _two_entry_zip() -> BytesIO:
+    stream = BytesIO()
+    with ZipFile(stream, "w") as archive:
+        archive.writestr("a", b"1")
+        archive.writestr("b", b"2")
+    return stream
+
+
+def test_valid_archive_is_refused_only_by_entry_limit() -> None:
+    with _two_entry_zip() as stream:
+        assert bounded_directory(
+            stream, size_limit=4096, entry_limit=2, directory_limit=4096
+        )
+        assert not bounded_directory(
+            stream, size_limit=4096, entry_limit=1, directory_limit=4096
+        )
+
+
+def test_valid_archive_is_refused_only_by_directory_limit() -> None:
+    with _two_entry_zip() as stream:
+        length = 2 * 46 + 2  # two central headers plus one-byte names
+        assert bounded_directory(
+            stream, size_limit=4096, entry_limit=8, directory_limit=length
+        )
+        assert not bounded_directory(
+            stream, size_limit=4096, entry_limit=8, directory_limit=length - 1
+        )
+
+
+def test_size_limit_is_inclusive() -> None:
+    with _two_entry_zip() as stream:
+        size = len(stream.getvalue())
+        assert bounded_directory(
+            stream, size_limit=size, entry_limit=8, directory_limit=4096
+        )
+        assert not bounded_directory(
+            stream, size_limit=size - 1, entry_limit=8, directory_limit=4096
+        )
