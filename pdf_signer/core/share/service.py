@@ -1,12 +1,11 @@
 """Select a share backend and validate requests against current availability."""
 
 import logging
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from time import monotonic
 
-from .linux import LinuxBackend
+from .backends import default_backend
 from .model import ShareBackend, ShareResult, ShareTarget, TargetId
 from .saved_file import SavedFile
 
@@ -23,9 +22,7 @@ class ShareService:
         ttl: float = 3.0,
     ) -> None:
         """Configure discovery caching and defer platform probes."""
-        self._backend = backend
-        if backend is None and sys.platform.startswith("linux"):
-            self._backend = LinuxBackend()
+        self._backend = default_backend() if backend is None else backend
         self._clock = clock
         self._ttl = min(ttl, 5.0)
         self._expires = float("-inf")

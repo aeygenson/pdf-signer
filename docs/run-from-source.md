@@ -22,18 +22,22 @@ Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`
 
 ### Live check on Windows (deferred, no machine yet)
 
-This checklist also covers sharing features planned for later tasks.
-
 1. Run from source as above. The window opens; the toolbar shows icons.
 2. Open a PDF, add a signature and a text, **Save as** a new file, open it in another viewer: elements are in place.
 3. Settings → Theme: light, dark, system. All switch without restart.
 4. File → Open a `.docx` with Cyrillic text **with Microsoft Word installed**. A progress dialog with Cancel appears, then the PDF opens.
    Word's automation window must stay hidden and an already open Word must stay untouched. Try Cancel once and check in Task Manager that the automation instance exits.
 5. Repeat step 4 for `.docx` and `.odt` **with LibreOffice only** (uninstall or rename Word's launcher if needed).
-6. Share → Mail: the default mail program opens a new message with the PDF attached (classic Outlook or Thunderbird).
-   With a webmail-only machine: no Mail item, a hint about web mail.
-7. Share → Show in folder: Explorer opens with the file selected. Share → Copy file, then paste into Explorer and a chat app.
-8. Share → Telegram (if installed): chat picker with the file. Share → WhatsApp / Evernote (web).
+6. Set **classic Outlook** (or Thunderbird) as the default mail program. Choose Share → Mail and verify that a new message
+   opens with the PDF attached and the file name as the subject. Close it without sending. If available, include a classic
+   Outlook installation that registers its provider through Windows Installer.
+   Repeat on a machine with **new Outlook for Windows** (`olk.exe`) only. It lacks Simple MAPI, so the Share menu should
+   hide Mail and show the web-mail hint on Show in folder and Copy file. These actions let you attach the PDF manually.
+   On a **web-mail-only** machine, verify the same menu and use Show in folder to find the PDF in your browser's attachment picker.
+7. Share → Show in folder (try a file name with spaces and Cyrillic): Explorer opens with the file selected.
+   Share → Copy file, then paste into Explorer and into a chat app: a real file arrives.
+8. Share → Telegram (installed): chat picker with the file; not installed: no Telegram item.
+   Share → WhatsApp (desktop, installed): the app opens, paste the file. Share → WhatsApp / Evernote (web): the browser opens, paste or drag the file.
 9. Run `python -m pdf_signer file.pdf` and confirm that the file opens. After task 10b, also try Explorer → Open with → PDF Signer.
 10. Note anything that looks wrong (fonts, sizes on a scaled display, dialogs).
 
@@ -83,6 +87,9 @@ This checklist also covers sharing and Dock file opening planned for later tasks
 The CI workflow runs the full suite, the ruff/mypy gate and real LibreOffice tests
 on Ubuntu 24.04, Windows Server 2025, and macOS 15 on Apple Silicon. On Windows and macOS it also runs
 the `real_desktop` tests and captures the main window, toolbar, File menu and full desktop in light and dark themes.
+Windows also captures the open Share menu. Its tests check MAPI registration and the helper export, argument handling,
+Explorer launch and the native clipboard file list. Use the Windows live check above to verify mail compose and attachment
+delivery, the Explorer selection, and pasting into Explorer and chat apps.
 The Actions run summary holds `screenshots-<id>` and the JUnit XML in `reports-<id>` for 14 days.
 On failure, open the named step and look for the pytest test ID or the screenshot filename in the log.
 If a test takes more than three minutes, pytest prints its stack and exits. The verbose log identifies the timed-out test and preceding failures.

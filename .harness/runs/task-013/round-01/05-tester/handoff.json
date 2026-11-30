@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "task-013",
+  "round": 1,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Suite and gate green on Linux; added one test for the registry-name guard; mutations caught.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_share_windows.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/windows.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_mapi.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_mail.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-013",
+  "round": 3,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Windows Share now detects installer-registered Simple MAPI providers and keeps the web-mail fallback for unavailable providers.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/share/windows_mail.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_windows_installer.py",
+      "action": "created"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

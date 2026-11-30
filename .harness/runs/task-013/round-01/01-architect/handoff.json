@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "task_id": "task-013",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Wrote docs/design/task-013.md mapping Step 5 to files, tests, CI proof limits and live-check steps.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-013.md",
+      "action": "created"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/share_actions.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

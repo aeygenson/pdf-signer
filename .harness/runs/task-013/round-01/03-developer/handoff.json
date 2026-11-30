@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "task_id": "task-013",
+  "round": 1,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Implemented Windows Share and its tests, with 650 tests passing locally on Linux and native CI pending.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/architecture.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/backends.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/host_env.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/model.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/share/windows.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_apps.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_files.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_mail.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_mapi.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/ci_screenshots.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_ci_screenshots.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_windows.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_share_windows_mapi.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_share_windows_native.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}
