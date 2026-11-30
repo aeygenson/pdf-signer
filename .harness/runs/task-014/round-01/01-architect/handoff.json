@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Wrote the task-014 design: macOS share via a PyObjC bridge, Yahoo Mail (web), two flaky test fixes, and a checksum-verified LibreOffice dmg fallback in CI.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-014.md",
+      "action": "created"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows.py",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

@@ -1,0 +1,7 @@
+Design: `docs/design/task-014.md` (also `docs/design.md` 3.9 updated with the Yahoo and macOS items).
+
+- macOS: a `MacBackend` built like `WindowsBackend`. PyObjC is touched only in `macos_bridge.py`, loaded with `importlib` and used through a fake-able protocol. Mail is Apple Mail compose via NSSharingService and is shown only when Apple Mail is the default. The other services (Messages, AirDrop, extensions) are a "Share sheet…" submenu built from `choices`. Finder reveal and URL opening use `/usr/bin/open` with the path as an argv element. The UI is unchanged.
+- Yahoo Mail (web) copies the Evernote pattern on all three systems. The flaky tests: the UI test waits on a "go" file with a 30 s wait, and the `/proc` probe also catches `ProcessLookupError`. The developer must reproduce the second one first. CI: a script tries the cask twice, then downloads the DocumentFoundation dmg, verifies its SHA-256 and installs it, and fails clearly if nothing verifies.
+- The design lists what the macOS runner proves (PyObjC, NSURL round trip, `open -R` argv, pasteboard file URL, service list, Share menu screenshot) and what stays for your Mac check (Apple Mail with attachment, AirDrop, Messages, Telegram/WhatsApp `open -a`).
+
+Open points the developer must check: the PyObjC version (newest with cp314 macOS arm64 wheels; otherwise `needs_human`). I could not check PyPI or the Document Foundation URL layout from here (no network).
