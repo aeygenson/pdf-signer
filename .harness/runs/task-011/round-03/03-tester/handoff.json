@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 3,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Full Linux suite and gate pass (529 passed, 10 skipped); round 3 fixes look sound, real-OS CI rerun still pending.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
