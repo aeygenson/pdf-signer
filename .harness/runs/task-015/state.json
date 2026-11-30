@@ -4,6 +4,9 @@
   "round": 2,
   "max_rounds": 5,
   "stage": {
-    "working": "security"
-  }
+    "waiting_for_human": {
+      "role_asked_for_help": "security"
+    }
+  },
+  "architect_job": "final_review"
 }
