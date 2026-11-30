@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 4,
+  "role": "human",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "CI run 2 (GitHub run 46367458299, branch harness/task-011 at round-04 architect): linux GREEN, macos-arm GREEN (screenshots look right), windows and macos-intel failed. Locally 533 passed. This is the LAST round: fix only the Windows items below, keep the change small.",
+  "skills_used": [],
+  "files": [],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": null,
+      "description": "CI run 2 (GitHub run 46367458299, branch harness/task-011 at round-04 architect): linux GREEN, macos-arm GREEN (screenshots look right), windows and macos-intel failed. Locally 533 passed. This is the LAST round: fix only the Windows items below, keep the change small."
+    }
+  ]
+}
