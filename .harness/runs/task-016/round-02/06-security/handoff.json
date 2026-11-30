@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 2,
+  "role": "security",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Windows export staging can still expose a signature bundle through inherited access to change its permissions.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-016.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/directory_lock.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/platform.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/db.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/legacy.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/migrate.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/model.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/schema.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer_io.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/paths.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/library_dialog.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/library_transfer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/signature_menu.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_export_permissions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_publish.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_publish_adversarial.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-016/inbox/handoff.json",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-016/inbox/notes.md",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/fsutil.py:167",
+      "description": "Task 16, PY-PRJ-4. A Windows export to an ACL-capable directory with an inheritable Full Control grant can initially give another local account WRITE_DAC on the empty stage. A permission-only handle acquired before icacls finishes retains its access when the DACL changes. The share-mode-zero reopen in windows_export.py:101 checks data and delete sharing, and the identity comparison confirms the same file. Neither check revokes the existing authority to change its DACL. After publication the other account can restore read access to the complete bundle. This is the round 1 Windows inheritance issue in a narrower form. The static finding follows Windows API semantics and has not been exercised on Windows. Create the stage with a protected owner-only descriptor in the initial exclusive creation call, or fail closed on ACL-capable volumes where private creation is unavailable. Verify with two Windows accounts and an inheritable permission-changing grant."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/library/db.py:46",
+      "description": "Task 16, PY-ERR-4 and PY-ERR-6. A malformed local database with the expected application ID and version, a structurally sound meta table with a nullable value column, and a NULL revision passes SQLite quick_check. Library startup then raises TypeError from int(None) instead of entering the localized corrupt-library state. Confirmed using a temporary library on Linux. This requires damage or replacement of the local database and does not go through bundle import. Reject invalid revision types or incompatible schema as DbProblem('corrupt') and preserve the file."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The existing owner-only export requirement can be met by making Windows staging private at creation and verifying it under a second account."
+  }
+}
