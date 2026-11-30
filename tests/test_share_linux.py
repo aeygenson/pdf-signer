@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from urllib.parse import unquote
@@ -8,6 +9,8 @@ from pdf_signer.core.share import ShareService, TargetId, linux_telegram
 from pdf_signer.core.share.linux import LinuxBackend
 from pdf_signer.core.share.linux_env import LinuxEnv
 from pdf_signer.core.share.runner import LaunchStatus, RunResult
+
+pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="Linux share backend")
 
 
 class Desktop:
@@ -21,11 +24,8 @@ class Desktop:
         self.calls: list[tuple[list[str], float]] = []
         self.launches: list[list[str]] = []
         self.mailer: str | None = None
-        self.service = ShareService(
-            LinuxBackend(
-                LinuxEnv(self.programs.get, self.run, self.launch, (root,), root)
-            )
-        )
+        env = LinuxEnv(self.programs.get, self.run, self.launch, (root,), root)
+        self.service = ShareService(LinuxBackend(env))
 
     def run(self, argv: Sequence[str], *, timeout: float = 2) -> RunResult:
         self.calls.append((list(argv), timeout))

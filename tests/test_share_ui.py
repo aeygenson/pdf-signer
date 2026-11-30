@@ -110,7 +110,8 @@ def test_share_builds_menu_from_backend_and_copies_a_file(
     clipboard = QApplication.clipboard()
     try:
         mime = clipboard.mimeData()
-        assert [url.toLocalFile() for url in mime.urls()] == [str(path)]
+        # Qt uses forward slashes when decoding Windows file URLs.
+        assert [Path(url.toLocalFile()) for url in mime.urls()] == [path]
         assert mime.hasFormat("text/uri-list")
         assert bytes(mime.data("x-special/gnome-copied-files").data()).startswith(
             b"copy\nfile://"
@@ -150,7 +151,8 @@ def test_evernote_copies_file_and_shows_hint_even_when_reveal_fails(
     try:
         _pick(menu, target, qtbot)
         qtbot.waitUntil(lambda: window.statusBar().currentMessage() == hint)
-        assert [url.toLocalFile() for url in clipboard.mimeData().urls()] == [str(path)]
+        mime = clipboard.mimeData()
+        assert [Path(url.toLocalFile()) for url in mime.urls()] == [path]
     finally:
         clipboard.clear()
 
