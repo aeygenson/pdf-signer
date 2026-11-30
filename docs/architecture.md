@@ -61,7 +61,7 @@ Added by later tasks (new files only):
 | 3 signature library | Full list and interfaces in `docs/design/task-003.md`: `library/{model,store,hand_fonts,imaging,render_typed,scan_source,from_scan}.py`, `core/bake_image.py`, `ui/{signature_menu,signature_paint,signature_tool,library_dialog,library_people,typed_dialog,scan_dialog,scan_view,scan_preview}.py`, handwriting fonts in `resources/fonts/handwriting/` | `paths.library_dir()`, i18n, overlay items, bake. Hotkeys are stored per item in `library.json` (not in `settings`) |
 | 7 forms (planned as task 4) | Full list and interfaces in `docs/design/task-007.md`: `core/forms*.py`, `core/forms_undo.py`, `ui/form_{actions,layer,editors}.py`. Values go into the live document by an xref-level writer (no MuPDF field API, no JS); fonts: standard-14 field font if it can show the text, else bundled DejaVu embedded and set in `/DA` and `/DR`; flatten and orphan-field pruning run in `bake` right after `select`, before overlays | `PageView` form layer (z 10), `bake` pipeline, `SaveActions`, undo stack |
 | 5 Word/LibreOffice | `core/convert.py`, `ui/conversion_dialog.py` | Open the temporary conversion result as a pathless `PdfDocument` via `MainWindow.set_document()`. Retain the original path in the conversion workflow for the proposed save name. |
-| 10a Windows + macOS code | Full list in `docs/design/task-010.md`: per-OS branches in `paths.py`, `core/platform.py`, `core/office/`, `core/share/{windows,macos}*.py`, `ui/open_events.py`, CI workflow for Linux, Windows, macOS (Intel and Apple Silicon) | `paths.*` as the only place that knows OS directories |
+| 10a Windows + macOS code | `paths.py`, `core/platform.py`, `core/office/`, `core/share/`. Task 11 adds `app.create_window`, `ui/open_events.py`, `ui/shortcuts.py` and CI on Linux, Windows and both macOS architectures. Word, Pages and native sharing are tracked in `docs/design/task-010.md`. | `paths.*` as the only place that knows OS directories |
 | 10b installers | `packaging/windows/`, `packaging/macos/`, file association, build in CI | — |
 | 7 acceptance | Full design §9 acceptance pass on all three systems | Existing viewer and editing entry points |
 
@@ -320,15 +320,17 @@ temp HOME) and are shellcheck-clean.
 
 ## 10. Testing
 
-pytest, headless: `QT_QPA_PLATFORM=offscreen` set in `tests/conftest.py` **before** any
-Qt import (and in `pyproject` `[tool.pytest.ini_options] env` if pytest-env is not
-wanted, use conftest only). A session `QApplication` fixture. Sample PDFs are generated
+The pytest suite defaults to `QT_QPA_PLATFORM=offscreen` in `tests/conftest.py`.
+Set `PDF_SIGNER_REAL_DESKTOP=1` to run tests marked `real_desktop` on native Qt.
+pytest-qt provides a session `QApplication` fixture. Sample PDFs are generated
 in `conftest.py` with PyMuPDF (N pages with known text, one page with `set_rotation(90)`,
 one with a cropbox offset); no binary fixtures in git. Tests use `tmp_path` and
 monkeypatch `HOME`. Core logic (`geometry`, `search`, `settings`, `i18n`) is tested
 without widgets; UI smoke tests use pytest-qt only where needed (theme switch applies
 palette, main window opens a document). Run: `QT_QPA_PLATFORM=offscreen python -m pytest -q`.
-Real-display checks (Wayland) are manual and written into notes.
+CI runs the full suite and quality gate on Ubuntu, Windows and both macOS architectures, with
+LibreOffice required. Windows and macOS also run native Qt tests and capture screenshots of the app
+and desktop in both themes. The deferred live checks and artifact details are in [Run from source](run-from-source.md).
 
 ## 11. Conventions
 

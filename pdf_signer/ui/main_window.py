@@ -10,7 +10,6 @@ from PySide6.QtGui import (
     QCloseEvent,
     QDragEnterEvent,
     QDropEvent,
-    QKeySequence,
     QUndoStack,
 )
 from PySide6.QtWidgets import (
@@ -40,6 +39,7 @@ from .password_dialog import open_with_password
 from .recent import populate_recent
 from .search_bar import SearchBar
 from .settings_dialog import SettingsDialog
+from .shortcuts import sequences
 from .thumbnail_layout import (
     preferred_thumbnail_width,
     remember_thumbnail_width,
@@ -122,7 +122,7 @@ class MainWindow(QMainWindow):
         checked: bool | None = None,
     ) -> QAction:
         action = QAction(self)
-        action.setShortcuts([QKeySequence(shortcut) for shortcut in shortcuts])
+        action.setShortcuts(sequences(key, shortcuts))
         if checked is not None:
             action.setCheckable(True)
             action.setChecked(checked)

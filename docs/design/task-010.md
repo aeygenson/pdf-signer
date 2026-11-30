@@ -482,22 +482,18 @@ Telegram/WhatsApp, Dock drop, Word sandbox, look on HiDPI and system dark theme.
 
 ## What CI proves and what it does not
 
-> Status after task 11: the workflow `.github/workflows/ci.yml` and `tests/ci_screenshots.py` exist (see `docs/design/task-011.md`).
-> Rows for Word, Pages, share, PyObjC and MAPI describe later tasks (4-6) and are proven only once those exist. "Open with" from
-> Explorer/Finder is proven only by the unit test of the argv rule and a synthetic `QFileOpenEvent`; the screenshots are Qt
-> window grabs plus an OS-level desktop capture, on Windows and macOS only (Linux is offscreen, no screenshots uploaded).
+> Status after task 11: the workflow and screenshot script are implemented. A green run on all four runners
+> provides the evidence below. See `docs/run-from-source.md` for artifacts and deferred live checks.
 
-| Proven by real runners | Still unproven until the live check |
+| Evidence from a green CI run | Deferred checks |
 |---|---|
-| Data paths, private storage and atomic save on real NTFS/APFS (reparse and symlink checks) | Word (Win/Mac) and Pages export end to end, macros/links really off |
-| Process-tree kill (job object, killpg) | Word pid-file kill finds the right `WINWORD.EXE` |
-| PowerShell/osascript argument transport of hard file names | Word for Mac sandbox (Group Container route) |
-| "Word/Pages absent" detection and the fallback to LibreOffice | Automation permission prompt text on macOS |
-| LibreOffice conversion, detection paths, cancel and timeout on all 3 OS | Simple MAPI sending into a real mail client |
-| `explorer /select`, `open -R` start; file clipboard format | Share sheet UI and its services; Telegram/WhatsApp behaviour |
-| PyObjC bridge loads and lists services; `mapi32` exports | Real Dock drop / double-click (`QFileOpenEvent` is proven only synthetically) |
-| Real Qt windows/cocoa platform: window, toolbar, menu, both themes (screenshots) | System dark theme, HiDPI sharpness, installed font look |
-| ruff + mypy clean for all three platform views | Behaviour on Windows 10 vs 11 |
+| Full suite, ruff and all three mypy platform views on Ubuntu, Windows Server 2025 and both macOS architectures | Behaviour on Windows 10 vs 11 |
+| Real LibreOffice conversion with spaces, Cyrillic and apostrophes in names, plus cancellation and timeout | Word and Pages exports, automation permissions and the Word sandbox (later tasks) |
+| Settings round-trip and private path checks on native Windows and macOS filesystems, including junction and symlink rejection | Explorer, Finder and clipboard integrations (later tasks) |
+| Process-tree kill through a Windows job object and macOS `killpg` | Word process identification and cleanup (later tasks) |
+| Synthetic `QFileOpenEvent` on native Qt, argv selection in a unit test, and platform shortcut bindings | Explorer Open with, Finder double-click and Dock drop |
+| Main window, toolbar, File menu and full desktop in light and dark themes on Windows and macOS | System theme detection, HiDPI and native title bar appearance beyond the desktop captures |
+| Existing sharing tests | Sending through Simple MAPI, macOS share services through PyObjC, and real mail and chat clients (later tasks) |
 
 ## Risks
 
