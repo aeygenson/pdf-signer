@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 2,
+  "role": "architect",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Security's three issues are real; design amended (lock-file publish, Windows private ACL on export, stale reservation cleanup); needs user OK before developer fixes.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-016.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/migrate.py",
+      "action": "read"
+    }
+  ],
+  "issues": [],
+  "answer_to": {
+    "role": "developer",
+    "reason": "Approved amendments lead to code changes in migrate.py and transfer_io.py."
+  }
+}

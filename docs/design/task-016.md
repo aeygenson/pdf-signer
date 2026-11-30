@@ -14,10 +14,8 @@ The `Library` interface used by the rest of the app does not change.
 
 - Passwords or encryption (decided: none). Cloud sync. Merging or editing entries on import (add only).
 - Changing hotkeys, labels, people rules, image limits or any other behaviour.
-- Automatic repair of a corrupt database (it is shown as an error and left untouched; the user restores a backup
-  or an export). Deleting the backup folder automatically.
-- Typed-signature settings: the library stores only the rendered PNG and `source="typed"`; no typed settings exist
-  in the store today, so none are exported. Nothing new is invented.
+- Automatic repair of a corrupt database (shown as an error, left untouched); deleting the backup folder.
+- Typed-signature settings: the store keeps only the rendered PNG and `source="typed"`, so none are exported.
 - WAL mode, network shares, any new dependency (`sqlite3`, `hashlib`, `base64`, `json` are stdlib).
 
 ## Changes
@@ -145,27 +143,33 @@ then `library.busy`. Readers use no lock while idle. Open takes no write lock.
    compare bytes with the blob, and all metadata fields with the parsed items; item and person counts equal. Any
    difference -> `MigrationError`, temp deleted, old files untouched.
 6. **Publish** (the commit point): `os.link(temp, library.sqlite3)` then unlink temp. `FileExistsError` -> another
-   process already published: delete ours, open theirs (not an error). If `os.link` is unsupported (`OSError` other
-   than exists): `os.replace` only if the target is still missing (a microsecond race, accepted). Also fsync the directory
-   (POSIX). A database is never visible half-written.
+   process already published: delete ours, open theirs. If `os.link` is unsupported (`OSError` other than exists),
+   **no check-then-replace** (round 2, security): take `library.sqlite3.publish.lock` by `O_CREAT|O_EXCL` (holder pid
+   inside; stale if the pid is dead, same rule as staging), re-check under it that the target is absent, `os.replace`,
+   release. Lock busy -> wait up to the busy timeout, then fail safely (`MigrationError`: keep the old files, message;
+   empty creation: `library.unavailable`). A paused holder keeps the lock, so nobody else publishes or writes first.
+   Also fsync the directory (POSIX). A database is never visible half-written.
 7. **Backup** `finish_backup(root)`: `ensure_private_dir(legacy-library)`, then for each of `library.json`,
    `library.json.bad`, `signatures` (in that order): if the source exists, `os.replace` it into the backup dir; a
    destination name that already exists gets `.1`, `.2` ... Missing source = skip. Nothing is copied, deleted or
    rewritten, so file contents and modes are unchanged. Failure of a move (`OSError`) is logged and the notice
-   `library.backup_failed` is set; the database is already good, and the next start retries the moves.
+   `library.backup_failed` is set; the database is already good, and the next start retries the moves. A
+   `.<name>.pending` reservation whose owner is gone (pid stored inside it, dead; or older than 1 h) is deleted and its
+   slot reused, so a stop between reservation and rename leaves no marker and no extra suffix.
 
 Crash at any point: before 6 -> only a temp file exists, next start deletes it and migrates again, old files complete.
 After 6, before or during 7 -> database complete, step 2 of the open sequence finishes the moves. Running again after
 success changes nothing (no legacy files, database present). Two processes at once: both may build a temp file; one
-wins the link; the moves are idempotent (`FileNotFoundError` = already moved). The old library is never deleted by
-any outcome. A user downgrade that recreates `library.json` is moved to the backup on the next start (not imported;
-documented).
+wins the link; the moves are idempotent. The old library is never deleted by any outcome.
 
 ## Export / import file
 
 One UTF-8 JSON file, suggested name `pdf-signer-library.json`. Written by `atomic_write_bytes(path, data, mode=0o600)`
-(atomic, owner-only on POSIX; Windows has no mode, the home folder is the protection). The path comes only from the
-save dialog. Content:
+(atomic, owner-only on POSIX). Windows (round 2, security): the destination may be outside the profile, so before any
+byte is written the temp file is created empty and given a private ACL (`icacls <temp> /inheritance:r /grant:r
+<current user SID>:F`, OS tool, no dependency); `os.replace` keeps it. If that fails and the volume supports ACLs
+(`GetVolumeInformationW` flag `FILE_PERSISTENT_ACLS`, ctypes) the export is aborted with an error; on FAT/exFAT it
+proceeds (the UI warning covers it). The path comes only from the save dialog. Content:
 
 ```json
 {"format": "pdf-signer-library", "version": 1, "exported": "2026-11-30T12:00:00Z",
@@ -257,36 +261,33 @@ New files; each <= 300 lines; fixtures write legacy libraries by hand (not throu
   decompression-bomb PNG, giant base64 string, wrong types, a path in `png` or `file` (never opened: patch `open`
   to prove only the chosen path is read), duplicate item content inside the file; export file mode 0600 and no
   `.tmp` left; export failure keeps the old file.
-- `test_library_transfer_ui.py`: buttons exist, disabled with `open_error` and read-only; export flow (warning shown,
-  dialog patched, file written); cancel at each dialog; import summary text ru and en; invalid file shows the
-  error and the list is unchanged.
-- Existing tests that mention `library.json`/`signatures` (4 files, ~29 places) are rewritten for the new storage;
-  none are deleted without a replacement. `tests/test_ci_screenshots.py` expects the two new PNGs.
-- **Only the user can check**: the real installed app on Windows and macOS (CI smoke only starts it): copy an
-  old `library.json` library into the data folder, start, see the migration message and the signatures; export and
-  import between two machines; the CI screenshots `library-light.png` and `library-dark.png`.
+- Round 2: `os.link` forced to `OSError`, one publisher paused until the other committed a change: the change
+  survives (creation and migration); lock busy -> safe failure; stale lock reclaimed. Stop between reservation and
+  rename: rerun leaves no `.pending`/`.1`. Windows: exported file's ACL has no inherited entries; `icacls` failure aborts.
+- `test_library_transfer_ui.py`: buttons exist, disabled with `open_error`/read-only; export flow (warning, dialog
+  patched, file written); cancel at each dialog; import summary ru and en; invalid file: error, list unchanged.
+- Existing tests that mention `library.json`/`signatures` are rewritten for the new storage, none deleted without a
+  replacement. `tests/test_ci_screenshots.py` expects the two new PNGs.
+- **Only the user can check**: the installed app on Windows and macOS: copy an old `library.json` library into the
+  data folder, start, see the migration message and signatures; export/import between two machines; CI screenshots
+  `library-light.png` and `library-dark.png`.
 
 ## Risks
 
 - PyInstaller must bundle `_sqlite3` (the library is opened at every start, so the built-app smoke test proves it;
   if missing, add the module to the bundle build, not a new dependency).
-- `os.link` is not supported on some file systems: fallback in step 6.
-- Whole-file `quick_check` at every start costs time on very large libraries (limit 2000 x 8 MB is the theoretical
-  worst case; realistic libraries are a few MB, milliseconds).
-- Export file contains signature images in clear text; mitigated by owner-only mode, atomic write and the warning.
-  Windows ACLs are not set (residual, same as the library itself today).
-- Memory: import and export hold the file in memory (<= 160 MB cap, base64 expands 33%).
-- Residual (documented, user's own split-second action): two windows changing the library in the same millisecond
-  gives `library.changed`; an old downgraded app writing `library.json` after migration is moved to the backup, not imported.
-- Free pages: `secure_delete` overwrites but the OS or a backup may still keep copies; whiteout/visual-cover rule
-  for signatures is unrelated.
+- `os.link` is not supported on some file systems: lock-file fallback in step 6 (no check-then-replace).
+- Whole-file `quick_check` at every start: milliseconds for realistic libraries.
+- Export file holds signature images in clear text; owner-only mode / private ACL, atomic write and the warning.
+- Memory: import and export hold the file in memory (<= 160 MB cap). Free pages: `secure_delete`, copies may remain.
+- Residual (user's own split-second action): two windows changing the library in the same millisecond give
+  `library.changed`; a downgraded app's `library.json` is moved to the backup, not imported.
 
 ## Ask first (developer stops with `needs_human`)
 
-- Any new dependency; WAL mode; encryption or a password; changing the database schema above or the export format.
-- Deleting old library files (they only move to `legacy-library/`).
-- Changes to CI workflows or the packaging bundle other than adding a stdlib module that PyInstaller misses.
-- Changing the public `Library` methods used by other modules.
+- A new dependency; WAL mode; encryption or a password; changing the schema or the export format; deleting old
+  library files (they only move to `legacy-library/`); CI or packaging changes (except a stdlib module PyInstaller
+  misses); changing the public `Library` methods.
 
 ## Steps (one developer round)
 
@@ -295,5 +296,5 @@ New files; each <= 300 lines; fixtures write legacy libraries by hand (not throu
    library tests and add migrate/corrupt/concurrency tests. Gate and suite green.
 3. `transfer.py`, `Library.export_to/import_from`, `test_library_transfer.py` (including hostile files).
 4. UI: `library_transfer.py`, dialog row, status/notice in menu, strings ru/en, `test_library_transfer_ui.py`.
-5. `uninstall.sh`, `ci_screenshots.py` (+ its test), docs (`design.md` 3 and 5, `architecture.md`); run the whole suite,
-   `ruff`, `mypy` (gate) locally; check every file <= 300 lines.
+5. `uninstall.sh`, `ci_screenshots.py` (+ test), docs; whole suite, `ruff`, `mypy` locally; files <= 300 lines.
+6. Round 2: fixes for the three security issues (step 6 fallback, step 7 stale reservation, Windows export ACL).
