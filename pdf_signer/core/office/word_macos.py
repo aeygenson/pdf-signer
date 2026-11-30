@@ -3,12 +3,13 @@
 import logging
 import re
 import shutil
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event, Lock
+from threading import Event
 from time import monotonic
 from typing import ClassVar
 
@@ -25,12 +26,35 @@ from .stale import OFFICE_PREFIX
 from .word_guard import WORD_SUFFIXES, word_link_risk
 from .word_macos_script import CONVERT_SCRIPT, PROBE_SCRIPT
 
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
+
 log = logging.getLogger(__name__)
-# Serialize the snapshot, security setting change and restoration in this process.
-_lock = Lock()
 _unsafe = (
     Event()
 )  # PY-DEF-7: Approved session-wide circuit breaker after a failed restore.
+
+
+@contextmanager
+def _automation_lock(container: Path) -> Iterator[None]:
+    # Keep the lock file in place so every process locks the same inode.
+    try:
+        stream = (container / ".pdf-signer-word.lock").open("a+b")
+    except OSError as error:
+        raise ConverterUnavailable from error
+    with stream:
+        try:
+            if sys.platform == "win32":
+                # Windows can exercise the converter with a fake AppleScript runner.
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ConverterUnavailable from error
+        yield
 
 
 def office_container(home: Path) -> Path:
@@ -77,9 +101,7 @@ class WordMacConverter:
     ) -> None:
         """Export a private copy from Word's sandbox-accessible container."""
         deadline = monotonic() + timeout
-        if not _lock.acquire(blocking=False):
-            raise ConverterUnavailable
-        try:
+        with _automation_lock(self.container):
             if not word_session_safe() or word_link_risk(src):
                 raise ConverterUnavailable
             with _container_workspace(self.container) as directory:
@@ -88,8 +110,6 @@ class WordMacConverter:
                 output = directory / src.with_suffix(".pdf").name
                 self._export(copied, output, cancel, deadline)
                 shutil.move(output, outdir / output.name)
-        finally:
-            _lock.release()
 
     def _export(
         self, copied: Path, output: Path, cancel: Event | None, deadline: float

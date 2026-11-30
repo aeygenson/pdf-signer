@@ -16,7 +16,10 @@ try {
         Where-Object { $_.ProcessId -notin $before -and $_.CommandLine -match '/Automation\b' })
     if ($new.Count -eq 1) {
         $owned = $true
-        [IO.File]::WriteAllText($env:PDFSIGNER_PID, [string]$new[0].ProcessId)
+        $server = Get-Process -Id $new[0].ProcessId
+        if ($server.ProcessName -ne 'WINWORD') { throw 'Word process unavailable' }
+        $created = $server.StartTime.ToFileTimeUtc()
+        [IO.File]::WriteAllText($env:PDFSIGNER_PID, "$($server.Id):$created")
         $word.Visible = $false
         $word.DisplayAlerts = 0
         $word.AutomationSecurity = 3

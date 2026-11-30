@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 2,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Fixed three review findings. macOS cleanup needs an approved process-addressed automation design.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-012.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/word_macos.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows_script.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows_process.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_office_boundary.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_office_mac_cleanup.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_office_scripts.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_office_windows_process.py",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-012/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-012/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/office/mac_cleanup.py:51",
+      "description": "PY-DES-5. The stopped snapshot does not prove launch ownership, and Word restoration still targets the name. A user launch or app replacement can lead to quitting the user's app or restoring a stale security value to a replacement. A separate process check would leave a check-to-send race. The approved name-addressed AppleScript workflow needs a design decision before these operations can be safely bound to an instance."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The accepted macOS workflow needs a design change to bind automation to an app instance and prove launch ownership, with fallback when either is uncertain."
+  }
+}

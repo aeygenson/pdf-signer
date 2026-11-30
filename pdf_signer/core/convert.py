@@ -11,6 +11,7 @@ from tempfile import gettempdir, mkdtemp
 from threading import Event
 from time import monotonic, sleep
 from typing import BinaryIO, Final
+from zipfile import is_zipfile
 
 import pymupdf
 
@@ -70,6 +71,7 @@ def _copy_source(source: Path, target: Path) -> None:
             bounded = (
                 source.suffix.lower() in WORD_SUFFIXES | {".odt"}
                 or stream.read(2) == b"PK"
+                or is_zipfile(stream)
             )
             if bounded and info.st_size > ZIP_PACKAGE_LIMIT:
                 raise ConvertError("convert.failed")

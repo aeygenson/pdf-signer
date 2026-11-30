@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from threading import Event
@@ -23,12 +24,40 @@ from pdf_signer.core.office import (
 from pdf_signer.core.office.mac_cleanup import script_argv
 from pdf_signer.core.share.runner import RunResult, TreeOutcome, TreeResult
 
+if sys.platform != "win32":
+    import fcntl
+
 
 @pytest.fixture
 def word_source(tmp_path: Path) -> Path:
     source = tmp_path / "source.docx"
     _write_word_zip(source)
     return source
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="macOS uses POSIX file locks")
+def test_word_refuses_to_probe_while_another_conversion_holds_file_lock(
+    word_source: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = Mock(return_value=RunResult(0, "PDFSIGNER:state:running:1"))
+    monkeypatch.setattr(word_macos, "run", runner)
+    monkeypatch.setattr(
+        script_run, "run_tree", Mock(return_value=TreeResult(TreeOutcome.TIMEOUT, None))
+    )
+    monkeypatch.setattr(
+        mac_cleanup, "run", Mock(return_value=RunResult(0, "PDFSIGNER:ok"))
+    )
+    container = word_source.parent
+    lock = container / ".pdf-signer-word.lock"
+    # A separate open file description contends as another process would.
+    if sys.platform != "win32":
+        with lock.open("wb") as stream:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with pytest.raises(ConverterUnavailable):
+                word_macos.WordMacConverter(container).convert(
+                    word_source, container, None, timeout=10
+                )
+    runner.assert_not_called()
 
 
 @pytest.mark.parametrize(

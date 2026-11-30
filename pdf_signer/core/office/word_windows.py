@@ -10,10 +10,10 @@ from threading import Event
 from typing import ClassVar
 
 from pdf_signer.core.convert_types import ConverterUnavailable
-from pdf_signer.core.share.runner import run
 
 from .script_run import HelperStatus, raise_for, run_helper
 from .word_guard import WORD_SUFFIXES, word_link_risk
+from .word_windows_process import terminate_word
 from .word_windows_script import SCRIPT
 
 log = logging.getLogger(__name__)
@@ -63,10 +63,10 @@ class WordWindowsConverter:
     def _kill_word(self, pid_file: Path) -> None:
         try:
             with pid_file.open("rb") as stream:
-                pid = stream.read(11)
+                identity = stream.read(32)
         except OSError:
             return  # The helper may have stopped before identifying its Word instance.
-        if re.fullmatch(rb"[0-9]{1,10}", pid) and int(pid):
-            run(
-                [str(self.taskkill), "/PID", pid.decode("ascii"), "/T", "/F"], timeout=5
-            )
+        if match := re.fullmatch(rb"([0-9]{1,10}):([0-9]{1,20})", identity):
+            pid, creation_time = map(int, match.groups())
+            if 0 < pid < 2**32 and creation_time > 0:
+                terminate_word(self.taskkill, pid, creation_time)

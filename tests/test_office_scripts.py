@@ -42,13 +42,13 @@ def test_windows_word_exact_argv_and_path_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     src, outdir = tmp_path / name, tmp_path / "out"
-    powershell, taskkill = tmp_path / "powershell.exe", tmp_path / "taskkill.exe"
+    powershell = tmp_path / "powershell.exe"
     cancel = Event()
     tree = Mock(return_value=TreeResult(TreeOutcome.DONE, 0, "PDFSIGNER:ok"))
     monkeypatch.setattr(word_windows, "word_link_risk", lambda _src: False)
     monkeypatch.setattr(script_run, "run_tree", tree)
 
-    word_windows.WordWindowsConverter(powershell, taskkill).convert(
+    word_windows.WordWindowsConverter(powershell, tmp_path / "taskkill.exe").convert(
         src, outdir, cancel, timeout=20
     )
 
@@ -68,6 +68,7 @@ def test_windows_word_exact_argv_and_path_environment(
     ) < WINDOWS_SCRIPT.index("$word.Documents.Open")
     assert "Options." not in WINDOWS_SCRIPT
     assert "GetActiveObject" not in WINDOWS_SCRIPT
+    assert "$server.StartTime.ToFileTimeUtc()" in WINDOWS_SCRIPT
     env = kwargs.pop("env")
     assert kwargs == {"cancel": cancel, "timeout": 20, "capture": True}
     assert env["PDFSIGNER_SRC"] == str(src)
@@ -183,7 +184,16 @@ def test_helper_result_uses_exit_status_and_last_stdout_marker(
 
 
 @pytest.mark.parametrize(
-    "pid", [None, b"1234", b"0", b"12 /F", b"12345678901", b"123\n"]
+    "pid",
+    [
+        None,
+        b"1234:134000000000000000",
+        b"1234",
+        b"0",
+        b"12 /F",
+        b"12345678901",
+        b"123\n",
+    ],
 )
 @pytest.mark.parametrize(
     "outcome", [TreeOutcome.CANCELLED, TreeOutcome.TIMEOUT, TreeOutcome.FAILED]
@@ -202,17 +212,15 @@ def test_windows_word_kills_only_pid_recorded_by_helper(
         script_run, "run_tree", Mock(return_value=TreeResult(outcome, None))
     )
     kill = Mock()
-    monkeypatch.setattr(word_windows, "run", kill)
+    monkeypatch.setattr(word_windows, "terminate_word", kill)
     taskkill = tmp_path / "taskkill.exe"
     converter = word_windows.WordWindowsConverter(tmp_path / "powershell.exe", taskkill)
     with pytest.raises(
         ConvertCancelled if outcome is TreeOutcome.CANCELLED else ConvertError
     ):
         converter.convert(src, tmp_path / "out", None, timeout=10)
-    if pid == b"1234":
-        kill.assert_called_once_with(
-            [str(taskkill), "/PID", "1234", "/T", "/F"], timeout=5
-        )
+    if pid == b"1234:134000000000000000":
+        kill.assert_called_once_with(taskkill, 1234, 134000000000000000)
     else:
         kill.assert_not_called()
 
