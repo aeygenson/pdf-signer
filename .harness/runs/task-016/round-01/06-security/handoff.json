@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 1,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "architect",
+  "summary": "The publication fallback can erase committed changes, and Windows exports can expose complete signature libraries through inherited permissions.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-016.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/migrate.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/db.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/schema.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/legacy.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/model.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer_io.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/platform.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/paths.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/library_transfer.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_concurrency.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_adversarial.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_hostile_import.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "critical",
+      "location": "pdf_signer/library/migrate.py:92",
+      "description": "New in task 16 (PY-ERR-7). If hard links fail, two app processes can both observe an absent target. A paused publisher can resume after the other publishes and commits a user change, then replace the live database with its staged revision 1. A Linux temporary-directory fault check confirmed a committed record disappears and revision 2 becomes 1. The design at docs/design/task-016.md:147 accepts the check/replace race, but process scheduling can extend it past a user write and the legacy backup cannot recover post-migration changes. Publication must be atomic and no-clobber, or safely fail with the legacy library available. Cover first creation and migration with a forced unsupported-link interleaving."
+    },
+    {
+      "severity": "high",
+      "location": "pdf_signer/library/transfer_io.py:32",
+      "description": "New export exposure (PY-PRJ-4). The save picker accepts destinations outside the private profile and fsutil.py:174 skips permission enforcement on Windows. On an ACL-capable volume, exporting into a directory with an inheritable read grant to another local user gives that user access to the complete library, including the temporary file while it is written. The home-folder rationale at docs/design/task-016.md:166 does not apply to arbitrary destinations. Establish a private ACL before writing any bytes and preserve it through publication on ACL-capable filesystems. Verify on Windows with a directory granting a second account inherited read access."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/library/migrate.py:128",
+      "description": "New in task 16 (PY-ERR-7). A process stop after creating a backup reservation but before renaming the legacy entry leaves a permanent .pending marker. On restart, the app skips the stale reservation and stores the file under a different suffix. A temporary-directory check confirmed the resulting .library.json.pending and library.json.1. Recover or reuse abandoned reservations while preserving concurrent owners and existing backup files. Current crash tests stop after the move helper returns and filter out pending files, so they miss this interval."
+    }
+  ]
+}
