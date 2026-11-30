@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "task_id": "task-013",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Security review approved with one non-blocking MAPI compatibility finding and a passing Linux suite, gate, and wheel build.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-013.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/platform.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/backends.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/host_env.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/model.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/saved_file.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_apps.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_files.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_mail.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/windows_mapi.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/share_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_screenshots.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_ci_screenshots.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_windows.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_windows_mapi.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_windows_native.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/share/windows_mail.py:23",
+      "description": "PY-PRJ-2. The path-only probe can hide Mail for a working Simple MAPI provider registered through Windows Installer. A fake default-client registry with MSIComponentID and no DLLPath returns false, although Microsoft documents installer component resolution taking precedence over DLLPath. For these installations, availability should reflect the resolved Simple MAPI provider. Verify the affected registration on Windows during the live check. This compatibility gap was introduced in task 013 and gives no attacker a new capability."
+    }
+  ]
+}
