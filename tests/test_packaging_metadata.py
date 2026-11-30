@@ -157,14 +157,19 @@ def test_workflow_uses_existing_pinned_actions_and_triggers() -> None:
     assert not re.search(r"\b(?:release|tag|gh)\s", package)
 
 
-def test_workflow_only_uses_secrets_to_gate_signing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    signing = load("signing.py", monkeypatch)
+def test_workflows_have_no_secret_bindings() -> None:
+    workflows = ROOT / ".github/workflows"
+    for path in workflows.rglob("*"):
+        if path.is_file():
+            workflow = path.read_text(encoding="utf-8")
+            assert "secrets." not in workflow, path
+            assert not re.search(r"^\s*secrets\s*:", workflow, re.MULTILINE), path
+
+
+def test_workflow_keeps_inert_signing_step() -> None:
     workflow = (ROOT / ".github/workflows/package.yml").read_text(encoding="utf-8")
     blocks = re.split(r"(?=^      - name: )", workflow, flags=re.MULTILINE)
     assert len(blocks) > 1
-    assert not re.search(r"^\s*secrets\s*:", workflow, re.MULTILINE)
     signing_steps = [
         block
         for block in blocks
@@ -174,15 +179,8 @@ def test_workflow_only_uses_secrets_to_gate_signing(
     assert re.findall(r"^        if: (.+)$", step, re.MULTILINE) == [
         "github.event_name == 'push' && github.ref == 'refs/heads/main'"
     ]
-    env = re.search(r"^        env:\n((?: {10}[^\n]+\n)+)", step, re.MULTILINE)
-    assert env is not None
-    assert "secrets." not in workflow.replace(env[0], "", 1)
+    assert not re.search(r"^        env:", step, re.MULTILINE)
     assert "        run: python packaging/signing.py " in step
-    assert set(env[1].splitlines()) == {
-        f"          {name}: ${{{{ matrix.target == '{target}' && secrets.{name} || '' }}}}"
-        for target, names in signing.REQUIRED.items()
-        for name in names
-    }
 
 
 def test_install_docs_direct_users_to_reviewed_main_artifacts() -> None:

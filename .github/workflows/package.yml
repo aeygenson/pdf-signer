@@ -71,16 +71,10 @@ jobs:
         working-directory: packaging
         run: python -m macos.build_macos
       - name: Sign (skipped without secrets)
-        # Move real signing to a separate main-only job with environment: release-signing
-        # (protected with required reviewers). Download the unsigned artifact there and
-        # give credentials only to the signing command.
+        # After approval, sign on reviewed main in a separate job on a fresh runner.
+        # Use a protected environment with required reviewers, download the unsigned
+        # artifact as data, and give credentials only to the signing command.
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          WINDOWS_CERT_PFX_BASE64: ${{ matrix.target == 'windows' && secrets.WINDOWS_CERT_PFX_BASE64 || '' }}
-          WINDOWS_CERT_PASSWORD: ${{ matrix.target == 'windows' && secrets.WINDOWS_CERT_PASSWORD || '' }}
-          MACOS_SIGN_IDENTITY: ${{ matrix.target == 'macos' && secrets.MACOS_SIGN_IDENTITY || '' }}
-          MACOS_CERT_P12_BASE64: ${{ matrix.target == 'macos' && secrets.MACOS_CERT_P12_BASE64 || '' }}
-          MACOS_CERT_PASSWORD: ${{ matrix.target == 'macos' && secrets.MACOS_CERT_PASSWORD || '' }}
         run: python packaging/signing.py "${{ matrix.target }}" build-out/${{ matrix.artifact }}
       - name: Smoke-test installed Windows app
         if: matrix.id == 'windows'
