@@ -190,7 +190,7 @@ CLI: `python tests/ci_screenshots.py --out DIR --expect-platform windows|cocoa|o
    temp `HOME`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA` set **before** importing `pdf_signer` (so the run never touches the
    runner user's data).
 2. Do not set `QT_QPA_PLATFORM` except for `--expect-platform offscreen` (set to `offscreen`). Create `QApplication`;
-   if `app.platformName() != expect` → error and exit 2 (message names both). 
+   if `app.platformName() != expect` → error and exit 2 (message names both).
 3. `create_window`, open the sample with `window.open_pdf`; spin the event loop (`QTest.qWait` in 50 ms steps, bounded 20 s)
    until the first page is rendered (use the existing signal/attribute that the main-window tests wait on; developer
    names it) else exit 3 "first page not rendered".
