@@ -53,7 +53,7 @@ _WORD_CLEANUP: Final = """on run argv
             set automation security to savedSecurity
             if (automation security as integer) is not savedSecurity then return "PDFSIGNER:failed"
         else if (count of documents) is 0 then
-            quit saving no
+            quit
         else
             return "PDFSIGNER:failed"
         end if

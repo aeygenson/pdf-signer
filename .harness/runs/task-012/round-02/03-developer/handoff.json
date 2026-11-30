@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Applied the approved macOS quit behavior and documented the relaunch risk, with the Linux suite and quality gate passing.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/office/mac_cleanup.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_office_mac_cleanup.py",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design/task-012.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "modified"
+    },
+    {
+      "path": ".harness/runs/task-012/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-012/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

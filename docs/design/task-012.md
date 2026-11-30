@@ -163,6 +163,9 @@ Network cannot be isolated for Word/Pages (accepted, Q2). Probe/cleanup add up t
 A crash of our process between set and restore leaves Word with macros disabled until Word restarts (safe direction, documented).
 A Word window the user opens in the same second as the pid-file step may be mis-identified (accepted, task-010).
 Pages can show a modal sheet (missing fonts) and run into the timeout.
+If the user quits and relaunches Word or Pages during a conversion, the replacement instance may receive
+a name-addressed Word security restore or app quit. The user accepted this residual risk. App quits use
+the default save prompt so the user can keep unsaved changes.
 
 ## Ask first
 New runtime dependency; pywin32/comtypes; changing `Options.*` in Word; any CI change beyond the macOS install step; changing

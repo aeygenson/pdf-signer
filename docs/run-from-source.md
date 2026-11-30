@@ -69,6 +69,9 @@ This checklist also covers sharing and Dock file opening planned for later tasks
 3. With Word absent and **Pages** installed: `.docx` opens through Pages; Pages briefly shows a window; an `.odt` goes to LibreOffice
    or shows "Install Microsoft Word or LibreOffice…". Pages that was closed before stays closed afterwards.
    Repeat with a document already open in Pages and cancel once. Check that your document stays open and unchanged.
+   For both apps, if you quit and relaunch the app during conversion, the replacement may receive PDF Signer's
+   cleanup quit or, for Word, its automation-security restore. Use a disposable unsaved document in the
+   replacement instance and verify that any cleanup quit uses the app's default save prompt.
 4. With only LibreOffice (`/Applications/LibreOffice.app`): conversion works, also while LibreOffice is open.
 5. Share → Mail (Apple Mail compose with the PDF attached); Share → Share: submenu with Messages, AirDrop, WhatsApp/Telegram if installed; pick Messages.
 6. Share → Show in folder (Finder reveals the file); Copy file, paste into Finder and a chat app.

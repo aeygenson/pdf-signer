@@ -20,6 +20,7 @@ from pdf_signer.core.office import (
     pages_macos,
     script_run,
     word_macos,
+    word_macos_script,
 )
 from pdf_signer.core.office.mac_cleanup import script_argv
 from pdf_signer.core.share.runner import RunResult, TreeOutcome, TreeResult
@@ -129,7 +130,23 @@ def test_word_cleanup_runs_with_saved_state_after_each_outcome(
     )
     assert not copied.parent.exists()
     assert "set automation security to savedSecurity" in mac_cleanup._WORD_CLEANUP
-    assert "quit saving no" in mac_cleanup._WORD_CLEANUP
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        mac_cleanup._WORD_CLEANUP,
+        mac_cleanup._PAGES_CLEANUP,
+        pages_macos.SCRIPT,
+        word_macos_script.CONVERT_SCRIPT,
+    ],
+    ids=["word-cleanup", "pages-cleanup", "pages-export", "word-export"],
+)
+def test_mac_office_quit_preserves_default_save_prompt(script: str) -> None:
+    # Only closing the private conversion document may suppress a save prompt.
+    for line in script.casefold().splitlines():
+        if "quit" in line.split():
+            assert line.rstrip().endswith("quit")
 
 
 def test_word_cleanup_retries_then_disables_backend_for_session(
