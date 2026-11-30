@@ -84,6 +84,9 @@ This checklist also covers sharing and Dock file opening planned for later tasks
 The CI workflow runs the full suite, the ruff/mypy gate and real LibreOffice tests
 on Ubuntu 24.04, Windows Server 2025, and macOS 15 on Apple Silicon. On Windows and macOS it also runs
 the `real_desktop` tests and captures the main window, toolbar, File menu and full desktop in light and dark themes.
+Windows also captures the open Share menu. Its tests check MAPI registration and the helper export, argument handling,
+Explorer launch and the native clipboard file list. Use the Windows live check above to verify mail compose and attachment
+delivery, the Explorer selection, and pasting into Explorer and chat apps.
 The Actions run summary holds `screenshots-<id>` and the JUnit XML in `reports-<id>` for 14 days.
 On failure, open the named step and look for the pytest test ID or the screenshot filename in the log.
 If a test takes more than three minutes, pytest prints its stack and exits. The verbose log identifies the timed-out test and preceding failures.

@@ -12,7 +12,9 @@ import pymupdf
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu
+
+from pdf_signer.i18n import tr
 
 if TYPE_CHECKING:
     from pdf_signer.ui.main_window import MainWindow
@@ -99,6 +101,30 @@ def _capture_desktop(app: QApplication, platform: str, path: Path) -> None:
         raise ValueError(f"{path.name}: desktop capture failed") from error
 
 
+def _capture_share_menu(window: MainWindow, path: Path, platform: str) -> None:
+    window.editing.sharing.start()
+    for _ in range(200):
+        for menu in window.findChildren(QMenu):
+            if not menu.isVisible():
+                continue
+            labels = {action.text() for action in menu.actions()}
+            if tr("share.copy_file") in labels:
+                try:
+                    if (
+                        platform == "windows"
+                        and tr("share.show_in_folder") not in labels
+                    ):
+                        raise ValueError(f"{path.name}: Show in folder is missing")
+                    if not menu.grab().save(str(path), "PNG"):
+                        raise ValueError(f"{path.name}: Share menu could not be saved")
+                finally:
+                    menu.close()
+                validate_png(path, 200)
+                return
+        QTest.qWait(50)
+    raise ValueError(f"{path.name}: Share menu did not open")
+
+
 def _capture_theme(
     app: QApplication, window: MainWindow, out: Path, platform: str
 ) -> tuple[int, int, int]:
@@ -125,6 +151,8 @@ def _capture_theme(
         if not widget.grab().save(str(path), "PNG"):
             raise ValueError(f"{path.name}: widget capture could not be saved")
     menu.close()
+    if platform in ("windows", "offscreen"):
+        _capture_share_menu(window, out / f"share-{theme}.png", platform)
     window.activateWindow()
     QTest.qWait(500)
     desktop = out / f"desktop-{theme}.png"

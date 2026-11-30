@@ -11,6 +11,7 @@ class TargetId(StrEnum):
 
     MAIL = "mail"
     TELEGRAM = "telegram"
+    WHATSAPP = "whatsapp"
     WHATSAPP_WEB = "whatsapp_web"
     EVERNOTE_WEB = "evernote_web"
     PHONE = "phone"
