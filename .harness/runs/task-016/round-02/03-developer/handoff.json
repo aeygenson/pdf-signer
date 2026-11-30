@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Implemented safe fallback publication, Windows export ACL enforcement, and abandoned backup reservation recovery, with the full Linux suite and gate passing.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/directory_lock.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/library/migrate.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/library/transfer_io.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/paths.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_library_export_permissions.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_library_publish.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

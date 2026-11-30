@@ -46,6 +46,11 @@ def library_db(root: Path) -> Path:
     return root / "library.sqlite3"
 
 
+def library_publish_lock(root: Path) -> Path:
+    """Return the exclusive database publication marker."""
+    return library_db(root).with_suffix(".sqlite3.publish.lock")
+
+
 def library_sidecars(root: Path) -> tuple[Path, ...]:
     """Return SQLite's possible companion paths for the library."""
     path = library_db(root)

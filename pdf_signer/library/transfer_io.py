@@ -29,7 +29,7 @@ def export_library(db: LibraryDb, path: Path) -> None:
             max_bytes=MAX_BUNDLE_BYTES * 3 // 4, max_items=MAX_ITEMS
         )
         data = build_bundle(people, items, pngs)
-        atomic_write_bytes(path, data, mode=0o600)
+        atomic_write_bytes(path, data, mode=0o600, private_export=True)
     except (OverflowError, MemoryError) as error:
         raise LibraryError("library.export_too_big") from error
     except (DbProblem, OSError) as error:

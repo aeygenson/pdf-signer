@@ -100,7 +100,11 @@ class LibraryStorage(QObject):
                 self.notice_args = {"n": report.skipped}
                 backup_failed = report.backup_failed
             else:
-                create_empty(self._root)
+                try:
+                    create_empty(self._root)
+                except TimeoutError:
+                    self._open_failed("library.unavailable")
+                    return
         self._legacy = False
         if self.notice == "library.migration_failed":
             self.notice = None

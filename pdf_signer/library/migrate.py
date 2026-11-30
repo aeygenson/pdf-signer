@@ -9,16 +9,25 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Final
 
-from pdf_signer.core.fsutil import ensure_private_dir
+from pdf_signer.core.directory_lock import directory_lock
+from pdf_signer.core.fsutil import ensure_private_dir, read_private_bytes
 from pdf_signer.core.platform import process_exists
-from pdf_signer.paths import legacy_backup_dir, library_db, library_staging_prefix
+from pdf_signer.paths import (
+    legacy_backup_dir,
+    library_db,
+    library_publish_lock,
+    library_staging_prefix,
+)
 
 from .db import DbProblem, LibraryDb
 from .legacy import image_size, legacy_paths, legacy_png, read_legacy
 from .model import LibraryError, LibraryItem, Person, defaults
 
 log = logging.getLogger("pdf_signer.library.store")
+_PUBLISH_TIMEOUT: Final = 5.0
+_MARKER_MAX_AGE: Final = 3600
 
 
 class MigrationError(Exception):
@@ -67,6 +76,13 @@ def clean_staging(root: Path) -> None:
                 path.unlink()
         except FileNotFoundError:
             log.debug("Another process removed a staging entry")
+    marker = library_publish_lock(root)
+    if target.exists() and marker.exists():
+        try:
+            with directory_lock(root, time.monotonic()):
+                _clear_abandoned(marker)
+        except OSError:
+            log.debug("Could not clean the publication marker")
 
 
 @contextmanager
@@ -81,32 +97,89 @@ def _staging(root: Path) -> Iterator[Path]:
         path.unlink(missing_ok=True)
 
 
-def _publish(stage: Path, target: Path) -> bool:
+def _clear_abandoned(marker: Path, *, expire_live: bool = False) -> None:
+    try:
+        owner = read_private_bytes(marker, 10)
+        age = time.time() - marker.stat().st_mtime
+    except FileNotFoundError:
+        return
+    # Under the directory lock an empty marker means initialization stopped.
+    if not owner or (expire_live and age > _MARKER_MAX_AGE):
+        marker.unlink()
+    elif owner.isdigit() and len(owner) <= 10:
+        if not process_exists(int(owner)):
+            marker.unlink()
+    elif age > _MARKER_MAX_AGE:
+        marker.unlink()
+
+
+@contextmanager
+def _reservation(marker: Path) -> Iterator[None]:
+    fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(str(os.getpid()).encode("ascii"))
+        yield
+    finally:
+        marker.unlink()
+
+
+def _publish(stage: Path, root: Path) -> bool:
+    target = library_db(root)
+    marker = library_publish_lock(root)
+    deadline = time.monotonic() + _PUBLISH_TIMEOUT
+    while True:
+        # Serialize the fast path too in case hard linking fails for only one writer.
+        with directory_lock(root, deadline):
+            _clear_abandoned(marker)
+            if target.exists() or target.is_symlink():
+                return False
+            if not marker.exists():
+                return _publish_uncontended(stage, target, marker)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Library publication is busy")
+        time.sleep(min(0.02, remaining))
+
+
+def _publish_uncontended(stage: Path, target: Path, marker: Path) -> bool:
     try:
         os.link(stage, target)
     except FileExistsError:
         return False
     except OSError:
-        if target.exists() or target.is_symlink():
-            return False
-        stage.replace(target)
+        with _reservation(marker):
+            if target.exists() or target.is_symlink():
+                return False
+            stage.replace(target)
     else:
         stage.unlink(missing_ok=True)
     _sync_dir(target.parent)
     return True
 
 
+def _clean_backup_markers(source: Path, backup: Path) -> None:
+    for marker in backup.glob(f".{source.name}*.pending"):
+        suffix = marker.name.removeprefix(f".{source.name}").removesuffix(".pending")
+        if not suffix or (suffix.startswith(".") and suffix[1:].isdecimal()):
+            _clear_abandoned(marker, expire_live=True)
+
+
 def finish_backup(root: Path) -> bool:
     """Move legacy entries to the backup directory, preserving collisions."""
-    if not has_legacy(root):
-        return True
     backup = legacy_backup_dir(root)
     try:
+        if not has_legacy(root) and (
+            not backup.is_dir() or not any(backup.glob(".*.pending"))
+        ):
+            return True
         ensure_private_dir(backup)
-        for source in legacy_paths(root):
-            _move_to_backup(source, backup)
-        _sync_dir(backup)
-        _sync_dir(root)
+        with directory_lock(backup, time.monotonic() + _PUBLISH_TIMEOUT):
+            for source in legacy_paths(root):
+                _clean_backup_markers(source, backup)
+                _move_to_backup(source, backup)
+            _sync_dir(backup)
+            _sync_dir(root)
     except OSError as error:
         log.warning("Could not finish library backup (%s)", type(error).__name__)
         return False
@@ -121,26 +194,11 @@ def _move_to_backup(source: Path, backup: Path) -> None:
     while True:
         target = backup / (source.name if slot == 0 else f"{source.name}.{slot}")
         reservation = target.with_name(f".{target.name}.pending")
-        if target.exists() or target.is_symlink():
-            slot += 1
-            continue
-        try:
-            os.close(os.open(reservation, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
-        except FileExistsError:
-            slot += 1
-        else:
-            if target.exists() or target.is_symlink():
-                reservation.unlink()
-                slot += 1
-                continue
-            break
-    try:
-        source.replace(target)
-    except OSError:
-        if source.exists() or source.is_symlink():
-            raise
-    finally:
-        reservation.unlink()
+        if not (target.exists() or target.is_symlink() or reservation.exists()):
+            with _reservation(reservation):
+                source.replace(target)
+            return
+        slot += 1
 
 
 def create_empty(root: Path) -> None:
@@ -149,7 +207,7 @@ def create_empty(root: Path) -> None:
     with _staging(root) as stage:
         LibraryDb.create_new(stage, defaults(), [], {}, migrated=False)
         _flush(stage)
-        _publish(stage, library_db(root))
+        _publish(stage, root)
 
 
 def _flush(stage: Path) -> None:
@@ -206,7 +264,7 @@ def migrate(root: Path) -> MigrationReport:
             )
             _flush(stage)
             _compare(stage, root, people, valid)
-            published = _publish(stage, target)
+            published = _publish(stage, root)
     except (DbProblem, LibraryError, MigrationError, OSError) as error:
         if not target.exists():
             raise MigrationError from error
