@@ -157,13 +157,44 @@ def test_workflow_uses_existing_pinned_actions_and_triggers() -> None:
     assert not re.search(r"\b(?:release|tag|gh)\s", package)
 
 
-def test_workflows_have_no_secret_bindings() -> None:
-    workflows = ROOT / ".github/workflows"
+def _assert_no_secret_bindings(workflows: Path) -> None:
     for path in workflows.rglob("*"):
         if path.is_file():
             workflow = path.read_text(encoding="utf-8")
-            assert "secrets." not in workflow, path
-            assert not re.search(r"^\s*secrets\s*:", workflow, re.MULTILINE), path
+            # Allow the existing literal signing label. Scan the rest without
+            # parsing YAML so folded conditions and inline mappings are covered.
+            workflow = re.sub(
+                r"^[ \t]*- name: Sign \(skipped without secrets\)[ \t]*$",
+                "",
+                workflow,
+                flags=re.MULTILINE,
+            )
+            assert not re.search(r"\bsecrets\b", workflow, re.IGNORECASE), path
+
+
+def test_workflows_have_no_secret_bindings() -> None:
+    _assert_no_secret_bindings(ROOT / ".github/workflows")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "env:\n  TOKEN: ${{ secrets.DUMMY }}\n",
+        "jobs:\n  sample:\n    env:\n      TOKEN: ${{ secrets['DUMMY'] }}\n",
+        "jobs:\n  sample:\n    if: secrets[\"DUMMY\"] != ''\n",
+        "jobs:\n  sample:\n    if: contains(toJSON(secrets), 'DUMMY')\n",
+        "jobs:\n  sample:\n    if: >-\n      toJSON(\n        secrets)\n",
+        "env:\n  TOKEN: ${{ toJSON(SECRETS) }}\n",
+        "jobs:\n  sample:\n    secrets: inherit\n",
+    ],
+)
+def test_workflow_secret_check_rejects_context_use(
+    tmp_path: Path, content: str
+) -> None:
+    workflow = tmp_path / "alternate.yaml"
+    workflow.write_text(content, encoding="utf-8")
+    with pytest.raises(AssertionError, match=r"alternate\.yaml"):
+        _assert_no_secret_bindings(tmp_path)
 
 
 def test_workflow_keeps_inert_signing_step() -> None:
