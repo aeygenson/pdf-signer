@@ -1,0 +1,6 @@
+# Tester, round 3
+Read: round-3 diff of .github/workflows/package.yml and tests/test_packaging_metadata.py. The secret env block is gone. `grep secrets .github` finds only the step name. The signing step stays inert and gated to push on main.
+Ran: full suite with QT_QPA_PLATFORM=offscreen, 706 passed, 17 skipped, 1 failed. The failure is tests/test_packaging_launcher.py::test_launcher_propagates_mapi_usage_exit (unchanged since round 2). It fails only because pdf_signer is not installed in this venv, so the launcher subprocess cannot import it. With PYTHONPATH set to the repo it passes (2 passed). CI installs the package, so I treat it as an environment gap, not a defect.
+Mutation: in a temp copy I added `env: X: ${{ secrets.X }}` to the signing step. Both new tests (test_workflows_have_no_secret_bindings, test_workflow_keeps_inert_signing_step) failed, so they can detect it. The temp copy is deleted.
+Weakened-checks flag (removed assertions): the old env-block assertions were replaced by stronger no-secrets checks over all workflow files, which matches design A1.
+Not run: gate (ruff/mypy) separately; it is part of the suite (test_code_quality) and passed. Windows/macOS builds were not run here (CI only).
