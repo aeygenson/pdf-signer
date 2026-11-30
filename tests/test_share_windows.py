@@ -240,3 +240,13 @@ def test_unavailable_targets_and_missing_explorer(desktop: Desktop) -> None:
     )
     desktop.launch.assert_not_called()
     desktop.open_url.assert_not_called()
+
+
+@pytest.mark.parametrize("name", [r"Vendor\Client", "Vendor/Client", r"..\Mail"])
+def test_registry_name_with_separator_is_rejected_even_if_dll_resolves(
+    desktop: Desktop, name: str
+) -> None:
+    (desktop.root / "Mail.dll").touch()
+    desktop.values["HKCU", _MAIL, ""] = name
+    desktop.values["HKLM", rf"{_MAIL}\{name}", "DLLPath"] = "%SystemRoot%/Mail.dll"
+    assert not mapi_client(desktop.probe)
