@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, Qt, QThreadPool, Slot
 from PySide6.QtWidgets import QApplication, QLabel, QProgressDialog
 
 from pdf_signer.core.convert import convert_to_pdf
-from pdf_signer.core.converter_find import find_converter
+from pdf_signer.core.converter_find import find_converter, missing_converter_key
 from pdf_signer.core.document import PdfDocument, PdfOpenError
 from pdf_signer.i18n import tr
 
@@ -43,13 +43,12 @@ class ConvertActions(QObject):
         """Start conversion after checking for a launcher on the GUI thread."""
         if self.busy:
             return False
-        converter = find_converter()
-        if converter is None:
-            self._window._open_error("convert.missing")
+        if find_converter(path.suffix.lower()) is None:
+            self._window._open_error(missing_converter_key())
             return False
 
         def convert(source: Path, cancel: Event) -> bytes:
-            return convert_to_pdf(source, cancel=cancel, converter=converter)
+            return convert_to_pdf(source, cancel=cancel)
 
         event = Event()
         worker = ConvertWorker(path, event, self.convert or convert)

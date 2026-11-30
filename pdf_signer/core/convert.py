@@ -3,37 +3,24 @@
 import logging
 import shutil
 import stat
-from functools import cache
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import mkdtemp
 from threading import Event
-from typing import Final, Literal
+from time import monotonic, sleep
+from typing import Final
 
 import pymupdf
 
 from .convert_archive import is_writer_archive
-from .converter_find import Converter, find_converter
-from .share.runner import TreeOutcome, run, run_tree
+from .convert_types import CONVERTIBLE_SUFFIXES, ConverterUnavailable, OfficeConverter
+from .convert_types import ConvertCancelled as ConvertCancelled
+from .convert_types import ConvertError as ConvertError
+from .converter_find import Converter, find_converters, missing_converter_key
+from .office.libreoffice import LibreOfficeConverter
 
-CONVERTIBLE_SUFFIXES: Final = frozenset({".docx", ".doc", ".odt", ".rtf"})
 CONVERT_TIMEOUT: Final = 120.0
-_IsolationMode = Literal["isolated", "links-disabled"]
-_UNSHARE_OPTIONS: Final = ("--net", "--map-root-user")
-_PROFILE_SETTINGS: Final = """<?xml version="1.0" encoding="UTF-8"?>
-<oor:items xmlns:oor="http://openoffice.org/2001/registry">
- <item oor:path="/org.openoffice.Office.Common/Security/Scripting">
-  <prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>
-  <prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop>
-  <prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop>
-  <prop oor:name="DisableOLEAutomation" oor:op="fuse"><value>true</value></prop>
- </item>
- <item oor:path="/org.openoffice.Office.Writer/Content/Update">
-  <prop oor:name="Link" oor:op="fuse"><value>2</value></prop>
-  <prop oor:name="Field" oor:op="fuse"><value>false</value></prop>
-  <prop oor:name="Chart" oor:op="fuse"><value>false</value></prop>
- </item>
-</oor:items>
-"""
 _WORD_PREFIXES: Final = (
     b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
     b"\xdb\xa5",
@@ -43,65 +30,9 @@ _WORD_PREFIXES: Final = (
 log = logging.getLogger(__name__)
 
 
-class ConvertError(Exception):
-    """Report a conversion failure using a translation key."""
-
-    def __init__(self, key: str) -> None:
-        """Record the message key shown by the UI."""
-        super().__init__(key)
-        self.key = key
-
-
-class ConvertCancelled(Exception):  # noqa: N818  # PY-NAME-3: Approved cancellation interface.
-    """Signal that the caller cancelled conversion."""
-
-
 def is_convertible(path: Path) -> bool:
     """Return whether the filename suffix is supported by the converter."""
     return path.suffix.lower() in CONVERTIBLE_SUFFIXES
-
-
-def build_argv(
-    converter: Converter, profile: Path, outdir: Path, source: Path
-) -> list[str]:
-    """Build the conversion command using absolute workspace paths."""
-    return converter.argv(
-        [
-            f"-env:UserInstallation={profile.as_uri()}",
-            "--headless",
-            "--invisible",
-            "--norestore",
-            "--nolockcheck",
-            "--nodefault",
-            "--nologo",
-            "--convert-to",
-            "pdf",
-            "--outdir",
-            str(outdir),
-            str(source),
-        ],
-        profile.parent,
-    )
-
-
-@cache
-def network_namespace_launcher() -> str | None:
-    """Return the native isolation launcher after a bounded capability probe."""
-    unshare = shutil.which("unshare")
-    if unshare and run([unshare, *_UNSHARE_OPTIONS, "true"], timeout=1).returncode == 0:
-        return unshare
-    return None
-
-
-def isolate_argv(
-    converter: Converter, argv: list[str]
-) -> tuple[list[str], _IsolationMode]:
-    """Return the command and the isolation mode applied to it."""
-    if converter.kind == "flatpak":
-        return argv, "isolated"
-    if converter.kind == "native" and (unshare := network_namespace_launcher()):
-        return [unshare, *_UNSHARE_OPTIONS, *argv], "isolated"
-    return argv, "links-disabled"
 
 
 def _copy_source(source: Path, target: Path) -> None:
@@ -144,36 +75,67 @@ def _read_pdf(expected: Path) -> bytes:
     return data
 
 
+@contextmanager
+def _workspace() -> Iterator[Path]:
+    directory = Path(mkdtemp(prefix="pdf-signer-convert-")).absolute()
+    try:
+        yield directory
+    finally:
+        for attempt in range(5):
+            try:
+                shutil.rmtree(directory)
+            except OSError:
+                if attempt == 4:
+                    log.warning("Conversion workspace cleanup failed")
+                else:
+                    sleep(0.1)
+            else:
+                break
+
+
 def _convert(
-    converter: Converter,
+    converters: Sequence[OfficeConverter],
     source: Path,
     workspace: Path,
     cancel: Event | None,
-    timeout: float,
+    deadline: float,
 ) -> bytes:
     copied = workspace / "in" / source.name
     outdir = workspace / "out"
-    profile = workspace / "profile"
-    user = profile / "user"
     if cancel is not None and cancel.is_set():
         raise ConvertCancelled
     copied.parent.mkdir()
-    outdir.mkdir()
-    user.mkdir(parents=True)
     _copy_source(source, copied)
     if not is_convertible(copied) or not _has_office_format(copied):
         raise ConvertError("convert.failed")
-    (user / "registrymodifications.xcu").write_text(_PROFILE_SETTINGS, encoding="utf-8")
-    argv, mode = isolate_argv(converter, build_argv(converter, profile, outdir, copied))
-    log.info("Conversion mode for %s: %s", source.suffix.lower(), mode)
-    result = run_tree(argv, timeout=timeout, cancel=cancel)
-    if result.outcome == TreeOutcome.CANCELLED:
-        raise ConvertCancelled
-    if result.outcome == TreeOutcome.TIMEOUT:
-        raise ConvertError("convert.timeout")
-    if result.outcome != TreeOutcome.DONE or result.returncode != 0:
-        raise ConvertError("convert.failed")
-    return _read_pdf(outdir / copied.with_suffix(".pdf").name)
+    for converter in converters:
+        if cancel is not None and cancel.is_set():
+            raise ConvertCancelled
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise ConvertError("convert.timeout")
+        outdir.mkdir()
+        try:
+            converter.convert(copied, outdir, cancel, timeout=remaining)
+        except ConverterUnavailable:
+            # A partial export must never be accepted from a subsequent attempt.
+            shutil.rmtree(outdir)
+        else:
+            return _read_pdf(outdir / copied.with_suffix(".pdf").name)
+    raise ConvertError("convert.unavailable")
+
+
+def _select_converters(
+    converter: Converter | OfficeConverter | None, suffix: str
+) -> list[OfficeConverter]:
+    if isinstance(converter, Converter):
+        return [LibreOfficeConverter(converter)]
+    if converter is not None:
+        return [converter]
+    converters = find_converters(suffix)
+    if not converters:
+        raise ConvertError(missing_converter_key())
+    return converters
 
 
 def convert_to_pdf(
@@ -181,19 +143,16 @@ def convert_to_pdf(
     *,
     cancel: Event | None = None,
     timeout: float = CONVERT_TIMEOUT,
-    converter: Converter | None = None,
+    converter: Converter | OfficeConverter | None = None,
 ) -> bytes:
-    """Return a validated PDF and remove the temporary workspace before returning."""
+    """Return a validated PDF and clean up the temporary workspace."""
+    deadline = monotonic() + timeout
     outcome = "failed"
     suffix = source.suffix.lower() if is_convertible(source) else "unsupported"
     try:
-        converter = converter or find_converter()
-        if converter is None:
-            raise ConvertError("convert.missing")  # noqa: TRY301  # PY-ERR-8: Share outcome logging.
-        with TemporaryDirectory(prefix="pdf-signer-convert-") as directory:
-            data = _convert(
-                converter, source, Path(directory).absolute(), cancel, timeout
-            )
+        converters = _select_converters(converter, source.suffix.lower())
+        with _workspace() as directory:
+            data = _convert(converters, source, directory, cancel, deadline)
     except ConvertCancelled:
         outcome = "cancelled"
         raise

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "task_id": "task-010",
+  "round": 3,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The Word guard rejects alternate-content imports and all three regression cases pass.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_tester_word_guard_altchunk.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_word_guard.py",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

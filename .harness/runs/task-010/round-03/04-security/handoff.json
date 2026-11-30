@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "task_id": "task-010",
+  "round": 3,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The round 3 increment passes the local gate, with follow-up findings on process cleanup and ZIP scan limits.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/platform.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/paths.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/process_group.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/process_windows.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_runner.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_word_guard.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_tester_word_guard_altchunk.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_platform_paths.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_storage_security.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/share/runner.py:98",
+      "description": "New Windows cleanup gap (PY-SEC-2, PY-ERR-3). With job assignment refused and the wrapper already exited, a fake process produced DONE and taskkill was never called. A fast launcher can leave a child running against the workspace. Establish job containment before the helper runs and test early exit with containment failure."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/office/word_guard.py:127",
+      "description": "New resource limit gap (PY-ERR-4, PY-SEC-2). ZipFile parses and allocates the whole central directory before _ENTRY_LIMIT is checked. A document sender can induce disproportionate memory use with a ZIP under the file byte cap. Enforce entry count and directory size while reading bounded metadata, before full ZIP initialization."
+    },
+    {
+      "severity": "medium",
+      "location": "docs/design/task-010.md:262",
+      "description": "New macOS Word design gap (design 3.8, PY-ERR-3). Cancel after the shared instance's automation security was changed, or time out at the file-access prompt. Killing osascript skips its restoration handler, while the planned cleanup only closes a document or quits a new instance. Preserve restoration on cancellation and timeout or make the backend unavailable when preservation cannot be guaranteed."
+    },
+    {
+      "severity": "low",
+      "location": "docs/run-from-source.md:68",
+      "description": "The source guide describes native CI runs and screenshot artifacts as existing evidence, while the workflow is still a later step. Present them as planned until a run produces them."
+    }
+  ]
+}

@@ -19,6 +19,7 @@ from test_editing_ui import editing_window as editing_window
 
 from pdf_signer.core.convert import ConvertError
 from pdf_signer.core.converter_find import Converter
+from pdf_signer.core.office.libreoffice import LibreOfficeConverter
 from pdf_signer.core.overlay import Kind
 from pdf_signer.i18n import tr
 from pdf_signer.ui import convert_actions
@@ -27,7 +28,11 @@ from pdf_signer.ui.main_window import MainWindow
 
 @pytest.fixture
 def source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(convert_actions, "find_converter", lambda: Converter("unused"))
+    monkeypatch.setattr(
+        convert_actions,
+        "find_converter",
+        lambda _suffix: LibreOfficeConverter(Converter("unused")),
+    )
     path = tmp_path / "Договор.docx"
     path.write_bytes(b"original")
     return path
@@ -178,27 +183,6 @@ def test_cancel_ignores_late_success_and_keeps_previous_edits(
     assert not window.undo_stack.isClean()
     assert str(source) not in window.settings.recent_files
     assert not errors
-
-
-def test_missing_converter_shows_install_command_without_launching_job(
-    editing_window: MainWindow, monkeypatch: pytest.MonkeyPatch, source: Path
-) -> None:
-    window = editing_window
-    previous = window.document
-    monkeypatch.setattr(convert_actions, "find_converter", lambda: None)
-    monkeypatch.setattr(window.converting, "convert", pytest.fail)
-    messages: list[str] = []
-
-    def show_error(box: QMessageBox) -> int:
-        messages.append(box.text())
-        return 0
-
-    monkeypatch.setattr(QMessageBox, "exec", show_error)
-    assert not window.open_pdf(source)
-    assert len(messages) == 1
-    assert "sudo apt install libreoffice-writer" in messages[0]
-    assert window.findChild(QProgressDialog) is None
-    assert window.document is previous
 
 
 def test_failed_conversion_preserves_document_and_reports_error(

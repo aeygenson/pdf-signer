@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-010",
+  "round": 2,
+  "role": "architect",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Design updated for all security findings; user must accept that Word skips .doc/.rtf and docx with external links (Q6).",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-010.md",
+      "action": "modified"
+    }
+  ],
+  "issues": [],
+  "answer_to": {
+    "role": "developer",
+    "reason": "On acceptance the developer implements the Word link-risk guard and tests; no further design change."
+  }
+}

@@ -7,10 +7,15 @@ import time
 from pathlib import Path
 
 import pytest
+from platform_marks import posix_only
 
 from pdf_signer.core.share import ShareService, TargetId
 from pdf_signer.core.share.linux import LinuxBackend
 from pdf_signer.core.share.linux_env import system_env
+
+pytestmark = posix_only(
+    "Fake desktop programs use POSIX executable scripts and signals"
+)
 
 _RECORDER = """#!/bin/sh
 PYEXE -c 'import json,sys; open(sys.argv[1],"a").write(json.dumps(sys.argv[2:])+"\\n")' "$REC" "$0" "$@"

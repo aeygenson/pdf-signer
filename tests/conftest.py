@@ -2,10 +2,38 @@ import os
 from pathlib import Path
 from typing import Protocol
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pymupdf
 import pytest
+
+if not os.environ.get("PDF_SIGNER_REAL_DESKTOP"):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+@pytest.fixture(autouse=True)
+def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for variable, directory in (
+        ("HOME", "home"),
+        ("USERPROFILE", "home"),
+        ("APPDATA", "roaming"),
+        ("LOCALAPPDATA", "local"),
+    ):
+        monkeypatch.setenv(variable, str(tmp_path / directory))
+    for variable in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):
+        monkeypatch.delenv(variable, raising=False)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "real_desktop: requires a native Qt desktop")
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    if not os.environ.get("PDF_SIGNER_REAL_DESKTOP"):
+        skip = pytest.mark.skip(
+            reason="Set PDF_SIGNER_REAL_DESKTOP=1 for desktop tests"
+        )
+        for item in items:
+            if item.get_closest_marker("real_desktop") is not None:
+                item.add_marker(skip)
 
 
 class PdfFactory(Protocol):

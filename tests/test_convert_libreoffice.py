@@ -9,12 +9,13 @@ from zipfile import ZipFile
 
 import pymupdf
 import pytest
+from platform_marks import needs_libreoffice
 
-from pdf_signer.core import convert
 from pdf_signer.core.bake import bake
 from pdf_signer.core.convert import ConvertError, convert_to_pdf
-from pdf_signer.core.converter_find import Converter, find_converter
+from pdf_signer.core.converter_find import Converter, find_libreoffice
 from pdf_signer.core.document import PdfDocument
+from pdf_signer.core.office import libreoffice as office
 from pdf_signer.core.overlay import Kind, OverlayItem
 from pdf_signer.core.save import default_save_name, save_pdf
 from pdf_signer.core.share.runner import TreeOutcome, TreeResult, run_tree
@@ -33,9 +34,9 @@ _FODT: Final = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 @pytest.fixture
 def libreoffice() -> Converter:
-    converter = find_converter()
+    converter = find_libreoffice()
     if converter is None:
-        pytest.skip("LibreOffice (soffice) is required for real Writer conversion")
+        needs_libreoffice()
     return converter
 
 
@@ -201,9 +202,9 @@ def test_real_conversion_does_not_fetch_linked_image(
     if mode == "links-disabled":
         if libreoffice.kind == "flatpak":
             pytest.skip("Flatpak always disables network access")
-        monkeypatch.setattr(convert, "network_namespace_launcher", lambda: None)
+        monkeypatch.setattr(office, "network_namespace_launcher", lambda: None)
     elif libreoffice.kind == "snap" or (
-        libreoffice.kind == "native" and convert.network_namespace_launcher() is None
+        libreoffice.kind == "native" and office.network_namespace_launcher() is None
     ):
         pytest.skip("Native network namespace probe failed or launcher is Snap")
     request_received = Event()
