@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 4,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Work matches the design; user live checks on Mac/Windows remain before acceptance.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-015.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
