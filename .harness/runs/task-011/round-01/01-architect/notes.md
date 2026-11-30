@@ -1,0 +1,5 @@
+Design: `docs/design/task-011.md` (builds on task-010 sections E, G, H; no new dependency).
+
+- Four developer steps: (1) shared `core/zip_bounds.py` moved out of `word_guard`, used by `convert_archive` (ZIP preflight bound, tests); (2) `create_window`, `FileOpenFilter`, `shortcuts.sequences`, the one-line `_action` change; (3) `tests/ci_screenshots.py` + real-OS tests + a text check of the workflow; (4) `.github/workflows/ci.yml` (4 runners, named steps, gate, real LibreOffice, real_desktop tests and screenshots on Win/macOS, junit and screenshot artifacts, triggers incl. `harness/**`) and docs.
+- Docs edited now: stale Windows runner text in task-010.md (no taskkill; suspended launch + job), "What CI proves" status note, CI section of run-from-source.md. design.md 3.8/3.9/8a, architecture.md and python-guidelines are left for the developer's step 4 per the design.
+- Open points (no question to you): action pins use a major tag unless the developer knows a SHA; first Windows/macOS runs will probably need fix rounds from the orchestrator's CI logs.

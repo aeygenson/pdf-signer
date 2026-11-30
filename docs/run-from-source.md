@@ -70,7 +70,9 @@ This checklist includes planned Word and Pages conversion, sharing and Dock file
 
 ## Planned CI checks (GitHub Actions)
 
-A later task plans tests and LibreOffice conversion on Ubuntu, Windows and macOS (Apple Silicon, plus Intel if a runner is available).
-It also plans to upload light and dark screenshots of the Qt window as workflow artifacts.
-CI results and screenshots are pending. The live checks above cover Word, Pages, mail clients, Telegram, WhatsApp,
-the share sheet and Dock drop (see `docs/design/task-010.md`).
+Task 11 adds `.github/workflows/ci.yml` (design: `docs/design/task-011.md`): the full test suite, the ruff/mypy gate and
+a real LibreOffice conversion on Ubuntu 24.04, Windows 2025, macOS 15 (Apple Silicon) and macOS 15 Intel. On Windows and macOS it also
+runs the `real_desktop` tests and uploads light and dark screenshots (artifacts `screenshots-<id>`, 14 days). A failure names the
+step; the `-ra` summary at the end of the test step names each failing test; `reports-<id>` holds the junit XML.
+Triggers: pull requests, pushes to `main` and `harness/**`, manual run. The live checks above still cover Word, Pages, mail clients,
+Telegram, WhatsApp, the share sheet, Dock drop and "Open with" from Explorer/Finder (see `docs/design/task-010.md`).

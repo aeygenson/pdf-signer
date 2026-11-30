@@ -119,7 +119,8 @@ silently on Windows (already the case; only the mypy guards change, see fact 4).
   `Popen(creationflags=CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | CREATE_SUSPENDED)`, then
   `CreateJobObjectW` + `SetInformationJobObject(JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
   JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)` + `AssignProcessToJobObject` BEFORE the main thread is resumed.
-  Kill = `TerminateJobObject`, then `taskkill /PID <pid> /T /F` as belt and braces (argv list), then `wait()`.
+  Kill = `TerminateJobObject`, then `process.kill()` if the root is still alive, then `wait(5)` (as built in
+  `runner.py`; no `taskkill` is used for the helper tree; `taskkill` remains only in the Word pid-file route of Step 4).
   If the job cannot be created or assigned, the suspended helper is terminated without ever being resumed
   (outcome-only log); it never runs outside a job (security fix, round 3).
   Descendants of a job member join the job, so a wrapper that exits early (soffice launcher)
@@ -480,6 +481,11 @@ Deferred live check (the user; steps are in `docs/run-from-source.md`): Word and
 Telegram/WhatsApp, Dock drop, Word sandbox, look on HiDPI and system dark theme.
 
 ## What CI proves and what it does not
+
+> Status after task 11: the workflow `.github/workflows/ci.yml` and `tests/ci_screenshots.py` exist (see `docs/design/task-011.md`).
+> Rows for Word, Pages, share, PyObjC and MAPI describe later tasks (4-6) and are proven only once those exist. "Open with" from
+> Explorer/Finder is proven only by the unit test of the argv rule and a synthetic `QFileOpenEvent`; the screenshots are Qt
+> window grabs plus an OS-level desktop capture, on Windows and macOS only (Linux is offscreen, no screenshots uploaded).
 
 | Proven by real runners | Still unproven until the live check |
 |---|---|
