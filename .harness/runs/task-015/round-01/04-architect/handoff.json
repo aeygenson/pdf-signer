@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Developer work matches the approved design; two documented, justified deviations (macOS 14.4 minimum, empty REG_SZ OpenWithProgids value).",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-015.md",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/package.yml",
+      "action": "read"
+    },
+    {
+      "path": "packaging/signing.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
