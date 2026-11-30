@@ -12,6 +12,7 @@ _log = logging.getLogger(__name__)
 
 WHATSAPP_URL: Final = "https://web.whatsapp.com/"
 EVERNOTE_URL: Final = "https://www.evernote.com/client/web"
+YAHOO_URL: Final = "https://mail.yahoo.com/"
 
 
 def show_in_folder(env: LinuxEnv, path: Path) -> ShareResult:
@@ -61,3 +62,8 @@ def whatsapp_web(env: LinuxEnv, path: Path) -> ShareResult:
 def evernote_web(env: LinuxEnv, path: Path) -> ShareResult:
     """Open Evernote Web and prepare the local file for the user to attach."""
     return web_target(env, path, EVERNOTE_URL, "share.hint.evernote", "Evernote Web")
+
+
+def yahoo_web(env: LinuxEnv, path: Path) -> ShareResult:
+    """Open Yahoo Mail and prepare the local file for the user to attach."""
+    return web_target(env, path, YAHOO_URL, "share.hint.yahoo", "Yahoo Mail")

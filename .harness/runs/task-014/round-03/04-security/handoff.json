@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 3,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The Windows fixture correction preserves the macOS routing checks, with no high or critical security findings.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-014.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "read"
+    },
+    {
+      "path": ".github/scripts/install-libreoffice-macos.sh",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/linux.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/macos_bridge.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/macos_files.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/saved_file.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/share_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_convert_process.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_macos.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_macos_native.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_ui.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-014/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-014/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/share/macos_bridge.py:198",
+      "description": "Introduced in round 1 and carried from round 2. A fake selected Cocoa service whose canPerformWithItems_ waits for the worker timeout receives the file after the worker returns failure. A slow installed service can therefore receive a late handoff and the user may retry. Honor cancellation after preflight and before handoff, and distinguish a started handoff from failure to start (PY-ERR-6)."
+    },
+    {
+      "severity": "low",
+      "location": "pdf_signer/core/share/linux.py:54",
+      "description": "Introduced in round 1 and carried from round 2. The tests confirm that an absent xdg-open hides Yahoo Mail (web), contrary to the main design and the task's always-visible requirement. Keep Yahoo visible and report the normal launch error if the browser launcher is unavailable."
+    }
+  ]
+}

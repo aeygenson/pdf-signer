@@ -60,7 +60,7 @@ class Sharing(QObject):
         self._path = path.absolute()
         document = window.document
         self._saved_file = document.saved_file if document is not None else None
-        worker = ShareWorker(self.service)
+        worker = ShareWorker(self.service, self._path)
         worker.signals.targets_ready.connect(
             self._show_menu, Qt.ConnectionType.QueuedConnection
         )

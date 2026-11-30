@@ -22,12 +22,12 @@ class ShareSignals(QObject):
 class ShareWorker(QRunnable):
     """Perform one share operation on the thread pool."""
 
-    def __init__(self, service: ShareService) -> None:
+    def __init__(self, service: ShareService, path: Path | None = None) -> None:
         """Prepare a discovery job."""
         super().__init__()
         self.signals = ShareSignals()
         self._service = service
-        self._operation = self._discover
+        self._operation = partial(self._discover, path)
 
     @classmethod
     def share(
@@ -47,9 +47,9 @@ class ShareWorker(QRunnable):
         """Run the prepared operation on a pool thread."""
         self._operation()
 
-    def _discover(self) -> None:
+    def _discover(self, path: Path | None) -> None:
         try:
-            targets = self._service.targets(refresh=True)
+            targets = self._service.targets(refresh=True, path=path)
         except Exception:  # noqa: BLE001  # PY-ERR-2: Recover at the worker boundary.
             _log.exception("Share discovery failed", exc_info=False)
             targets = []

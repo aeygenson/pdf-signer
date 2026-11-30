@@ -10,10 +10,12 @@ class TargetId(StrEnum):
     """Identify the shared set of target types."""
 
     MAIL = "mail"
+    SHARE_SHEET = "share_sheet"
     TELEGRAM = "telegram"
     WHATSAPP = "whatsapp"
     WHATSAPP_WEB = "whatsapp_web"
     EVERNOTE_WEB = "evernote_web"
+    YAHOO_WEB = "yahoo_web"
     PHONE = "phone"
     SHOW_IN_FOLDER = "show_in_folder"
     COPY_FILE = "copy_file"

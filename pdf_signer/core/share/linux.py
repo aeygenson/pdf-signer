@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from .linux_env import LinuxEnv, system_env
-from .linux_files import evernote_web, show_in_folder, whatsapp_web
+from .linux_files import evernote_web, show_in_folder, whatsapp_web, yahoo_web
 from .linux_mail import MailHandler, default_mail, launch_mail
 from .linux_phone import phone_choices, send_to_phone
 from .linux_telegram import telegram_command, telegram_prefix
@@ -49,6 +49,12 @@ class LinuxBackend:
                 hint_key="share.hint.evernote",
             ),
             ShareTarget(
+                TargetId.YAHOO_WEB,
+                "share.yahoo_web",
+                available=web_available,
+                hint_key="share.hint.yahoo",
+            ),
+            ShareTarget(
                 TargetId.PHONE, "share.phone", available=bool(phones), choices=phones
             ),
             ShareTarget(
@@ -70,6 +76,8 @@ class LinuxBackend:
             return whatsapp_web(env, path)
         if target_id == TargetId.EVERNOTE_WEB:
             return evernote_web(env, path)
+        if target_id == TargetId.YAHOO_WEB:
+            return yahoo_web(env, path)
         if target_id == TargetId.PHONE:
             device = choice or next(iter(self._phones), None)
             if device in self._phones and device is not None:

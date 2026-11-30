@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 2,
+  "role": "human",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "One small test-only fix. CI run 46411324934: linux and macos-arm GREEN; windows failed only in the new round-2 tests test_cocoa_share_choice_cannot* (tests/ for the macOS share routing): OSError [Errno 22] Invalid argument creating a file named like 'Резюме 'a' \"b\" $(touch x) `echo x`; draft.pdf' - double quotes are not allowed in Windows file names. These tests exercise the macOS bridge with a fake: either mark them macOS/POSIX-only like the other Cocoa tests, or keep them on all OSes with a Windows-legal name and keep the quote case on POSIX. Check every other new test in this task for the same pattern. Local suite is green (681). The orchestrator reruns CI afterwards.",
+  "skills_used": [],
+  "files": [],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": null,
+      "description": "One small test-only fix. CI run 46411324934: linux and macos-arm GREEN; windows failed only in the new round-2 tests test_cocoa_share_choice_cannot* (tests/ for the macOS share routing): OSError [Errno 22] Invalid argument creating a file named like 'Резюме 'a' \"b\" $(touch x) `echo x`; draft.pdf' - double quotes are not allowed in Windows file names. These tests exercise the macOS bridge with a fake: either mark them macOS/POSIX-only like the other Cocoa tests, or keep them on all OSes with a Windows-legal name and keep the quote case on POSIX. Check every other new test in this task for the same pattern. Local suite is green (681). The orchestrator reruns CI afterwards."
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The same-title share fix preserves the chosen service, with no high or critical findings.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-014.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/macos_bridge.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/macos.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/service.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/saved_file.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/linux.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/share_actions.py",
+      "action": "read"
+    },
+    {
+      "path": ".github/scripts/install-libreoffice-macos.sh",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_macos.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_ui.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-014/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-014/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/share/macos_bridge.py:198",
+      "description": "New in round 1. If the selected native service's canPerformWithItems_ call takes longer than the worker timeout, the worker returns failure and _perform still hands the PDF to the chosen service when preflight returns true. A fake service that waits for the worker's False result during canPerformWithItems_ reproduces it. A slow selected service can receive the PDF after the app reports failure, and the user may retry. Honor cancellation after preflight and before starting the handoff, and distinguish work already handed off from a failure to start."
+    },
+    {
+      "severity": "low",
+      "location": "pdf_signer/core/share/linux.py:54",
+      "description": "New in this task. An environment with no xdg-open hides Yahoo Mail (web), because it follows Evernote's launcher probe. This matches the short task design but differs from docs/design.md 3.9 and the task's explicit always-shown behavior. Reconcile the visibility rule and cover the missing-launcher case."
+    }
+  ]
+}

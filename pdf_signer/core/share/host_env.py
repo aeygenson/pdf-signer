@@ -9,6 +9,7 @@ from typing import Protocol
 from pdf_signer.core.platform import Probe, system_probe
 
 from .linux_env import HelperRunner
+from .macos_files import OPEN
 from .runner import LaunchStatus, launch, run
 
 
@@ -41,6 +42,8 @@ def _open_url(url: str) -> bool:
             return False
         else:
             return True
+    if sys.platform == "darwin":
+        return launch([OPEN, url]) == LaunchStatus.STARTED
     return False
 
 

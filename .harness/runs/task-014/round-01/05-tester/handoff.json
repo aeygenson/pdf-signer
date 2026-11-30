@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 1,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Suite green 3x on Linux (677 passed), gate clean, flaky tests stable, mutation caught; macOS/Windows CI pending.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_share_macos.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_ui.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_convert_process.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

@@ -63,6 +63,7 @@ Added by later tasks (new files only):
 | 5 Word/LibreOffice | `core/convert.py`, `ui/conversion_dialog.py` | Open the temporary conversion result as a pathless `PdfDocument` via `MainWindow.set_document()`. Retain the original path in the conversion workflow for the proposed save name. |
 | 10a Windows + macOS code | `paths.py`, `core/platform.py`, `core/office/`, `core/share/`. Task 11 adds `app.create_window`, `ui/open_events.py`, `ui/shortcuts.py` and CI on Linux, Windows and both macOS architectures. Word, Pages and native sharing are tracked in `docs/design/task-010.md`. | `paths.*` as the only place that knows OS directories |
 | 10a-3 Windows share | `core/share/{backends,host_env,windows,windows_apps,windows_files,windows_mail,windows_mapi}.py` | `ShareService` selects the backend. Windows mail runs in a separate helper process and file copying uses the existing Qt clipboard action. |
+| 10a-4 macOS share | `core/share/{macos,macos_bridge,macos_files}.py` | The bridge owns PyObjC imports and schedules AppKit calls on the main thread. Finder and app launches use argv, and Cocoa services receive file URLs. |
 | 10b installers | `packaging/windows/`, `packaging/macos/`, file association, build in CI | — |
 | 7 acceptance | Full design §9 acceptance pass on all three systems | Existing viewer and editing entry points |
 
@@ -329,7 +330,7 @@ one with a cropbox offset); no binary fixtures in git. Tests use `tmp_path` and
 monkeypatch `HOME`. Core logic (`geometry`, `search`, `settings`, `i18n`) is tested
 without widgets; UI smoke tests use pytest-qt only where needed (theme switch applies
 palette, main window opens a document). Run: `QT_QPA_PLATFORM=offscreen python -m pytest -q`.
-CI runs the full suite and quality gate on Ubuntu, Windows and both macOS architectures, with
+CI runs the full suite and quality gate on Ubuntu, Windows and Apple Silicon macOS, with
 LibreOffice required. Windows and macOS also run native Qt tests and capture screenshots of the app
 and desktop in both themes. The deferred live checks and artifact details are in [Run from source](run-from-source.md).
 

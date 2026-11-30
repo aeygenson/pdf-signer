@@ -49,7 +49,7 @@ class Backend:
 
     def share(self, target_id: str, path: Path, choice: str | None) -> ShareResult:
         self.calls.append((target_id, path, choice))
-        if self.command and launch(self.command, grace=0.4) != LaunchStatus.STARTED:
+        if self.command and launch(self.command, grace=2.0) != LaunchStatus.STARTED:
             return ShareResult(ok=False, error_key="share.error.failed")
         return ShareResult(ok=True)
 
@@ -130,8 +130,9 @@ def _choose_save_button(key: str) -> None:
         dialog.reject()
 
 
-def test_evernote_copies_file_and_shows_hint_even_when_reveal_fails(
-    window: MainWindow, qtbot: QtBot, tmp_path: Path
+@pytest.mark.parametrize("target_name", ["evernote", "yahoo"])
+def test_web_target_copies_file_and_shows_hint_even_when_reveal_fails(
+    window: MainWindow, qtbot: QtBot, tmp_path: Path, target_name: str
 ) -> None:
     path = tmp_path / "Резюме '2026'.pdf"
     with pymupdf.open() as pdf:
@@ -144,8 +145,8 @@ def test_evernote_copies_file_and_shows_hint_even_when_reveal_fails(
     window.editing.sharing.service = ShareService(LinuxBackend(env))
 
     menu = _open_menu(window, qtbot)
-    hint = tr("share.hint.evernote")
-    target = _find(menu, "share.evernote_web")
+    hint = tr(f"share.hint.{target_name}")
+    target = _find(menu, f"share.{target_name}_web")
     assert target.toolTip() == hint
     clipboard = QApplication.clipboard()
     try:
@@ -191,10 +192,17 @@ def test_launcher_failure_reaches_ui_without_blocking_it(
         pdf.save(path)
     assert window.open_pdf(path)
     backend = Backend()
+    go = tmp_path / "go"
     backend.command = [
         sys.executable,
         "-c",
-        "import time; time.sleep(0.2); raise SystemExit(3)",
+        "import sys, time\n"
+        "from pathlib import Path\n"
+        "deadline = time.monotonic() + 20\n"
+        "while not Path(sys.argv[1]).exists() and time.monotonic() < deadline:\n"
+        "    time.sleep(0.01)\n"
+        "raise SystemExit(3)\n",
+        str(go),
     ]
     window.editing.sharing.service = ShareService(backend)
     errors: list[str] = []
@@ -206,10 +214,19 @@ def test_launcher_failure_reaches_ui_without_blocking_it(
     monkeypatch.setattr(QMessageBox, "exec", record_error)
     menu = _open_menu(window, qtbot)
     heartbeat: list[bool] = []
-    QTimer.singleShot(5, lambda: heartbeat.append(window.actions["share"].isEnabled()))
     _pick(menu, _find(menu, "share.mail"), qtbot)
-    qtbot.waitUntil(lambda: bool(errors))
-    assert heartbeat == [False]
+    QTimer.singleShot(5, lambda: heartbeat.append(window.actions["share"].isEnabled()))
+    qtbot.waitUntil(lambda: bool(heartbeat), timeout=30_000)
+    assert heartbeat == [False], f"GUI heartbeat ran after launch finished: {errors!r}"
+    go.touch()
+
+    def finished() -> None:
+        assert errors or window.actions["share"].isEnabled(), (
+            f"Share worker is still busy. Errors received: {errors!r}"
+        )
+
+    qtbot.waitUntil(finished, timeout=30_000)
+    assert errors, "Launcher grace elapsed before the child failure was reported"
     assert errors == [tr("share.error.failed")]
 
 

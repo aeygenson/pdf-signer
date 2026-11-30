@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 3,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Test-only Windows filename fix is correct and in scope.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "tests/test_share_macos.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

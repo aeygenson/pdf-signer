@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-014",
+  "round": 3,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Work matches the design; the user's deferred Mac live check is still needed before the task is finished.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-014.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/linux.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
