@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Linux verification passed, with one medium Windows fallback defect and no high or critical findings.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".harness/runs/task-012/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-012/inbox/handoff.json",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-012.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/script_run.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/word_macos.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/mac_cleanup.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_office_mac_cleanup.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/office/word_windows.py:61",
+      "description": "New in task 012. On a Windows system where policy blocks PowerShell before the encoded script starts, a nonzero exit without a status marker becomes convert.failed, so LibreOffice is skipped even for a valid document. A mocked TreeResult(DONE, 1) with empty output confirms the mapping in script_run.py:53-63. Treat verified startup denial as ConverterUnavailable as specified by task 010 and test the fallback with LibreOffice present. Keep explicit document failures, cancellation, and timeouts terminal (PY-ERR-6, PY-DES-5)."
+    }
+  ]
+}
