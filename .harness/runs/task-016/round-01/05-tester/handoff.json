@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 1,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Suite and gate green; added 45 adversarial migration, hard-kill and hostile-import tests, all pass.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_library_adversarial.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_library_hostile_import.py",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-016.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/migrate.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer_io.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
