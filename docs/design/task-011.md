@@ -4,6 +4,9 @@ Source of truth: `docs/design/task-010.md` (approved), sections E, G, H, Tests 9
 adds only what is new or more exact for this task. Where the two differ, this file wins (the differences are
 listed under "Changes to task-010 section G").
 
+
+> Update (user, 2026-11-30): macOS is Apple Silicon only. PyMuPDF 2.2 has no macOS x86_64 wheel, so the `macos-intel` job and Intel support are dropped.
+
 ## Goal
 
 The program opens a document passed by the OS ("Open with" on Windows via argv, a macOS file-open event) and the

@@ -6,6 +6,9 @@ Source: `docs/design.md` 3.8, 3.9, 8a, section 10 item 10a; `docs/architecture.m
 The developer starts only after the user accepts them.** If an answer is "no", the
 architect changes the named section first.
 
+
+> Update (user, 2026-11-30): macOS is Apple Silicon only. PyMuPDF 2.2 has no macOS x86_64 wheel, so the `macos-intel` job and Intel support are dropped.
+
 ## Goal
 
 The program runs from source on Windows 10/11 and macOS 13+ (Intel and Apple Silicon)

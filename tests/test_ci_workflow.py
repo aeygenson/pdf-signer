@@ -10,7 +10,6 @@ def test_ci_workflow_has_agreed_runners_and_permissions() -> None:
         "os: ubuntu-24.04",
         "os: windows-2025",
         "os: macos-15",
-        "os: macos-15-intel",
         "contents: read",
         "- main",
         "- 'harness/**'",
@@ -27,5 +26,6 @@ def test_ci_workflow_has_agreed_runners_and_permissions() -> None:
         )
         for line in uses
     )
+    assert "macos-15-intel" not in workflow  # Apple Silicon only (user, 2026-11-30)
     assert "secrets." not in workflow
     assert "continue-on-error" not in workflow

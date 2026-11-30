@@ -39,7 +39,9 @@ This checklist includes planned Word conversion and sharing features from later 
 
 The Windows system Share dialog is not in this task (decision Q5).
 
-## macOS 13+ (Intel and Apple Silicon)
+## macOS 13+ (Apple Silicon only)
+
+Intel Macs are not supported: PyMuPDF 2.2 publishes no macOS x86_64 package (user decision, 2026-11-30).
 
 1. Install Python 3.14 (python.org installer or `brew install python@3.14`) and Git (Xcode command line tools).
 2. In Terminal:
@@ -72,7 +74,7 @@ This checklist includes planned Word and Pages conversion, sharing and Dock file
 ## CI checks (GitHub Actions)
 
 The CI workflow runs the full suite, the ruff/mypy gate and real LibreOffice tests
-on Ubuntu 24.04, Windows Server 2025, and macOS 15 on Apple Silicon and Intel. On Windows and macOS it also runs
+on Ubuntu 24.04, Windows Server 2025, and macOS 15 on Apple Silicon. On Windows and macOS it also runs
 the `real_desktop` tests and captures the main window, toolbar, File menu and full desktop in light and dark themes.
 The Actions run summary holds `screenshots-<id>` and the JUnit XML in `reports-<id>` for 14 days.
 On failure, open the named step and look for the pytest test ID or the screenshot filename in the log.

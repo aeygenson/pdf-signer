@@ -37,9 +37,6 @@ jobs:
           - id: macos-arm
             os: macos-15
             shot: cocoa
-          - id: macos-intel
-            os: macos-15-intel
-            shot: cocoa
     env:
       PDF_SIGNER_REQUIRE_LIBREOFFICE: '1'
     steps:
