@@ -3,6 +3,7 @@
 import ctypes
 import os
 import sys
+from codecs import lookup
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, cast
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
 
 MAPI_LOGON_UI: Final = 0x1
 MAPI_DIALOG: Final = 0x8
+MAPI_FORCE_UNICODE: Final = 0x00040000
 SUCCESS_SUCCESS: Final = 0
 MAPI_E_USER_ABORT: Final = 1
 _NO_ATTACHMENT_POSITION: Final = 0xFFFFFFFF
@@ -75,16 +77,29 @@ def _load_send_mail() -> SendMail | None:
     return None
 
 
+def _ansi_roundtrips(path: str) -> bool:
+    try:
+        encoding = lookup("mbcs").name
+        return path.encode(encoding).decode(encoding) == path
+    except LookupError, UnicodeError:
+        return False
+
+
 def _compose(send: SendMail, path: Path) -> int:
+    filename = str(path)
+    flags = MAPI_LOGON_UI | MAPI_DIALOG
+    # The system stub can dispatch to an ANSI-only provider.
+    if not _ansi_roundtrips(filename):
+        flags |= MAPI_FORCE_UNICODE
     attachment = MapiFileDescW(
         nPosition=_NO_ATTACHMENT_POSITION,
-        lpszPathName=str(path),
+        lpszPathName=filename,
         lpszFileName=path.name,
     )
     message = MapiMessage(
         lpszSubject=path.name, nFileCount=1, lpFiles=ctypes.pointer(attachment)
     )
-    result = send(0, 0, ctypes.byref(message), MAPI_LOGON_UI | MAPI_DIALOG, 0)
+    result = send(0, 0, ctypes.byref(message), flags, 0)
     return 0 if result in (SUCCESS_SUCCESS, MAPI_E_USER_ABORT) else 1
 
 

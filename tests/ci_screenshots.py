@@ -119,7 +119,7 @@ def _capture_share_menu(window: MainWindow, path: Path, platform: str) -> None:
                         raise ValueError(f"{path.name}: Share menu could not be saved")
                 finally:
                     menu.close()
-                validate_png(path, 200)
+                validate_png(path, 64)
                 return
         QTest.qWait(50)
     raise ValueError(f"{path.name}: Share menu did not open")

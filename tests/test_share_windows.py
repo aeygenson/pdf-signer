@@ -81,9 +81,13 @@ def test_mapi_registry_precedence(desktop: Desktop) -> None:
     assert mapi_client(probe)
     values["HKLM", _MAIL, ""] = "Mail"
     values["HKLM", _MAIL + r"\Mail", "DLLPathEx"] = r"%SYSTEMROOT%/missing.dll"
-    assert not mapi_client(probe)
-    (desktop.root / "missing.dll").touch()
     assert mapi_client(probe)
+    (desktop.root / "missing.dll").touch()
+    dll_path = values.pop(("HKLM", _MAIL + r"\Mail", "DLLPath"))
+    targets = ShareService(desktop.backend).targets()
+    assert TargetId.MAIL not in {target.id for target in targets}
+    assert [target.hint_key for target in targets[-2:]] == ["share.hint.webmail"] * 2
+    values["HKLM", _MAIL + r"\Mail", "DLLPath"] = dll_path
     for invalid in (r"bad\name", "bad/name", "Unregistered"):
         values["HKCU", _MAIL, ""] = invalid
         assert not mapi_client(probe)

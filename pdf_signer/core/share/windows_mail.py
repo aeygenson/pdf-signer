@@ -13,16 +13,14 @@ _MAIL_KEY: Final = r"Software\Clients\Mail"
 
 
 def mapi_client(probe: Probe) -> bool:
-    """Check whether the default client's registered MAPI DLL exists."""
+    """Check whether the default client's registered Simple MAPI DLL exists."""
     name = probe.registry("HKCU", _MAIL_KEY, "") or probe.registry(
         "HKLM", _MAIL_KEY, ""
     )
     if not name or "\\" in name or "/" in name:
         return False
     key = rf"{_MAIL_KEY}\{name}"
-    dll = probe.registry("HKLM", key, "DLLPathEx") or probe.registry(
-        "HKLM", key, "DLLPath"
-    )
+    dll = probe.registry("HKLM", key, "DLLPath")
     if not dll:
         return False
     env = {key.upper(): value for key, value in probe.env.items()}

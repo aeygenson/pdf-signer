@@ -1,3 +1,4 @@
+import codecs
 import ctypes
 import sys
 from pathlib import Path
@@ -65,6 +66,7 @@ def test_mapi_compose_passes_unicode_subject_and_attachment(
         assert attachment.nPosition == 0xFFFFFFFF
         return mapi_result
 
+    monkeypatch.setattr(windows_mapi, "lookup", lambda _name: codecs.lookup("utf-8"))
     monkeypatch.setattr(windows_mapi, "_load_send_mail", lambda: send)
     assert windows_mapi.main([str(path)]) == exit_code
     assert path.read_bytes() == b"saved file"
@@ -85,6 +87,28 @@ def test_invalid_helper_arguments_do_not_load_mapi(
         ["--probe", "extra"],
     ):
         assert windows_mapi.main(argv) == 2
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "flags", "exit_code"),
+    [("Résumé.pdf", 0x9, 0), ("Договор/saved.pdf", 0x40009, 1)],
+)
+def test_ansi_provider_only_receives_lossless_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    relative_path: str,
+    flags: int,
+    exit_code: int,
+) -> None:
+    path = tmp_path / relative_path
+    path.parent.mkdir(exist_ok=True)
+    path.touch()
+    monkeypatch.setattr(windows_mapi, "lookup", lambda _name: codecs.lookup("cp1252"))
+    send = Mock(side_effect=lambda *args: 27 if args[3] & 0x40000 else 0)
+    monkeypatch.setattr(windows_mapi, "_load_send_mail", lambda: send)
+    assert windows_mapi.main([str(path)]) == exit_code
+    send.assert_called_once()
+    assert send.call_args.args[3] == flags
 
 
 def test_probe_never_calls_mapi_and_reports_missing_export(
