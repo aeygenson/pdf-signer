@@ -6,12 +6,11 @@ from typing import Final
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 
-from pdf_signer.core.zip_bounds import bounded_directory
+from pdf_signer.core.zip_bounds import ZIP_PACKAGE_LIMIT, bounded_directory
 
 _CONTENT_TYPES: Final = "[Content_Types].xml"
 _CONTENT_NS: Final = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 _MAX_MANIFEST: Final = 1024 * 1024
-_PACKAGE_LIMIT: Final = 64 * 1024 * 1024
 _ENTRY_LIMIT: Final = 2048
 _DIRECTORY_LIMIT: Final = 2 * 1024 * 1024
 _WORD_TYPES: Final = frozenset(
@@ -64,7 +63,7 @@ def is_writer_archive(source: Path) -> bool:
         with source.open("rb") as stream:
             if not bounded_directory(
                 stream,
-                size_limit=_PACKAGE_LIMIT,
+                size_limit=ZIP_PACKAGE_LIMIT,
                 entry_limit=_ENTRY_LIMIT,
                 directory_limit=_DIRECTORY_LIMIT,
             ):

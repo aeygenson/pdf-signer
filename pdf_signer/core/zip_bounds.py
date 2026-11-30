@@ -3,6 +3,8 @@
 from struct import Struct
 from typing import BinaryIO, Final
 
+ZIP_PACKAGE_LIMIT: Final = 64 * 1024 * 1024
+
 _ZIP_END: Final = Struct("<4s4H2IH")
 _ZIP_END_MAGIC: Final = b"PK\x05\x06"
 _CENTRAL_HEADER_SIZE: Final = 46

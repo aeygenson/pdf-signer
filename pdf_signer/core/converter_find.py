@@ -1,12 +1,14 @@
-"""Discover an installed LibreOffice converter without starting a process."""
+"""Discover installed office converters without starting a process."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from pdf_signer.core.convert_types import OfficeConverter
+from pdf_signer.core.convert_types import CONVERTIBLE_SUFFIXES, OfficeConverter
+from pdf_signer.core.office.detect import native_converters
 from pdf_signer.core.office.libreoffice import LibreOfficeConverter
+from pdf_signer.core.office.word_guard import WORD_SUFFIXES
 from pdf_signer.core.platform import (
     HostOs,
     Probe,
@@ -17,6 +19,7 @@ from pdf_signer.core.platform import (
 from pdf_signer.paths import linux_office_locations
 
 _FLATPAK_APP: Final = "org.libreoffice.LibreOffice"
+_DESKTOP_SUFFIXES: Final = CONVERTIBLE_SUFFIXES | WORD_SUFFIXES | {".dot"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,14 +77,32 @@ def find_libreoffice(*, probe: Probe | None = None) -> Converter | None:
     return Converter(str(program)) if program is not None else None
 
 
+def office_suffixes(host: HostOs) -> frozenset[str]:
+    """Return the office formats handled by the conversion pipeline on the host."""
+    if host in {HostOs.WINDOWS, HostOs.MACOS}:
+        return _DESKTOP_SUFFIXES
+    return CONVERTIBLE_SUFFIXES
+
+
 def find_converters(
     suffix: str | None = None, *, probe: Probe | None = None
 ) -> list[OfficeConverter]:
     """List detected converters that can handle the suffix in preference order."""
-    if suffix is not None and suffix.lower() not in LibreOfficeConverter.suffixes:
-        return []
+    probe = probe or system_probe()
+    suffixes = office_suffixes(probe.os)
+    if suffix is not None:
+        suffix = suffix.lower()
+        if suffix not in suffixes:
+            return []
+    converters = native_converters(probe)
     launcher = find_libreoffice(probe=probe)
-    return [LibreOfficeConverter(launcher)] if launcher is not None else []
+    if launcher is not None:
+        converters.append(LibreOfficeConverter(launcher, suffixes))
+    return [
+        converter
+        for converter in converters
+        if suffix is None or suffix in converter.suffixes
+    ]
 
 
 def find_converter(

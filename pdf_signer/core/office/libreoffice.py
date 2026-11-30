@@ -90,8 +90,8 @@ class LibreOfficeConverter:
     """Export Writer documents through a detected LibreOffice launcher."""
 
     launcher: Converter
+    suffixes: frozenset[str] = CONVERTIBLE_SUFFIXES
     name: ClassVar[str] = "libreoffice"
-    suffixes: ClassVar[frozenset[str]] = CONVERTIBLE_SUFFIXES
 
     def convert(
         self, src: Path, outdir: Path, cancel: Event | None, *, timeout: float

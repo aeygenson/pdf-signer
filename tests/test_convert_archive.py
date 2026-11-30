@@ -89,7 +89,7 @@ def test_writer_rejects_oversize_zip_before_constructing_zipfile(
         pack_into("<HH", data, len(data) - 14, 3000, 3000)
         source.write_bytes(data)
     else:
-        monkeypatch.setattr(convert_archive, "_PACKAGE_LIMIT", 22)
+        monkeypatch.setattr(convert_archive, "ZIP_PACKAGE_LIMIT", 22)
 
     def unexpected_zipfile(_source: object) -> None:
         pytest.fail("ZipFile constructed before directory bounds were checked")

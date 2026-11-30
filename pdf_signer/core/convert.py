@@ -1,26 +1,38 @@
 """Convert a private copy of a Word or LibreOffice document to PDF."""
 
 import logging
+import os
 import shutil
 import stat
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from tempfile import mkdtemp
+from tempfile import gettempdir, mkdtemp
 from threading import Event
 from time import monotonic, sleep
-from typing import Final
+from typing import BinaryIO, Final
 
 import pymupdf
 
 from .convert_archive import is_writer_archive
-from .convert_types import CONVERTIBLE_SUFFIXES, ConverterUnavailable, OfficeConverter
 from .convert_types import ConvertCancelled as ConvertCancelled
 from .convert_types import ConvertError as ConvertError
-from .converter_find import Converter, find_converters, missing_converter_key
+from .convert_types import ConverterUnavailable, OfficeConverter
+from .converter_find import (
+    Converter,
+    find_converters,
+    missing_converter_key,
+    office_suffixes,
+)
 from .office.libreoffice import LibreOfficeConverter
+from .office.stale import CONVERT_PREFIX, OFFICE_PREFIX, remove_stale
+from .office.word_guard import WORD_SUFFIXES
+from .office.word_macos import office_container
+from .platform import HostOs, current_os
+from .zip_bounds import ZIP_PACKAGE_LIMIT
 
 CONVERT_TIMEOUT: Final = 120.0
+_COPY_CHUNK: Final = 1024 * 1024
 _WORD_PREFIXES: Final = (
     b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
     b"\xdb\xa5",
@@ -32,18 +44,41 @@ log = logging.getLogger(__name__)
 
 def is_convertible(path: Path) -> bool:
     """Return whether the filename suffix is supported by the converter."""
-    return path.suffix.lower() in CONVERTIBLE_SUFFIXES
+    return path.suffix.lower() in office_suffixes(current_os())
+
+
+def _open_input(path: str, flags: int) -> int:
+    # Opening a FIFO before fstat must not block on a writer.
+    return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+
+
+def _copy_bounded(source: BinaryIO, target: BinaryIO) -> None:
+    remaining = ZIP_PACKAGE_LIMIT
+    while chunk := source.read(min(_COPY_CHUNK, remaining + 1)):
+        remaining -= len(chunk)
+        if remaining < 0:
+            raise ConvertError("convert.failed")
+        target.write(chunk)
 
 
 def _copy_source(source: Path, target: Path) -> None:
     try:
-        source_stat = source.stat()
-    except FileNotFoundError as error:
-        raise ConvertError("error.missing") from error
-    if not stat.S_ISREG(source_stat.st_mode):
-        raise ConvertError("convert.failed")
-    try:
-        shutil.copyfile(source, target)
+        with open(source, "rb", opener=_open_input) as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                raise ConvertError("convert.failed")
+            bounded = (
+                source.suffix.lower() in WORD_SUFFIXES | {".odt"}
+                or stream.read(2) == b"PK"
+            )
+            if bounded and info.st_size > ZIP_PACKAGE_LIMIT:
+                raise ConvertError("convert.failed")
+            stream.seek(0)
+            with target.open("wb") as output:
+                if bounded:
+                    _copy_bounded(stream, output)
+                else:
+                    shutil.copyfileobj(stream, output)
     except FileNotFoundError as error:
         raise ConvertError("error.missing") from error
 
@@ -77,7 +112,7 @@ def _read_pdf(expected: Path) -> bytes:
 
 @contextmanager
 def _workspace() -> Iterator[Path]:
-    directory = Path(mkdtemp(prefix="pdf-signer-convert-")).absolute()
+    directory = Path(mkdtemp(prefix=CONVERT_PREFIX)).absolute()
     try:
         yield directory
     finally:
@@ -150,6 +185,9 @@ def convert_to_pdf(
     outcome = "failed"
     suffix = source.suffix.lower() if is_convertible(source) else "unsupported"
     try:
+        remove_stale(Path(gettempdir()), CONVERT_PREFIX)
+        if current_os() is HostOs.MACOS:
+            remove_stale(office_container(Path.home()), OFFICE_PREFIX)
         converters = _select_converters(converter, source.suffix.lower())
         with _workspace() as directory:
             data = _convert(converters, source, directory, cancel, deadline)

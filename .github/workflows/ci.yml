@@ -62,18 +62,22 @@ jobs:
         run: choco install libreoffice-fresh -y --no-progress
       - name: Install LibreOffice (macOS)
         if: runner.os == 'macOS'
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
-          if ! brew install --cask libreoffice; then
-            echo "LibreOffice cask install failed. Refreshing Homebrew metadata before one retry."
+          for attempt in 1 2 3 4; do
+            if brew install --cask libreoffice; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              break
+            fi
             if ! brew update; then
-              echo "Homebrew metadata refresh failed. Retrying the cask install once."
+              echo "Homebrew metadata refresh failed. Retrying the cask install."
             fi
-            if ! brew install --cask libreoffice; then
-              echo "::error::LibreOffice cask install failed after the Homebrew refresh attempt."
-              exit 1
-            fi
-          fi
+            sleep $((attempt*30))
+          done
+          echo "::error::LibreOffice cask install failed after 4 attempts (checksum mismatch right after a release?). Re-run the job later."
+          exit 1
       - name: Resolve macOS temporary directory
         if: runner.os == 'macOS'
         # Private storage rejects symlink ancestors, including the /var alias.
