@@ -1,8 +1,16 @@
 # Install PDF Signer
 
-In the repository's **Actions** tab, open a successful **Package** run for the
-revision you want. Download the artifact for your operating system from the run
-summary and unzip it. Artifacts are kept for 14 days.
+Install only builds from the project's own repository (the canonical one you
+got the source from, not a fork). In its **Actions** tab, open a successful
+**Package** run of the **main** branch (the run header shows `main` and the
+commit). Check that the commit is one you or a maintainer reviewed, download
+the artifact for your operating system from the run summary and unzip it.
+Artifacts are kept for 14 days.
+
+Do not install artifacts from pull-request runs, from other branches or from
+forks, and do not install a file because someone sent you a link to a run: a
+green run only shows the build worked, not who wrote the code. Pull-request
+artifacts are for reviewers.
 
 The installers include Python. PDF Signer finds LibreOffice, Microsoft Word and
 Pages at run time when you need document conversion.

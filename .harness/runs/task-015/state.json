@@ -4,7 +4,7 @@
   "round": 2,
   "max_rounds": 5,
   "stage": {
-    "working": "architect"
+    "waiting_for_human": "approve_design"
   },
   "rejected_in_a_row": {
     "security": 1

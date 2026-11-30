@@ -5,8 +5,9 @@ Source: `docs/design.md` item 10b and 3.8, `docs/architecture.md` row "10b insta
 `docs/run-from-source.md`. User decisions of 2026-11-30: unsigned for now, macOS arm64
 only, Windows x64, office programs stay external.
 
-**Status: waiting for the user's answers to Q1-Q3 in notes.md (new build tools).**
-The developer does not start before they are accepted.
+**Status: round 2. Tools were accepted by the user in round 1. Round 2 amends the design
+after the security review (section "Round 2 amendments" at the end); where it differs from
+the text above, the amendments win.**
 
 ## Goal
 
@@ -157,7 +158,8 @@ The table is checked against `core/convert` (the set of convertible suffixes) pl
   `lipo -archs` of the main executable must equal `arm64` (build fails otherwise).
 - Qt file-open event: `FileOpenFilter` (task 10) is installed before the window exists and queues early events: nothing to add.
 
-### Signing hook (kept easy to add)
+### Signing hook (kept easy to add) — binding below is superseded by A1
+
 
 `signing.py` defines `REQUIRED = {"windows": ("WINDOWS_CERT_PFX_BASE64", "WINDOWS_CERT_PASSWORD"), "macos": ("MACOS_SIGN_IDENTITY", "MACOS_CERT_P12_BASE64", "MACOS_CERT_PASSWORD")}`
 (names only) and `signing_requested(env, target)`: true only when **all** names are present and non-blank. In `package.yml` there is **one step per OS,
@@ -165,6 +167,71 @@ named `Sign (skipped without secrets)`**, placed after the build and before the 
 maps those secrets and nowhere else is `secrets.` used. Today the secrets do not exist, so the step is skipped.
 The step calls `python packaging/signing.py <target> <path>`, whose `sign()` **fails loudly** ("signing is not implemented yet; add keychain import and signtool here")
 when reached, so nobody ships an unsigned file believing it signed. Secrets are never echoed or written to files in the repo.
+
+## Round 2 amendments (security review of round 1)
+
+Four findings; each has a fix for the developer's fix round (CI-driven rounds follow).
+
+**A1. Secrets must not reach unreviewed code (high; replaces "Signing hook" binding).**
+- `package.yml` has **no job-level `env:` with secrets** and no `secrets:` key at job or
+  workflow level. `secrets.` may appear only in the `env:` of the one step
+  `Sign (skipped without secrets)`, so build, pip and smoke steps never see them.
+- That step has `if: github.event_name == 'push' && github.ref == 'refs/heads/main'` (never on
+  pull requests or other branches, so unreviewed code cannot run with the secrets). The
+  skip-without-secrets logic moves into code: `python packaging/signing.py <target> <path>`
+  prints `signing skipped: no certificate configured` and exits 0 when
+  `signing_requested(os.environ, target)` is false; when true it calls `sign()`, which still
+  fails loudly (not implemented). The `if: env.X != ''` condition is dropped.
+- Comment in the step: a real signing job should later become a separate job with
+  `environment: release-signing` (protected, required reviewers), run only on `main`, download
+  the unsigned artifact and hold the secrets only for the signing command.
+- Tests (replace test 5 workflow part): no `secrets.` outside the Sign step's `env:`; that
+  step's `if:` equals the main-push condition; no `secrets: inherit`; names in `env:` equal
+  `REQUIRED`; `signing.py` run as a subprocess with an empty env exits 0 and prints "skipped";
+  `sign()` raises.
+
+**A2. Provenance in install instructions (medium).** `docs/install.md` (already corrected by the
+architect in this round) sends users only to the canonical repository, a successful `main` run at
+a reviewed commit, and says PR artifacts are for reviewers. The developer keeps it so and adds a
+test that the file contains "main" and no instruction to install from pull-request runs.
+
+**A3. Windows "Share via desktop mail" in the frozen app (medium, regression).**
+`pdf_signer/core/share/windows_mail.py:118` starts
+`[sys.executable, "-I", "-m", "pdf_signer.core.share.windows_mapi", path]`. In the build
+`sys.executable` is `pdf-signer.exe`, so the launcher would open it as a document. Fix **without
+touching `pdf_signer/`** (the rule stays): `packaging/launcher.py` checks
+`sys.argv[1:4] == ["-I", "-m", "pdf_signer.core.share.windows_mapi"]` **before** importing the
+app and then runs `runpy.run_module("pdf_signer.core.share.windows_mapi", run_name="__main__",
+alter_sys=True)` with `sys.argv = ["windows_mapi", *sys.argv[4:]]` and exits with its result.
+Only that one module name is accepted (allow-list; any other `-m` value is treated as a normal
+argument as today). `build_windows.py` adds `--hidden-import pdf_signer.core.share.windows_mapi`
+(plus any module it imports that PyInstaller cannot see). The helper still runs in a separate
+process, without system Python. The launcher stays under 300 lines and the 3-line description
+above becomes "about 15 lines". Tests: the launcher dispatch function (put the logic in a
+function `mapi_helper_args(argv) -> list[str] | None` so it is unit-testable) returns the tail for
+the exact allow-listed form and `None` for other forms, including `-m other.module`; the
+Windows argv contains the hidden import; the Windows smoke test (CI) runs
+`pdf-signer.exe -I -m pdf_signer.core.share.windows_mapi` with no path and expects the helper's
+own usage/failure exit (not a new window), within 20 s. The developer reads `windows_mapi.py`
+to pick the exact expected exit code and notes it. Residual: the real compose window needs a
+live check with a desktop mail client on Windows (user's list).
+
+**A4. Build dependency graph pinned (medium).** Two direct pins are not enough. Add
+`packaging/constraints-windows.txt` and `packaging/constraints-macos.txt`: exact `==` pins of
+**every** package that `pip install -e ".[build]"` brings on that OS, including PyInstaller's
+dependencies (altgraph, packaging, setuptools, pefile and pywin32-ctypes on Windows, macholib
+on macOS, and any other the pinned version declares) and the existing runtime pins.
+Developer generates them from the pinned packages' PyPI metadata (no Windows or Mac here);
+`package.yml` installs with `pip install -c packaging/constraints-<os>.txt -e ".[build]"`
+and then a step `python packaging/check_pins.py packaging/constraints-<os>.txt` compares
+`pip freeze --exclude-editable` with the file and **fails the job on any difference** (so the
+first CI round exposes missing or extra lines; fix by editing the file). `THIRD_PARTY.md` lists
+the licence of each build-only package, including pywin32-ctypes (BSD-3-Clause, to be
+confirmed from its metadata). Tests: every non-comment line of both files is `name==version`;
+`pyinstaller` and `pyinstaller-hooks-contrib` versions equal the extra's; the workflow uses
+`-c` with the file; `check_pins.py` function `diff_pins(frozen, wanted)` unit tested (equal,
+missing, extra, name normalisation `_`/`-`/case). No hashes (accepted: a compromised PyPI
+release of a pinned version is out of reach of this task).
 
 ## Behaviour on failure
 
