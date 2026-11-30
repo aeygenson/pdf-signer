@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 3,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Round 3 fallback is tested and the full suite passes (624 passed, 10 skipped).",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_office_boundary.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
