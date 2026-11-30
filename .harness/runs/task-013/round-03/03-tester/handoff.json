@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-013",
+  "round": 3,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Installer MAPI detection tested; full suite 661 passed, gate clean.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/share/windows_mail.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_share_windows_installer.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
