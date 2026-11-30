@@ -22,18 +22,19 @@ Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`
 
 ### Live check on Windows (deferred, no machine yet)
 
-This checklist also covers sharing features planned for later tasks.
-
 1. Run from source as above. The window opens; the toolbar shows icons.
 2. Open a PDF, add a signature and a text, **Save as** a new file, open it in another viewer: elements are in place.
 3. Settings → Theme: light, dark, system. All switch without restart.
 4. File → Open a `.docx` with Cyrillic text **with Microsoft Word installed**. A progress dialog with Cancel appears, then the PDF opens.
    Word's automation window must stay hidden and an already open Word must stay untouched. Try Cancel once and check in Task Manager that the automation instance exits.
 5. Repeat step 4 for `.docx` and `.odt` **with LibreOffice only** (uninstall or rename Word's launcher if needed).
-6. Share → Mail: the default mail program opens a new message with the PDF attached (classic Outlook or Thunderbird).
-   With a webmail-only machine: no Mail item, a hint about web mail.
-7. Share → Show in folder: Explorer opens with the file selected. Share → Copy file, then paste into Explorer and a chat app.
-8. Share → Telegram (if installed): chat picker with the file. Share → WhatsApp / Evernote (web).
+6. Share → Mail with classic Outlook or Thunderbird as the default mail program: a new message opens with the PDF attached
+   (subject = file name). Close it without sending.
+   On a machine without a MAPI client (new Outlook, webmail only): no Mail item, a hint about web mail; Show in folder and Copy file still work.
+7. Share → Show in folder (try a file name with spaces and Cyrillic): Explorer opens with the file selected.
+   Share → Copy file, then paste into Explorer and into a chat app: a real file arrives.
+8. Share → Telegram (installed): chat picker with the file; not installed: no Telegram item.
+   Share → WhatsApp (desktop, installed): the app opens, paste the file. Share → WhatsApp / Evernote (web): the browser opens, paste or drag the file.
 9. Run `python -m pdf_signer file.pdf` and confirm that the file opens. After task 10b, also try Explorer → Open with → PDF Signer.
 10. Note anything that looks wrong (fonts, sizes on a scaled display, dialogs).
 
