@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 3,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Work matches the design; the security medium is an already accepted risk; user live checks and acceptance remain.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-012.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/mac_cleanup.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

@@ -6,10 +6,9 @@ from typing import Final
 from xml.parsers import expat
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
-from pdf_signer.core.zip_bounds import bounded_directory
+from pdf_signer.core.zip_bounds import ZIP_PACKAGE_LIMIT, bounded_directory
 
 WORD_SUFFIXES: Final = frozenset({".docx", ".docm", ".dotx"})
-_PACKAGE_LIMIT: Final = 64 * 1024 * 1024
 _XML_LIMIT: Final = 8 * 1024 * 1024
 _ENTRY_LIMIT: Final = 2048
 _DIRECTORY_LIMIT: Final = 2 * 1024 * 1024
@@ -93,7 +92,7 @@ def _scan_package(package: ZipFile) -> bool:
     entries = package.infolist()
     if len(entries) > _ENTRY_LIMIT:
         return True
-    if sum(entry.file_size for entry in entries) > _PACKAGE_LIMIT:
+    if sum(entry.file_size for entry in entries) > ZIP_PACKAGE_LIMIT:
         return True
     names = {entry.filename.casefold() for entry in entries}
     if len(names) != len(entries) or not {
@@ -128,7 +127,7 @@ def word_link_risk(path: Path) -> bool:
         with path.open("rb") as stream:
             if not bounded_directory(
                 stream,
-                size_limit=_PACKAGE_LIMIT,
+                size_limit=ZIP_PACKAGE_LIMIT,
                 entry_limit=_ENTRY_LIMIT,
                 directory_limit=_DIRECTORY_LIMIT,
             ):

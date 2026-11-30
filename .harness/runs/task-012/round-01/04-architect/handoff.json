@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Developer work matches the approved design for Step 4 and the four follow-ups.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

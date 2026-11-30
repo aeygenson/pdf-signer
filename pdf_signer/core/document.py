@@ -5,7 +5,7 @@ from dataclasses import replace
 from os import fstat
 from pathlib import Path
 from stat import S_ISREG
-from typing import cast
+from typing import Final, cast
 
 import pymupdf
 from PySide6.QtGui import QImage
@@ -18,7 +18,12 @@ from .render import render_page
 from .search import SearchHit, find_text
 from .share.saved_file import SavedFile
 
-_WINDOWS_PDF_LIMIT = 128 * 1024 * 1024
+WINDOWS_PDF_LIMIT: Final = 128 * 1024 * 1024
+
+
+def reopen_limit_exceeded(size: int) -> bool:
+    """Return whether Windows cannot reopen a PDF of this byte size."""
+    return current_os() is HostOs.WINDOWS and size > WINDOWS_PDF_LIMIT
 
 
 class PdfOpenError(Exception):
@@ -41,7 +46,7 @@ def _open_windows_pdf(path: Path) -> pymupdf.Document:
             info = fstat(source.fileno())
             if not S_ISREG(info.st_mode):
                 raise PdfOpenError("error.invalid")
-            if info.st_size > _WINDOWS_PDF_LIMIT:
+            if reopen_limit_exceeded(info.st_size):
                 raise PdfOpenError("error.pdf_too_large")
             data = source.read(info.st_size + 1)
         if len(data) != info.st_size:

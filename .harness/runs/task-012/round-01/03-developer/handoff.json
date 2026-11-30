@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 1,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Implemented Word and Pages conversion and all four follow-ups with the Linux suite, quality gate, and wheel build passing.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "modified"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/convert_archive.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/converter_find.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/libreoffice.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/platform.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/zip_bounds.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_convert_archive.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_convert_chain.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/office/detect.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/mac_cleanup.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/pages_macos.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/script_run.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/stale.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/word_macos.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/word_macos_script.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/office/word_windows_script.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_office_detection.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_office_limits.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_office_mac_cleanup.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_office_scripts.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

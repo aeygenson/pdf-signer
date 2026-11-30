@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Round 2 changes match the approved design; the skip is platform-only.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-012.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

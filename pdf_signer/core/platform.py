@@ -82,7 +82,7 @@ def windows_office_locations(probe: Probe) -> tuple[Path, ...]:
     if registered and (program := Path(registered)).is_absolute():
         locations.append(program / "soffice.exe")
     for variable in ("ProgramFiles", "ProgramFiles(x86)"):
-        configured = probe.env.get(variable)
+        configured = probe.env.get(variable.upper()) or probe.env.get(variable)
         if configured and (base := Path(configured)).is_absolute():
             locations.append(base / "LibreOffice" / "program" / "soffice.exe")
     return tuple(locations)

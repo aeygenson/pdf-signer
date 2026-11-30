@@ -22,13 +22,13 @@ Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`
 
 ### Live check on Windows (deferred, no machine yet)
 
-This checklist includes planned Word conversion and sharing features from later tasks.
+This checklist also covers sharing features planned for later tasks.
 
 1. Run from source as above. The window opens; the toolbar shows icons.
 2. Open a PDF, add a signature and a text, **Save as** a new file, open it in another viewer: elements are in place.
 3. Settings → Theme: light, dark, system. All switch without restart.
 4. File → Open a `.docx` with Cyrillic text **with Microsoft Word installed**. A progress dialog with Cancel appears, then the PDF opens.
-   Word's own window must not appear and an already open Word must stay untouched. Try Cancel once: no `WINWORD.EXE` left in Task Manager.
+   Word's automation window must stay hidden and an already open Word must stay untouched. Try Cancel once and check in Task Manager that the automation instance exits.
 5. Repeat step 4 for `.docx` and `.odt` **with LibreOffice only** (uninstall or rename Word's launcher if needed).
 6. Share → Mail: the default mail program opens a new message with the PDF attached (classic Outlook or Thunderbird).
    With a webmail-only machine: no Mail item, a hint about web mail.
@@ -58,13 +58,20 @@ Intel Macs are not supported: PyMuPDF 2.2 publishes no macOS x86_64 package (use
 
 ### Live check on macOS (deferred, no Mac yet)
 
-This checklist includes planned Word and Pages conversion, sharing and Dock file opening from later tasks.
+This checklist also covers sharing and Dock file opening planned for later tasks.
 
 1. Steps 1 to 3 and 10 of the Windows list (open, sign, save, themes, look).
 2. Open a `.docx` with **Microsoft Word installed**. Word may ask once for Automation permission
    (System Settings → Privacy & Security → Automation): allow. A file-access prompt from Word is a defect: report it.
+   Repeat with a document already open in Word. Cancel a conversion and verify that PDF Signer closes only its private document
+   and restores Word's automation security. If PDF Signer itself crashes between changing that setting and restoring it,
+   macros can remain disabled for automation until you restart Word.
 3. With Word absent and **Pages** installed: `.docx` opens through Pages; Pages briefly shows a window; an `.odt` goes to LibreOffice
    or shows "Install Microsoft Word or LibreOffice…". Pages that was closed before stays closed afterwards.
+   Repeat with a document already open in Pages and cancel once. Check that your document stays open and unchanged.
+   For both apps, if you quit and relaunch the app during conversion, the replacement may receive PDF Signer's
+   cleanup quit or, for Word, its automation-security restore. Use a disposable unsaved document in the
+   replacement instance and verify that any cleanup quit uses the app's default save prompt.
 4. With only LibreOffice (`/Applications/LibreOffice.app`): conversion works, also while LibreOffice is open.
 5. Share → Mail (Apple Mail compose with the PDF attached); Share → Share: submenu with Messages, AirDrop, WhatsApp/Telegram if installed; pick Messages.
 6. Share → Show in folder (Finder reveals the file); Copy file, paste into Finder and a chat app.

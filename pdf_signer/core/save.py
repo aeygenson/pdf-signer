@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pymupdf
 
-from .document import PdfDocument
+from .document import PdfDocument, reopen_limit_exceeded
 from .fsutil import atomic_write_bytes
 
 
@@ -57,6 +57,8 @@ def save_pdf(
     decrypted: bool = False,
 ) -> None:
     """Validate the destination and save the staged document."""
+    if reopen_limit_exceeded(len(data)):
+        raise SaveError("error.pdf_too_large")
     try:
         if (
             not overwrite

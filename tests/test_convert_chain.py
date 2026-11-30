@@ -57,6 +57,7 @@ def test_conversion_retries_only_unavailable_and_shares_one_budget(
     [
         (ConverterUnavailable(), "convert.unavailable"),
         (ConvertError("convert.failed"), "convert.failed"),
+        (ConvertError("convert.timeout"), "convert.timeout"),
         (ConvertCancelled(), ""),
     ],
 )
