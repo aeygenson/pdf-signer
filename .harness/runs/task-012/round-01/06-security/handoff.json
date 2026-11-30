@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "task_id": "task-012",
+  "round": 1,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "macOS Word can open a document after another PDF Signer process restores the shared macro security setting.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".harness/runs/task-012/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-012/inbox/handoff.json",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-012.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/office/word_macos.py:30",
+      "description": "New in task 012. The lock is process-local while Word automation security is shared. With Word already running, one PDF Signer instance can restore its original automation-security value after a second instance reads back ForceDisable but before the second instance opens its document (word_macos_script.py:21-25). If the original value permits macros, a macro-bearing document can reach Word with macros enabled. Serialize the entire probe, open, and restore interval across PDF Signer processes for the same Word instance, and return ConverterUnavailable if the macro-disable invariant cannot be guaranteed. Exercise the interleaving in a regression test (PY-DES-5)."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/office/mac_cleanup.py:51",
+      "description": "New in task 012. Cleanup applies a running/stopped snapshot to whichever app instance currently answers by name. If the user starts an empty Word or Pages window after the probe reports stopped, cleanup can quit the user-launched app. If Word restarts after a running probe, cleanup can write the old instance's security value to the replacement. Bind restore and quit to a verified app instance and launch ownership, and skip those operations if identity changed or ownership is unknown. Test app launch and replacement between probe and cleanup (PY-DES-5)."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/convert.py:70",
+      "description": "Follow-up 2 leaves a pre-existing unbounded-copy path for valid ZIPs with a preamble and a legacy suffix. The directory parser recognizes these archives, but the copy checks only the suffix and first two bytes. In a Linux check using an inert prefixed Writer archive named .doc, the copy wrote all 171 bytes under a 32-byte limit, then archive validation rejected it. A document sender can make the app consume temporary disk before rejection. Bound those archives before copying while retaining the private-copy directory validation and support for legitimate legacy files. Add the prefixed archive regression (PY-DES-5)."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/office/word_windows.py:69",
+      "description": "New in task 012. After a document error the script can successfully quit its Word instance and still return failed. Python then issues taskkill /T /F for its stale numeric PID. If Windows has reassigned that PID, cleanup can terminate an unrelated process and its children. This is distinct from the accepted PID attribution race at Word startup. Use a process identity tied to the original instance through termination and skip forced cleanup if it has exited or identity cannot be verified (PY-SEC-2)."
+    }
+  ]
+}
