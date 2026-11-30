@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 1,
+  "role": "architect",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Design written (PyInstaller + Inno Setup + hdiutil); user must approve the two new build tools and the unverified Python 3.14 gate before the developer starts.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-015.md",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "read"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_screenshots.py",
+      "action": "read"
+    }
+  ],
+  "issues": [],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The answers are decisions on tools and the 3.14 gate; the design only changes if one is refused."
+  }
+}

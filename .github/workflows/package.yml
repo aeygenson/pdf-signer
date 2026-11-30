@@ -1,0 +1,108 @@
+name: Package
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'harness/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Package (${{ matrix.id }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows
+            os: windows-2025
+            target: windows
+            constraints: packaging/constraints-windows.txt
+            artifact: '*-setup.exe'
+            venv-bin: Scripts
+          - id: macos-arm
+            os: macos-15
+            target: macos
+            constraints: packaging/constraints-macos.txt
+            artifact: '*.dmg'
+            venv-bin: bin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Set up Python 3.14
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: ${{ matrix.constraints }}
+      - name: Isolate the packaging environment
+        run: |
+          python -m venv "$RUNNER_TEMP/pdf-signer-package"
+          echo "$RUNNER_TEMP/pdf-signer-package/${{ matrix.venv-bin }}" >> "$GITHUB_PATH"
+      - name: Install project and build tools
+        run: python -m pip install -c "${{ matrix.constraints }}" -e ".[build]"
+      - name: Check installed build pins
+        run: python packaging/check_pins.py "${{ matrix.constraints }}"
+      - name: Install Inno Setup
+        if: matrix.id == 'windows'
+        run: choco install innosetup --version 6.7.1 -y --no-progress
+      - name: Build Windows installer
+        if: matrix.id == 'windows'
+        working-directory: packaging
+        run: python -m windows.build_windows
+      - name: Build macOS disk image
+        if: matrix.id == 'macos-arm'
+        working-directory: packaging
+        run: python -m macos.build_macos
+      - name: Sign (skipped without secrets)
+        # After approval, sign on reviewed main in a separate job on a fresh runner.
+        # Use a protected environment with required reviewers, download the unsigned
+        # artifact as data, and give credentials only to the signing command.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: python packaging/signing.py "${{ matrix.target }}" build-out/${{ matrix.artifact }}
+      - name: Smoke-test installed Windows app
+        if: matrix.id == 'windows'
+        run: python tests/ci_smoke_built.py --app build-out/*-setup.exe --out shots-built --expect-platform windows
+      - name: Smoke-test macOS app copied from disk image
+        if: matrix.id == 'macos-arm'
+        run: python tests/ci_smoke_built.py --app build-out/*.dmg --out shots-built --expect-platform cocoa
+      - name: Upload Windows installer
+        if: matrix.id == 'windows'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: windows-installer
+          path: build-out/*-setup.exe
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload macOS disk image
+        if: matrix.id == 'macos-arm'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: macos-dmg
+          path: build-out/*.dmg
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload built app screenshots and installer log
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: screenshots-built-${{ matrix.id }}
+          path: shots-built/
+          retention-days: 14
+          if-no-files-found: warn

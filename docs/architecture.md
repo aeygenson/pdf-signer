@@ -64,7 +64,7 @@ Added by later tasks (new files only):
 | 10a Windows + macOS code | `paths.py`, `core/platform.py`, `core/office/`, `core/share/`. Task 11 adds `app.create_window`, `ui/open_events.py`, `ui/shortcuts.py` and CI on Linux, Windows and both macOS architectures. Word, Pages and native sharing are tracked in `docs/design/task-010.md`. | `paths.*` as the only place that knows OS directories |
 | 10a-3 Windows share | `core/share/{backends,host_env,windows,windows_apps,windows_files,windows_mail,windows_mapi}.py` | `ShareService` selects the backend. Windows mail runs in a separate helper process and file copying uses the existing Qt clipboard action. |
 | 10a-4 macOS share | `core/share/{macos,macos_bridge,macos_files}.py` | The bridge owns PyObjC imports and schedules AppKit calls on the main thread. Finder and app launches use argv, and Cocoa services receive file URLs. |
-| 10b installers | `packaging/windows/`, `packaging/macos/`, file association, build in CI | — |
+| 10b installers | `packaging/windows/`, `packaging/macos/`, `packaging/doctypes.py`, `.github/workflows/package.yml`, [installation instructions](install.md) | done |
 | 7 acceptance | Full design §9 acceptance pass on all three systems | Existing viewer and editing entry points |
 
 New keys go into the existing `strings/*.py`; new settings fields get defaults in

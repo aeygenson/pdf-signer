@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 3,
+  "role": "human",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Two small fixes, one round, tests only plus the check itself. (1) tests/test_packaging_launcher.py::test_launcher_propagates_mapi_usage_exit fails in the orchestrator's standard local run (from the task worktree: QT_QPA_PLATFORM=offscreen /home/alex/code/pdf-signer/.venv/bin/python -m pytest -q; result 1 failed, 708 passed, 15 skipped; AssertionError at tests/test_packaging_launcher.py:37). That venv has pdf_signer installed editable from the main checkout, so the launcher subprocess imports the wrong tree. This is not an environment gap: the test must make its subprocess import the repository under test (for example pass env PYTHONPATH=<repo root> and cwd=<repo root>, -I is not usable then; or run the launcher via runpy in-process with sys.path set), and pass both with and without an installed pdf_signer. Other subprocess tests in the suite already do this; follow them. (2) Security medium (round-3 notes): the no-secrets regression check misses the index form. Make the workflow-wide check reject both secrets.NAME and secrets['NAME'] / secrets[\"NAME\"] (and any 'secrets' context use) in every .github/workflows file at any scope; add a test with both forms. Run the full suite from the task worktree with the command above; it must be fully green.",
+  "skills_used": [],
+  "files": [],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": null,
+      "description": "Two small fixes, one round, tests only plus the check itself. (1) tests/test_packaging_launcher.py::test_launcher_propagates_mapi_usage_exit fails in the orchestrator's standard local run (from the task worktree: QT_QPA_PLATFORM=offscreen /home/alex/code/pdf-signer/.venv/bin/python -m pytest -q; result 1 failed, 708 passed, 15 skipped; AssertionError at tests/test_packaging_launcher.py:37). That venv has pdf_signer installed editable from the main checkout, so the launcher subprocess imports the wrong tree. This is not an environment gap: the test must make its subprocess import the repository under test (for example pass env PYTHONPATH=<repo root> and cwd=<repo root>, -I is not usable then; or run the launcher via runpy in-process with sys.path set), and pass both with and without an installed pdf_signer. Other subprocess tests in the suite already do this; follow them. (2) Security medium (round-3 notes): the no-secrets regression check misses the index form. Make the workflow-wide check reject both secrets.NAME and secrets['NAME'] / secrets[\"NAME\"] (and any 'secrets' context use) in every .github/workflows file at any scope; add a test with both forms. Run the full suite from the task worktree with the command above; it must be fully green."
+    }
+  ]
+}

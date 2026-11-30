@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 2,
+  "role": "security",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "The signing hook still binds future certificate secrets inside the packaging job.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".github/workflows/package.yml",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-015.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/install.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "packaging/signing.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/launcher.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/check_pins.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/doctypes.py",
+      "action": "read"
+    },
+    {
+      "path": "packaging/windows/pdf-signer.iss",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_packaging_metadata.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-015/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-015/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": ".github/workflows/package.yml:78",
+      "description": "Recurring task-015 signing trust-boundary issue, conditional on future credentials. The main-push guard and step-level env remove direct inheritance by earlier steps, but dependency and build code still runs in the same job and can alter the workspace or Python environment used by the credential-bearing signing command. A compromised build input could thereby gain access to a configured private signing key and its password. Repository-scoped secrets would also remain referenceable by eligible same-repository workflows. Keep the current hook credential-free and bind credentials only in a future isolated signing job on reviewed main using a protected environment. No certificate credentials were used in this review. PY-SEC-4 and PY-LOG-3."
+    },
+    {
+      "severity": "low",
+      "location": "docs/design/task-015.md:301",
+      "description": "The task design is 330 lines, as shown by wc -l, exceeding the task-wide 300-line file limit. Condense superseded text while preserving the approved decisions."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The decision changes the approved A1 workflow design and which job may bind signing credentials."
+  }
+}

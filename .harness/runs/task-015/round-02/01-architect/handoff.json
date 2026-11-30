@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-015",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Design amended for the four security findings (scoped signing secrets, provenance in install docs, frozen MAPI helper dispatch, full build pins).",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-015.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/install.md",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}
