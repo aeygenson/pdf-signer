@@ -134,6 +134,7 @@ def test_permission_only_opens_without_prompt_and_saves_plain(
         return QMessageBox.StandardButton.Yes
 
     monkeypatch.setattr(QMessageBox, "question", confirm)
+    monkeypatch.setattr(window, "_open_error", pytest.fail)
     assert window.editing.saving.save()
     assert tr("save.unencrypted") in messages[0]
     assert not window.document.was_encrypted

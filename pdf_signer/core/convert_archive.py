@@ -4,11 +4,16 @@ import zlib
 from pathlib import Path
 from typing import Final
 from xml.etree import ElementTree as ET
-from zipfile import BadZipFile, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
+
+from pdf_signer.core.zip_bounds import bounded_directory
 
 _CONTENT_TYPES: Final = "[Content_Types].xml"
 _CONTENT_NS: Final = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 _MAX_MANIFEST: Final = 1024 * 1024
+_PACKAGE_LIMIT: Final = 64 * 1024 * 1024
+_ENTRY_LIMIT: Final = 2048
+_DIRECTORY_LIMIT: Final = 2 * 1024 * 1024
 _WORD_TYPES: Final = frozenset(
     {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
@@ -56,13 +61,27 @@ def _has_word_main_part(archive: ZipFile) -> bool:
 def is_writer_archive(source: Path) -> bool:
     """Accept ZIP containers declaring an OpenDocument text or Word main part."""
     try:
-        with ZipFile(source) as archive:
-            if "mimetype" in archive.namelist():
-                return (
-                    _read_member(archive, "mimetype", max(map(len, _ODF_TYPES)))
-                    in _ODF_TYPES
-                )
-            return _has_word_main_part(archive)
-    except BadZipFile, ET.ParseError, LookupError, EOFError, zlib.error:
+        with source.open("rb") as stream:
+            if not bounded_directory(
+                stream,
+                size_limit=_PACKAGE_LIMIT,
+                entry_limit=_ENTRY_LIMIT,
+                directory_limit=_DIRECTORY_LIMIT,
+            ):
+                return False
+            with ZipFile(stream) as archive:
+                if any(
+                    entry.flag_bits & 1
+                    or entry.compress_type not in {ZIP_STORED, ZIP_DEFLATED}
+                    for entry in archive.infolist()
+                ):
+                    return False
+                if "mimetype" in archive.namelist():
+                    return (
+                        _read_member(archive, "mimetype", max(map(len, _ODF_TYPES)))
+                        in _ODF_TYPES
+                    )
+                return _has_word_main_part(archive)
+    except OSError, BadZipFile, ET.ParseError, LookupError, EOFError, zlib.error:
         # Non-ZIP files and archives without supported metadata cannot enter Writer.
         return False

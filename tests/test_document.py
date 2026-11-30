@@ -5,8 +5,39 @@ import pytest
 from conftest import PdfFactory
 from PySide6.QtGui import QFont, QPainter, QPdfWriter
 
+from pdf_signer.core import document
 from pdf_signer.core.document import PdfDocument, PdfOpenError
 from pdf_signer.core.geometry import scale_for
+from pdf_signer.core.platform import HostOs
+
+
+def test_windows_open_keeps_path_and_releases_source_handle(
+    pdf_factory: PdfFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(document, "current_os", lambda: HostOs.WINDOWS)
+    source = pdf_factory()
+    monkeypatch.setattr(document, "_WINDOWS_PDF_LIMIT", source.stat().st_size)
+    opened = PdfDocument.open(source)
+    try:
+        assert opened.path == source
+        assert opened._document.stream == source.read_bytes()
+        pdf_factory("replacement.pdf", count=1).replace(source)
+        assert opened.page_count == 5
+        assert opened.search("Signing sample")
+    finally:
+        opened.close()
+
+
+def test_windows_open_rejects_oversized_pdf(
+    pdf_factory: PdfFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = pdf_factory()
+    monkeypatch.setattr(document, "current_os", lambda: HostOs.WINDOWS)
+    monkeypatch.setattr(
+        document, "_WINDOWS_PDF_LIMIT", source.stat().st_size - 1, raising=False
+    )
+    with pytest.raises(PdfOpenError, match=r"error.pdf_too_large"):
+        PdfDocument.open(source).close()
 
 
 def test_geometry_and_coordinates(pdf_factory: PdfFactory) -> None:

@@ -18,6 +18,7 @@ Windows `%APPDATA%\pdf-signer`; macOS `~/Library/Application Support/pdf-signer`
    ```
    If scripts are blocked: `Set-ExecutionPolicy -Scope Process Bypass` for this window only.
 3. Open a PDF: `python -m pdf_signer C:\path\file.pdf` or File → Open.
+   Windows launchers can pass the document path as an argument. Explorer file association is part of task 10b.
 
 ### Live check on Windows (deferred, no machine yet)
 
@@ -33,12 +34,14 @@ This checklist includes planned Word conversion and sharing features from later 
    With a webmail-only machine: no Mail item, a hint about web mail.
 7. Share → Show in folder: Explorer opens with the file selected. Share → Copy file, then paste into Explorer and a chat app.
 8. Share → Telegram (if installed): chat picker with the file. Share → WhatsApp / Evernote (web).
-9. Right-click a `.pdf` → Open with → python (or run `python -m pdf_signer file.pdf`): the file opens.
+9. Run `python -m pdf_signer file.pdf` and confirm that the file opens. After task 10b, also try Explorer → Open with → PDF Signer.
 10. Note anything that looks wrong (fonts, sizes on a scaled display, dialogs).
 
 The Windows system Share dialog is not in this task (decision Q5).
 
-## macOS 13+ (Intel and Apple Silicon)
+## macOS 13+ (Apple Silicon only)
+
+Intel Macs are not supported: PyMuPDF 2.2 publishes no macOS x86_64 package (user decision, 2026-11-30).
 
 1. Install Python 3.14 (python.org installer or `brew install python@3.14`) and Git (Xcode command line tools).
 2. In Terminal:
@@ -50,7 +53,7 @@ The Windows system Share dialog is not in this task (decision Q5).
    pip install -e .
    python -m pdf_signer
    ```
-3. Planned shortcuts use Cmd instead of Ctrl (Cmd+O, Cmd+S, Cmd+Shift+S, Cmd+Z, Cmd+Shift+Z, Cmd+F, Cmd+G / Cmd+Shift+G, Cmd+Q).
+3. Shortcuts use Cmd on macOS (Cmd+O, Cmd+S, Cmd+Shift+S, Cmd+Z, Cmd+Shift+Z, Cmd+F, Cmd+G / Cmd+Shift+G, Cmd+Q).
    F-key shortcuts (F3, F4) need Fn. Cmd+scroll zooms.
 
 ### Live check on macOS (deferred, no Mac yet)
@@ -68,9 +71,16 @@ This checklist includes planned Word and Pages conversion, sharing and Dock file
 7. **Dock drop**: with the program running (started from the `.app` is task 10b, so start `python -m pdf_signer` and drop a PDF on the **Python**
    Dock icon, or use Finder "Open With" once an app bundle exists). The PDF must open in the running window. Report if nothing happens.
 
-## Planned CI checks (GitHub Actions)
+## CI checks (GitHub Actions)
 
-A later task plans tests and LibreOffice conversion on Ubuntu, Windows and macOS (Apple Silicon, plus Intel if a runner is available).
-It also plans to upload light and dark screenshots of the Qt window as workflow artifacts.
-CI results and screenshots are pending. The live checks above cover Word, Pages, mail clients, Telegram, WhatsApp,
-the share sheet and Dock drop (see `docs/design/task-010.md`).
+The CI workflow runs the full suite, the ruff/mypy gate and real LibreOffice tests
+on Ubuntu 24.04, Windows Server 2025, and macOS 15 on Apple Silicon. On Windows and macOS it also runs
+the `real_desktop` tests and captures the main window, toolbar, File menu and full desktop in light and dark themes.
+The Actions run summary holds `screenshots-<id>` and the JUnit XML in `reports-<id>` for 14 days.
+On failure, open the named step and look for the pytest test ID or the screenshot filename in the log.
+If a test takes more than three minutes, pytest prints its stack and exits. The verbose log identifies the timed-out test and preceding failures.
+The workflow runs on pull requests, pushes to `main` and `harness/**`, and manual dispatch. The live checks above cover Word, Pages, mail clients,
+Telegram, WhatsApp, the share sheet, Dock drop and "Open with" from Explorer/Finder (see `docs/design/task-010.md`).
+
+For the Linux live check, launch PDF Signer once with a PDF argument and once with a `.docx` argument. Check that
+both open and that File → Open, Save, Undo, Redo, Find and zoom still work from the keyboard.

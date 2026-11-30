@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 4,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The file-open save race is fixed, with two medium findings on PDF reload and temporary copy limits.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-011.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert_archive.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/zip_bounds.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/open_events.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_document.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_open_events.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_screenshots.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-011/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-011/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/ui/save_actions.py:149",
+      "description": "New in round 4. A Windows user can save edits that produce a PDF over the 128 MiB open limit. The destination is replaced before PdfDocument.open rejects the output at reload. A local check using the Windows branch and a reduced limit grew a 792-byte PDF to 796 bytes, returned False with save.reload_failed, and left the old document active. Reject oversized output before replacing the destination or make reload work through a bounded backing store (PY-ERR-6, PY-ERR-7)."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/convert.py:108",
+      "description": "Existing copy order limits the new ZIP preflight's protection to parsing and converter launch. Someone supplying an oversized ZIP-based Office document can make a recipient who opens it spend temporary storage and I/O on the entire copy before rejection. With a reduced package limit, a valid ZIP still reached shutil.copyfile before convert.failed. Bound the copy for ZIP candidates from the same opened source and retain the directory validation on the private copy (PY-ERR-4)."
+    }
+  ]
+}

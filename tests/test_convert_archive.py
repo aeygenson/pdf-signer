@@ -1,8 +1,10 @@
 from pathlib import Path
-from zipfile import ZipFile
+from struct import pack_into
+from zipfile import ZIP_DEFLATED, ZIP_LZMA, ZIP_STORED, ZipFile
 
 import pytest
 
+from pdf_signer.core import convert_archive
 from pdf_signer.core.convert_archive import is_writer_archive
 
 
@@ -30,11 +32,31 @@ def test_word_archive_accepts_supported_main_part_types(
     assert is_writer_archive(source)
 
 
-def test_writer_archive_accepts_odf_text_template(tmp_path: Path) -> None:
+@pytest.mark.parametrize("method", [ZIP_STORED, ZIP_DEFLATED])
+def test_writer_archive_accepts_odf_text_template(method: int, tmp_path: Path) -> None:
     source = tmp_path / "template.doc"
-    with ZipFile(source, "w") as archive:
+    with ZipFile(source, "w", compression=method) as archive:
         archive.writestr("mimetype", "application/vnd.oasis.opendocument.text-template")
     assert is_writer_archive(source)
+
+
+def test_writer_archive_rejects_lzma_metadata(tmp_path: Path) -> None:
+    source = tmp_path / "document.odt"
+    with ZipFile(source, "w", compression=ZIP_LZMA) as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+    assert not is_writer_archive(source)
+
+
+def test_writer_archive_rejects_encrypted_entry(tmp_path: Path) -> None:
+    source = tmp_path / "document.odt"
+    with ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        archive.writestr("content.xml", "<document/>")
+    data = bytearray(source.read_bytes())
+    central_header = data.rindex(b"PK\x01\x02")
+    pack_into("<H", data, central_header + 8, 1)
+    source.write_bytes(data)
+    assert not is_writer_archive(source)
 
 
 @pytest.mark.parametrize(
@@ -52,4 +74,25 @@ def test_word_archive_rejects_dtds_and_oversize_manifests(
     with ZipFile(source, "w") as archive:
         archive.writestr("[Content_Types].xml", manifest)
         archive.writestr("word/document.xml", "<document/>")
+    assert not is_writer_archive(source)
+
+
+@pytest.mark.parametrize("bound", ["size", "count"])
+def test_writer_rejects_oversize_zip_before_constructing_zipfile(
+    bound: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "large.docx"
+    with ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+    if bound == "count":
+        data = bytearray(source.read_bytes())
+        pack_into("<HH", data, len(data) - 14, 3000, 3000)
+        source.write_bytes(data)
+    else:
+        monkeypatch.setattr(convert_archive, "_PACKAGE_LIMIT", 22)
+
+    def unexpected_zipfile(_source: object) -> None:
+        pytest.fail("ZipFile constructed before directory bounds were checked")
+
+    monkeypatch.setattr(convert_archive, "ZipFile", unexpected_zipfile)
     assert not is_writer_archive(source)

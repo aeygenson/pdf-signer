@@ -149,6 +149,8 @@ STRINGS = {
     "error.title": "Could not open PDF",
     "error.missing": "The file does not exist.",
     "error.invalid": "The file cannot be read as a PDF.",
+    "error.pdf_too_large": "This PDF exceeds 128 MiB. Open a smaller PDF.",
+    "error.pdf_memory": "There is insufficient memory to open this PDF. Close other documents or open a smaller PDF.",
     "error.password": "The PDF requires a password to open.",
     "error.empty": "The PDF contains no pages.",
     "error.render": "This page could not be displayed.",

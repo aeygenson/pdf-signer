@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 1,
+  "role": "architect",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Security's medium ZIP-method finding is unfixed in convert_archive.py; the docs claim needs a correction.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/core/convert_archive.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/convert_archive.py:38",
+      "description": "ZIP preflight accepts any compression method (e.g. ZIP_LZMA), so decompression is unbounded. Allow only ZIP_STORED and ZIP_DEFLATED (and reject encrypted entries) like word_guard.py:106; fail through the normal convert.failed path; add a regression test with an LZMA member."
+    },
+    {
+      "severity": "low",
+      "location": "docs/design.md:160",
+      "description": "Section 3.8 must state when network isolation is enforced (Linux with isolation available) and that Windows/macOS use only links-disabled profile settings, an accepted residual risk from task-010 Q2."
+    }
+  ]
+}

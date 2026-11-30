@@ -1,6 +1,8 @@
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Event
 from time import monotonic, sleep
 from typing import Final
@@ -10,6 +12,7 @@ from zipfile import ZipFile
 import pymupdf
 import pytest
 from platform_marks import needs_libreoffice
+from real_process_tree import process_query
 
 from pdf_signer.core.bake import bake
 from pdf_signer.core.convert import ConvertError, convert_to_pdf
@@ -110,6 +113,25 @@ def test_real_writer_conversion_can_be_searched_and_signed(
     assert source.read_bytes() == original
 
 
+@pytest.mark.parametrize(
+    ("extension", "names"),
+    [
+        ("docx", ("a b.docx", "Договор №1.docx", "it's.docx")),
+        ("odt", ("a b.odt",)),
+    ],
+    ids=["docx", "odt"],
+)
+def test_real_writer_conversion_with_path_characters(
+    extension: str, names: tuple[str, ...], tmp_path: Path, libreoffice: Converter
+) -> None:
+    sample = _make_document(libreoffice, tmp_path, extension).read_bytes()
+    for name in names:
+        source = tmp_path / name
+        source.write_bytes(sample)
+        with pymupdf.open(stream=convert_to_pdf(source, converter=libreoffice)) as pdf:
+            assert pdf[0].search_for(_WORD), name
+
+
 @pytest.mark.parametrize("extension", ["doc", "docx", "odt"])
 def test_real_writer_accepts_rtf_with_another_office_extension(
     extension: str, tmp_path: Path, libreoffice: Converter
@@ -176,6 +198,49 @@ def test_odt_content_converts_under_docx_suffix(
     renamed = source.rename(source.with_suffix(".docx"))
     with pymupdf.open(stream=convert_to_pdf(renamed, converter=libreoffice)) as pdf:
         assert pdf[0].search_for(_WORD)
+
+
+@pytest.mark.parametrize("outcome", [TreeOutcome.CANCELLED, TreeOutcome.TIMEOUT])
+def test_real_writer_interruption_cleans_up_workspace(
+    outcome: TreeOutcome, tmp_path: Path, libreoffice: Converter
+) -> None:
+    with TemporaryDirectory(dir=tmp_path, prefix="writer-interrupt-") as directory:
+        workspace = Path(directory)
+        source = workspace / "fixture.fodt"
+        source.write_text(_FODT, encoding="utf-8")
+        argv = libreoffice.argv(
+            [
+                f"-env:UserInstallation={(workspace / 'profile').as_uri()}",
+                "--headless",
+                "--norestore",
+                f"--accept=pipe,name={workspace.name};urp;StarOffice.ComponentContext",
+                str(source),
+            ],
+            workspace,
+        )
+        cancel = Event()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            result = pool.submit(run_tree, argv, timeout=10, cancel=cancel)
+            lock = workspace / ".~lock.fixture.fodt#"
+            deadline = monotonic() + 8
+            try:
+                while (
+                    not lock.is_file() and not result.done() and monotonic() < deadline
+                ):
+                    sleep(0.05)
+                assert lock.is_file(), "LibreOffice did not open the test document"
+            finally:
+                if outcome is TreeOutcome.CANCELLED:
+                    cancel.set()
+            assert result.result(timeout=15).outcome is outcome
+    assert not workspace.exists()
+    if sys.platform != "win32":
+        processes = process_query(["/bin/ps", "-eo", "args"])
+        processes.check_returncode()
+        assert not any(
+            "soffice" in command and workspace.name in command
+            for command in processes.stdout.splitlines()
+        )
 
 
 def _add_linked_image(source: Path, url: str) -> Path:

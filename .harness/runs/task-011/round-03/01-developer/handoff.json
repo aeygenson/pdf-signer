@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 3,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Fixed the reported CI and local failures and verified 529 Linux tests while the four-runner CI rerun remains pending.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "modified"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_bake_save.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_ci_screenshots.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_document.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_file_size.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_i18n.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_library_store.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_password_pdf.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_e2e.py",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

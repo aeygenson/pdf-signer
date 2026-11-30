@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 4,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Full suite green (531 passed, 10 skipped); the new deferral test fails when the guard is removed.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/ui/open_events.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_open_events.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

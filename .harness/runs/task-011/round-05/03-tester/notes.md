@@ -1,0 +1,2 @@
+Tester round 5. Read the round-5 diff: only tests/test_share_linux.py (module skip when not Linux, shorter constructor) and tests/test_share_ui.py (compare clipboard URLs as Path, because Qt returns forward slashes on Windows). No product code changed; the skip is correct for a Linux-only backend and does not weaken Linux runs.
+Ran the full suite with the project venv, offscreen: 531 passed, 10 skipped (platform-specific/real_desktop), which includes the code-quality gate. Not run: Windows/macOS (no machine); the orchestrator checks CI.

@@ -1,0 +1,15 @@
+Not accepted yet: the first real CI run (GitHub run 46361788582 on branch harness/task-011, commit at round-02 architect) failed on all four runners, and one test fails locally. Orchestrator's findings from the logs:
+
+1. ALL runners (linux, macos-arm; windows did not get that far): tests/test_icons.py::test_wheel_contains_bundled_icons fails: `python -m pip wheel . --no-deps --no-build-isolation` -> "Cannot import build backend 'setuptools.build_meta'" (ModuleNotFoundError). The runner's Python has no setuptools. Fix in the workflow (install the build backend before the suite, from the project's build-system requires), not by skipping the test.
+
+2. LOCAL (orchestrator's machine, plain `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q`): tests/test_ci_screenshots.py::test_offscreen_captures_all_eight_images fails with "ModuleNotFoundError: No module named 'pdf_signer'": the test runs tests/ci_screenshots.py as a subprocess without the project on its import path. It is not sandbox-only. Make the subprocess import the project from the checkout (for example set cwd and PYTHONPATH to the project root in the test, or run it as a module), so it passes both locally and in CI.
+
+3. macos-arm: tests/test_share_e2e.py::test_mail_helper_cannot_use_conflicting_environment fails at line 80: ShareService().share(TargetId.MAIL, path) returns ShareResult(ok=False, error_key='share.error.unavailable'). This is a Linux xdg-email test that now runs on macOS, where the macOS share backend is not built yet (later task). Mark the Linux-backend share e2e tests as Linux-only (the same way task 10 marked POSIX-only tests), and check the other test_share_e2e tests for the same problem.
+
+4. windows: the "Full test suite" step timed out after 15 minutes. faulthandler printed "Timeout (0:05:00)!" in tests/test_password_pdf.py line 137, test_permission_only_opens_without_prompt_and_saves_plain (hung on Windows). Before that the progress line showed one F and two E results that the timeout hid. Find and fix the Windows hang (likely a modal dialog or a file kept open on Windows; Windows cannot replace an open file). Also: run pytest with -rA or -v plus a per-test timeout on CI, so the next failure names every failing test instead of ending in a step timeout. The Windows job took 18m38s; keep the step timeout above the real normal run time.
+
+5. macos-intel: "Install LibreOffice (macOS)" failed: brew cask download failed for https://download.documentfoundation.org/libreoffice/stable/26.2.5/mac/x86_64/LibreOffice_26.2.5_MacOS_x86-64.dmg (the cask points to a version no longer on the mirror). Make the install robust: retry once and, if the cask download still fails, fail with a clear message; or install a pinned version from a URL that exists. The architect chooses; do not silently skip LibreOffice on that runner.
+
+6. Annotation (not failing): actions/setup-python and actions/upload-artifact target Node.js 20, which is deprecated. Pin to versions that run on Node.js 24.
+
+After the fixes, the orchestrator pushes the branch again and reports the next CI run.

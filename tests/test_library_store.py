@@ -136,7 +136,11 @@ def test_modes(library: tuple[Library, Path], png: bytes) -> None:
     )
 
 
-@pytest.mark.parametrize("broken", [b"{", b"[]", b'{"version":"1"}', b"x" * 2_000_001])
+@pytest.mark.parametrize(
+    "broken",
+    [b"{", b"[]", b'{"version":"1"}', b"x" * 2_000_001],
+    ids=["truncated", "array", "wrong-version-type", "oversized"],
+)
 def test_orphan_recovery(
     library: tuple[Library, Path],
     png: bytes,

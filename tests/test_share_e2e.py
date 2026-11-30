@@ -7,14 +7,13 @@ import time
 from pathlib import Path
 
 import pytest
-from platform_marks import posix_only
 
 from pdf_signer.core.share import ShareService, TargetId
 from pdf_signer.core.share.linux import LinuxBackend
 from pdf_signer.core.share.linux_env import system_env
 
-pytestmark = posix_only(
-    "Fake desktop programs use POSIX executable scripts and signals"
+pytestmark = pytest.mark.skipif(
+    sys.platform != "linux", reason="Exercises the Linux xdg-email desktop backend"
 )
 
 _RECORDER = """#!/bin/sh

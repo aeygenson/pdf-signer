@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 1,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "No high-severity security issues found. ZIP metadata decompression and the network guarantee in the docs need follow-up.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-011.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/app.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert_archive.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/libreoffice.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/zip_bounds.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/open_events.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_screenshots.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_convert_archive.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_zip_bounds.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-011/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-011/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/convert_archive.py:38",
+      "description": "Existing ZIP metadata parsing still accepts compression methods such as ZIP_LZMA. A user opening a document supplied by another person can trigger excessive memory or CPU use before LibreOffice starts. Python 3.14 inflates LZMA data without an output limit before slicing to the declared file size, so the new directory bounds and the member read limit do not cap this work. A small benign LZMA mimetype member was accepted in local verification. Restrict preflight metadata to ZIP_STORED and ZIP_DEFLATED and reject other methods through the normal convert.failed path, with a regression test (PY-ERR-4)."
+    },
+    {
+      "severity": "low",
+      "location": "docs/design.md:160",
+      "description": "The existing unconditional offline claim now covers documented Windows and macOS opening paths. LibreOffice on those hosts uses links-disabled profile settings without network isolation, and Linux uses that mode when isolation is unavailable. Update section 3.8 to describe when network isolation is enforced and the accepted residual risk in task-010 Q2."
+    }
+  ]
+}

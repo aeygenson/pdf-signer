@@ -230,7 +230,7 @@ def test_atomic_failures_keep_target(
     for _ in range(2):
         save_pdf(data, target, source=source, expected_pages=5, overwrite=False)
     assert set(tmp_path.iterdir()) == files
-    if hasattr(os, "fchmod"):
+    if os.name == "posix":
         assert stat.S_IMODE(target.stat().st_mode) == 0o640
     document.close()
 

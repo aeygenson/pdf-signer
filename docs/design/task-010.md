@@ -6,6 +6,9 @@ Source: `docs/design.md` 3.8, 3.9, 8a, section 10 item 10a; `docs/architecture.m
 The developer starts only after the user accepts them.** If an answer is "no", the
 architect changes the named section first.
 
+
+> Update (user, 2026-11-30): macOS is Apple Silicon only. PyMuPDF 2.2 has no macOS x86_64 wheel, so the `macos-intel` job and Intel support are dropped.
+
 ## Goal
 
 The program runs from source on Windows 10/11 and macOS 13+ (Intel and Apple Silicon)
@@ -119,7 +122,8 @@ silently on Windows (already the case; only the mypy guards change, see fact 4).
   `Popen(creationflags=CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | CREATE_SUSPENDED)`, then
   `CreateJobObjectW` + `SetInformationJobObject(JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
   JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)` + `AssignProcessToJobObject` BEFORE the main thread is resumed.
-  Kill = `TerminateJobObject`, then `taskkill /PID <pid> /T /F` as belt and braces (argv list), then `wait()`.
+  Kill = `TerminateJobObject`, then `process.kill()` if the root is still alive, then `wait(5)` (as built in
+  `runner.py`; no `taskkill` is used for the helper tree; `taskkill` remains only in the Word pid-file route of Step 4).
   If the job cannot be created or assigned, the suspended helper is terminated without ever being resumed
   (outcome-only log); it never runs outside a job (security fix, round 3).
   Descendants of a job member join the job, so a wrapper that exits early (soffice launcher)
@@ -481,17 +485,18 @@ Telegram/WhatsApp, Dock drop, Word sandbox, look on HiDPI and system dark theme.
 
 ## What CI proves and what it does not
 
-| Proven by real runners | Still unproven until the live check |
+> Status after task 11: the workflow and screenshot script are implemented. A green run on all four runners
+> provides the evidence below. See `docs/run-from-source.md` for artifacts and deferred live checks.
+
+| Evidence from a green CI run | Deferred checks |
 |---|---|
-| Data paths, private storage and atomic save on real NTFS/APFS (reparse and symlink checks) | Word (Win/Mac) and Pages export end to end, macros/links really off |
-| Process-tree kill (job object, killpg) | Word pid-file kill finds the right `WINWORD.EXE` |
-| PowerShell/osascript argument transport of hard file names | Word for Mac sandbox (Group Container route) |
-| "Word/Pages absent" detection and the fallback to LibreOffice | Automation permission prompt text on macOS |
-| LibreOffice conversion, detection paths, cancel and timeout on all 3 OS | Simple MAPI sending into a real mail client |
-| `explorer /select`, `open -R` start; file clipboard format | Share sheet UI and its services; Telegram/WhatsApp behaviour |
-| PyObjC bridge loads and lists services; `mapi32` exports | Real Dock drop / double-click (`QFileOpenEvent` is proven only synthetically) |
-| Real Qt windows/cocoa platform: window, toolbar, menu, both themes (screenshots) | System dark theme, HiDPI sharpness, installed font look |
-| ruff + mypy clean for all three platform views | Behaviour on Windows 10 vs 11 |
+| Full suite, ruff and all three mypy platform views on Ubuntu, Windows Server 2025 and both macOS architectures | Behaviour on Windows 10 vs 11 |
+| Real LibreOffice conversion with spaces, Cyrillic and apostrophes in names, plus cancellation and timeout | Word and Pages exports, automation permissions and the Word sandbox (later tasks) |
+| Settings round-trip and private path checks on native Windows and macOS filesystems, including junction and symlink rejection | Explorer, Finder and clipboard integrations (later tasks) |
+| Process-tree kill through a Windows job object and macOS `killpg` | Word process identification and cleanup (later tasks) |
+| Synthetic `QFileOpenEvent` on native Qt, argv selection in a unit test, and platform shortcut bindings | Explorer Open with, Finder double-click and Dock drop |
+| Main window, toolbar, File menu and full desktop in light and dark themes on Windows and macOS | System theme detection, HiDPI and native title bar appearance beyond the desktop captures |
+| Existing sharing tests | Sending through Simple MAPI, macOS share services through PyObjC, and real mail and chat clients (later tasks) |
 
 ## Risks
 

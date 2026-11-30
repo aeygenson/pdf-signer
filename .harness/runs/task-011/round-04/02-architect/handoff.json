@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 4,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Round 4 fixes (file-open deferral during document operations, bounded Windows PDF read) match the design.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/ui/open_events.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

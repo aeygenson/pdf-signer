@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 3,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "A new file-open event can switch the active PDF during save confirmation and cause the original to be overwritten with the wrong document.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".harness/runs/task-011/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-011/inbox/handoff.json",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-011.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/open_events.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert_archive.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/zip_bounds.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_open_events.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_screenshots.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/ui/open_events.py:54",
+      "description": "New in task 11. A queued file-open can run inside Qt's modal save dialog. SaveActions.save keeps the original destination (save_actions.py:37–46), but write reads the active document again (save_actions.py:100–103). In a Linux offscreen check with two generated PDFs and a stubbed write, the file-open delivered during confirmation made the incoming PDF active while the accepted overwrite still targeted the original PDF. The real write uses overwrite=True and can replace the original with unrelated content (PY-ERR-7). Defer file-open delivery while a save or open transaction is active, and add a regression test that verifies the document bound to the save cannot change across confirmation."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/document.py:66",
+      "description": "New in round 3. Windows loads the entire user-selected file into memory before checking that it is a PDF. SavedFile.read describes file identity and size, but the read ignores both and has no allocation limit. A sufficiently large file supplied to Open or passed at startup can exhaust memory; MemoryError is outside the error conversion. Use a bounded read with a translated open failure or a private seekable backing store that releases the original handle, and test the oversized input path (PY-ERR-4, PY-ERR-6)."
+    }
+  ]
+}

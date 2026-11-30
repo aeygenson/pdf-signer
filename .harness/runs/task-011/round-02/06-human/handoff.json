@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 2,
+  "role": "human",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Not accepted yet: the first real CI run (GitHub run 46361788582 on branch harness/task-011, commit at round-02 architect) failed on all four runners, and one test fails locally. Orchestrator's findings from the logs:",
+  "skills_used": [],
+  "files": [],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": null,
+      "description": "Not accepted yet: the first real CI run (GitHub run 46361788582 on branch harness/task-011, commit at round-02 architect) failed on all four runners, and one test fails locally. Orchestrator's findings from the logs:"
+    }
+  ]
+}

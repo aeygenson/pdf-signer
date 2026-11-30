@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "task_id": "task-011",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Design for task 11 (Open with, shortcuts, ZIP preflight bound, CI on four runners with screenshots) written in docs/design/task-011.md.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-011.md",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-010.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/run-from-source.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/app.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/convert_archive.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/office/word_guard.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/share/runner.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

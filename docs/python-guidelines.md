@@ -181,7 +181,7 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
 
 | ID | Rule | Reason | Source | Check |
 |---|---|---|---|---|
-| PY-TOOL-1 | Three commands must report nothing: `ruff check pdf_signer tests`, `ruff format --check pdf_signer tests`, `mypy pdf_signer tests`. | Formatter, linter, type checker. | [Microsoft][microsoft] (tool categories), [Azure][azure-implementation] `python-tooling-mypy`, [project rules][project] (tool choice) | test `tests/test_code_quality.py` |
+| PY-TOOL-1 | Three commands must report nothing: `ruff check pdf_signer tests`, `ruff format --check pdf_signer tests`, `mypy pdf_signer tests`. | Formatter, linter, type checker. | [Microsoft][microsoft] (tool categories), [Azure][azure-implementation] `python-tooling-mypy`, [project rules][project] (tool choice) | `tests/test_code_quality.py` on all CI runners, with mypy views for Linux, Windows and macOS |
 | PY-TOOL-2 | Suppressions (`# noqa`, `# type: ignore`) need a rule ID and a reason on the same line; the final report lists them. Blanket `# noqa` is forbidden. | Auditable. | [Microsoft][microsoft], [Google][google] | ruff PGH003, PGH004, RUF100, mypy `ignore-without-code` |
 | PY-TOOL-3 | Tool versions are pinned in `pyproject.toml`; configuration lives only in `pyproject.toml`. | Same result on every machine. | [project rules][project] | review |
 | PY-TOOL-4 | A pre-commit config is optional for this project (one developer); the quality test is the gate instead. Add `.pre-commit-config.yaml` only if the user asks. | Avoids a new moving part; MS recommends pre-commit, we choose a test. | [Microsoft][microsoft] | review |

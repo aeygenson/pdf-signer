@@ -34,7 +34,10 @@ def run_tree(
     env: Mapping[str, str] | None = None,
     capture: bool = False,
 ) -> TreeResult:
-    """Run a bounded helper and kill its remaining descendants."""
+    """Run a bounded helper and kill its remaining descendants.
+
+    On Windows the helper starts suspended and runs only after joining a job.
+    """
     cancelled = cancel if cancel is not None else Event()
     if cancelled.is_set():
         return TreeResult(TreeOutcome.CANCELLED, None)

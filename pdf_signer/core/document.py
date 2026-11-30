@@ -2,7 +2,9 @@
 
 from collections.abc import Iterable
 from dataclasses import replace
+from os import fstat
 from pathlib import Path
+from stat import S_ISREG
 from typing import cast
 
 import pymupdf
@@ -11,9 +13,12 @@ from PySide6.QtGui import QImage
 from .forms import FormDocument
 from .geometry import PageGeometry, Rect
 from .links import PageLink, read_links
+from .platform import HostOs, current_os
 from .render import render_page
 from .search import SearchHit, find_text
 from .share.saved_file import SavedFile
+
+_WINDOWS_PDF_LIMIT = 128 * 1024 * 1024
 
 
 class PdfOpenError(Exception):
@@ -27,6 +32,23 @@ class PdfPasswordError(PdfOpenError):
         """Record whether the supplied password was rejected."""
         super().__init__("error.password")
         self.wrong = wrong
+
+
+def _open_windows_pdf(path: Path) -> pymupdf.Document:
+    # A file-backed MuPDF stream blocks atomic replacement on Windows.
+    try:
+        with path.open("rb") as source:
+            info = fstat(source.fileno())
+            if not S_ISREG(info.st_mode):
+                raise PdfOpenError("error.invalid")
+            if info.st_size > _WINDOWS_PDF_LIMIT:
+                raise PdfOpenError("error.pdf_too_large")
+            data = source.read(info.st_size + 1)
+        if len(data) != info.st_size:
+            raise PdfOpenError("error.invalid")
+        return pymupdf.open(stream=data, filetype=path.suffix.strip("."))
+    except MemoryError as error:
+        raise PdfOpenError("error.pdf_memory") from error
 
 
 class PdfDocument:
@@ -59,7 +81,10 @@ class PdfDocument:
         path = Path(path).absolute()
         saved_file = SavedFile.read(path)
         try:
-            document = pymupdf.open(path)
+            if current_os() == HostOs.WINDOWS:
+                document = _open_windows_pdf(path)
+            else:
+                document = pymupdf.open(path)
         except (FileNotFoundError, pymupdf.FileNotFoundError) as error:
             raise PdfOpenError("error.missing") from error
         except (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase) as error:
