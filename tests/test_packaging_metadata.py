@@ -6,6 +6,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from ci_installed import check_macos_document_types
 from packaging_modules import PACKAGING, ROOT, load
 
 from pdf_signer.core.convert_types import CONVERTIBLE_SUFFIXES
@@ -106,6 +107,11 @@ def test_macos_plist_lists_alternate_handlers(
         assert entry["CFBundleTypeRole"] in {"Editor", "Viewer"}
     assert b">Owner<" not in first
     assert b">Default<" not in first
+    check_macos_document_types(path)
+    info["CFBundleDocumentTypes"].pop()
+    path.write_bytes(plistlib.dumps(info))
+    with pytest.raises(ValueError, match="Unexpected installed macOS document types"):
+        check_macos_document_types(path)
 
 
 def test_signing_needs_complete_credentials(

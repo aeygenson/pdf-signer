@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from pdf_signer.settings import Settings
+from pdf_signer.settings import _CHECKS, Settings
+
+
+def test_validator_mapping_cannot_be_modified() -> None:
+    with pytest.raises(TypeError):
+        _CHECKS["theme"] = _CHECKS["theme"]  # type: ignore[index]  # PY-TYPE-4: Exercise runtime immutability.
 
 
 @pytest.mark.parametrize(

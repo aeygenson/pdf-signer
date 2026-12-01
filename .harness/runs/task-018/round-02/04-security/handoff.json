@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "task_id": "task-018",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "No high or critical security findings, and the Linux suite, quality gate, and wheel build passed.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-018.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/acceptance.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_acceptance_install_linux.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/ci_installed.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-018/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-018/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": ".github/workflows/ci.yml:102",
+      "description": "The existing 180 s pytest watchdog applies to the new network-dependent installer check. If an install succeeds after 180 s, pytest exits before the test can report its result against the 300 s budget at tests/test_acceptance_install_linux.py:39. The permitted timing window should be reachable in CI, with any workflow adjustment subject to the task's approval rule."
+    },
+    {
+      "severity": "low",
+      "location": "tests/ci_installed.py:93",
+      "description": "The new executable check silently skips an absent Applications open-command key and never checks the ProgID open command referred to by OpenWithProgids. If either generated command registration regresses, the smoke probe can still launch the executable directly. Both generated command values should exist and point to the quoted installed executable with a quoted file argument."
+    },
+    {
+      "severity": "low",
+      "location": "docs/acceptance.md:38",
+      "description": "The new standalone checklist directs users to override SmartScreen here and Gatekeeper at line 48 without mentioning the provenance requirement in docs/install.md. A reader following only the checklist could apply those steps to an unsigned download from an untrusted source. Apply the install guide's reviewed canonical build requirement before the first-launch steps."
+    }
+  ]
+}
