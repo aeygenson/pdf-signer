@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Native MuPDF and cleanup failures after commit now preserve the saved-file warning, with Linux verification passing.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_save_native_error_ui.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import pymupdf
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from pdf_signer.core.bake import bake
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
 
 Button = QMessageBox.StandardButton
 log = logging.getLogger(__name__)
+_POST_SAVE_ERRORS = (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase)
 
 
 class SaveActions:
@@ -170,14 +172,20 @@ class SaveActions:
         except PdfOpenError:
             self._saved_warning("save.reload_failed")
             return False
-        except (OSError, ValueError, RuntimeError) as error:
+        except _POST_SAVE_ERRORS as error:
             self._warn_after_save(error)
             return False
         try:
             window.set_document(saved, index=window.pages.current_page)
-        except (OSError, ValueError, RuntimeError) as error:
+        except _POST_SAVE_ERRORS as error:
             if window.document is not saved:
-                saved.close()
+                try:
+                    saved.close()
+                except _POST_SAVE_ERRORS as close_error:
+                    log.warning(
+                        "Post-save document cleanup failed (%s)",
+                        type(close_error).__name__,
+                    )
             self._warn_after_save(error)
             return False
         try:
@@ -185,7 +193,7 @@ class SaveActions:
             window.save_settings(raise_on_error=True)
             window._refresh_recent()
             window.statusBar().showMessage(tr("save.done"), 5000)
-        except (OSError, ValueError, RuntimeError) as error:
+        except _POST_SAVE_ERRORS as error:
             self._warn_after_save(error)
         return True
 
