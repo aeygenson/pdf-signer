@@ -5,9 +5,9 @@ from pathlib import Path
 import openpyxl  # type: ignore[import-untyped]  # PY-TYPE-4: No openpyxl type marker.
 import pymupdf
 import pytest
+from test_export_tester_probes import _export
 
 from pdf_signer.core.export import ExportFormat
-from tests.test_export_tester_probes import _export
 
 
 def _rect_table(path: Path, rows: int, cols: int) -> None:

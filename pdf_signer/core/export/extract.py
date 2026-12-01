@@ -7,6 +7,7 @@ from typing import Final, TypedDict, TypeGuard, cast
 
 import pymupdf
 
+from .drawing_budget import within_drawing_budget
 from .limits import MAX_IMAGE_BYTES, MAX_IMAGES, MAX_PDF_BYTES, Guard
 from .marks import render_mark
 from .model import (
@@ -28,7 +29,6 @@ from .verify import ExportError
 _MAX_TEXT: Final = 5_000_000
 _MAX_CELLS: Final = 200_000
 _MAX_TABLES: Final = 50
-_MAX_DRAWINGS: Final = 20_000
 _MAX_TABLE_CANDIDATES: Final = 4_096
 _MAX_BLOCKS: Final = 5_000
 
@@ -49,38 +49,6 @@ class _TextBlock(TypedDict):
     bbox: tuple[float, float, float, float]
     type: int
     lines: list[_Line]
-
-
-class _Drawing(TypedDict):
-    items: list[tuple[object, ...]]
-    closePath: bool
-
-
-def _within_drawing_budget(page: pymupdf.Page) -> bool:
-    remaining = _MAX_DRAWINGS
-    edges = 0
-
-    def check(drawing: _Drawing) -> None:
-        nonlocal remaining, edges
-        if remaining < 0:
-            return
-        items = drawing.get("items", [])
-        remaining -= max(1, len(items))
-        if remaining >= 0:
-            # MuPDF can emit four enclosing edges per path, a closing edge,
-            # one edge per line and four per rectangle or quadrilateral.
-            edges += 4 + int(drawing.get("closePath", False))
-            for kind, *_ in items:
-                edges += 1 if kind == "l" else 4 if kind in ("re", "qu") else 0
-
-    # The callback avoids retaining all paths in memory before applying the cap.
-    page.get_cdrawings(callback=check)
-    if remaining < 0:
-        return False
-    # Splitting the edge count evenly between axes maximizes candidate pairs.
-    if (edges // 2) * ((edges + 1) // 2) > _MAX_TABLE_CANDIDATES:
-        raise ExportError("export.too_large")
-    return True
 
 
 def _paragraph(lines: list[_Line]) -> Paragraph:
@@ -179,7 +147,7 @@ class Extractor:
 
     def _get_tables(self, page: pymupdf.Page) -> list[LocatedBlock]:
         self._guard.check()
-        if not _within_drawing_budget(page):
+        if not within_drawing_budget(page, _MAX_TABLE_CANDIDATES):
             self._skipped_tables += 1
             return []
         self._guard.check()

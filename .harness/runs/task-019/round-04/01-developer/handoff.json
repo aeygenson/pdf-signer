@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Ordinary ruled tables export to cells and dense-grid refusal, the Linux suite, and frozen export smoke pass.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/export/drawing_budget.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/extract.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_export_round3_probes.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_export_security.py",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-019.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
