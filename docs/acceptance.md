@@ -31,6 +31,8 @@ second between verification and replacement can still race a save. A process sto
 after replacement may leave a saved file without confirmation. A library edit can be rejected
 when two app instances write to the library at the same instant. Render timing and PyMuPDF
 read-back complement the live checks in other viewers.
+If someone else changes the destination's Windows permissions during the seconds an export
+overwrites it, the new file gets the permissions captured at the start of the export.
 
 ## Live checklist
 

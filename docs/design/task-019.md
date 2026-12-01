@@ -233,6 +233,8 @@ Excel, LibreOffice; import in Google Docs/Sheets.
   GUI thread (as Save); a huge single page can freeze the window briefly. Tables are heuristic.
 - lxml adds a native binary (5-10 MB); the 450 MiB check protects. python-docx data files are the
   likeliest PyInstaller failure. Fallback: own docx/xlsx writers (Ask first).
+- Accepted residual risk (user, 2026-12-01): if someone else changes the destination's Windows
+  permissions during the seconds an export overwrites it, the new file gets the permissions captured at the start.
 
 ## Ask first (developer stops with `needs_human`)
 
