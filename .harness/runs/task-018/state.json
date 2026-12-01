@@ -1,0 +1,9 @@
+{
+  "task_id": "task-018",
+  "workflow": "task",
+  "round": 1,
+  "max_rounds": 5,
+  "stage": {
+    "working": "architect"
+  }
+}
