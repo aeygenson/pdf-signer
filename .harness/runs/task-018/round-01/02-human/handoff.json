@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-018",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Design approved by the orchestrator on the user's standing instruction to continue development; no product decision or new dependency. Answers: (1) install.sh test with a real pip install: do NOT put it in every local run. Make it opt-in locally and required on Linux CI, like LibreOffice (an env var such as PDF_SIGNER_REQUIRE_INSTALL_SH=1 set in the existing Linux CI test job; skipping is an error only when the variable is set). Setting one env var in the existing workflow step is allowed; no new job or runner. Measure its time; if it is over 300 s on Linux CI, stop with needs_human. (2) The page_links.py docstring fix is yours, developer. Implement everything in ONE round, ending green on Linux (full suite from the task worktree with the main venv, gate). At the end the task goes to the human for acceptance after CI; do not finish it directly.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
