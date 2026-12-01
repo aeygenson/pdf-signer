@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Drawing budget matches the design's bounded-table-detection guard; ordinary tables still export.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/core/export/drawing_budget.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/extract.py",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-019.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
