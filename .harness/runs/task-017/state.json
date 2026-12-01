@@ -3,8 +3,5 @@
   "workflow": "task",
   "round": 2,
   "max_rounds": 5,
-  "stage": {
-    "working": "architect"
-  },
-  "architect_job": "final_review"
+  "stage": "done"
 }
