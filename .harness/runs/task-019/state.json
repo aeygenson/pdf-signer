@@ -4,6 +4,6 @@
   "round": 2,
   "max_rounds": 5,
   "stage": {
-    "working": "architect"
+    "waiting_for_human": "approve_design"
   }
 }
