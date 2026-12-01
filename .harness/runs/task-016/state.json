@@ -4,7 +4,7 @@
   "round": 3,
   "max_rounds": 5,
   "stage": {
-    "working": "architect"
+    "waiting_for_human": "accept_result"
   },
   "architect_job": "final_review"
 }

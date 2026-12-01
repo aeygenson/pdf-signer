@@ -166,8 +166,8 @@ wins the link; the moves are idempotent. The old library is never deleted by any
 
 One UTF-8 JSON file, suggested name `pdf-signer-library.json`. Written by `atomic_write_bytes(path, data, mode=0o600)`
 (atomic, owner-only on POSIX). Windows (round 2, security): the destination may be outside the profile, so before any
-byte is written the temp file is created empty and given a private ACL (`icacls <temp> /inheritance:r /grant:r
-<current user SID>:F`, OS tool, no dependency); `os.replace` keeps it. If that fails and the volume supports ACLs
+byte is written the temp file is created with a protected owner-only DACL passed to the initial `CreateFileW` call
+(`core/windows_export.py`, ctypes, no `icacls`, no dependency); `os.replace` keeps it. If that fails and the volume supports ACLs
 (`GetVolumeInformationW` flag `FILE_PERSISTENT_ACLS`, ctypes) the export is aborted with an error; on FAT/exFAT it
 proceeds (the UI warning covers it). The path comes only from the save dialog. Content:
 
@@ -282,6 +282,9 @@ New files; each <= 300 lines; fixtures write legacy libraries by hand (not throu
 - Memory: import and export hold the file in memory (<= 160 MB cap). Free pages: `secure_delete`, copies may remain.
 - Residual (user's own split-second action): two windows changing the library in the same millisecond give
   `library.changed`; a downgraded app's `library.json` is moved to the backup, not imported.
+- Residual (round 3, security, user's own deliberate action): on case-insensitive APFS, choosing an upper-case spelling
+  of the absent `library.sqlite3-wal` as the export destination inside the library folder creates a file that the next
+  start reads as `library.open_corrupt`. Recoverable: remove the exported file; database bytes are untouched.
 
 ## Ask first (developer stops with `needs_human`)
 
