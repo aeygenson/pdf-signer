@@ -12,10 +12,10 @@ from zipfile import ZipFile, ZipInfo
 import openpyxl.worksheet._writer as worksheet_writer  # type: ignore[import-untyped]  # PY-TYPE-4: No openpyxl type marker.
 import pymupdf
 import pytest
+from export_sample import export_sample
 
 from pdf_signer.core import fsutil
 from pdf_signer.core.export import (
-    ExportError,
     ExportFormat,
     Guard,
     build_export,
@@ -24,7 +24,9 @@ from pdf_signer.core.export import (
 from pdf_signer.core.export.model import (
     ExportContent,
     ExportJob,
+    ImageBlock,
     PageContent,
+    Paragraph,
     TableBlock,
 )
 from pdf_signer.core.export.write_xlsx import build_xlsx
@@ -113,34 +115,54 @@ def test_xlsx_zip_failure_leaves_no_worksheet_file(
     assert not stage.exists()
 
 
-def test_grid_budget_refuses_before_table_detection(
-    monkeypatch: pytest.MonkeyPatch,
+def test_grid_budget_skips_only_over_budget_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    sample = tmp_path / "table.pdf"
+    export_sample(sample)
     with pymupdf.open() as pdf:
         page = pdf.new_page()
         page.insert_text((40, 60), "Text for the grid budget")
+        pixmap = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 8, 8), 0)
+        pixmap.clear_with(32)
+        page.insert_image((40, 120, 80, 160), pixmap=pixmap)
         shape = page.new_shape()
         for position in range(30, 110, 10):
             shape.draw_line((30, position), (100, position))
             shape.draw_line((position, 30), (position, 100))
         shape.finish()
         shape.commit()
+        with pymupdf.open(sample) as table_pdf:
+            pdf.insert_pdf(table_pdf)
         job = ExportJob(
             pdf.tobytes(),
             (),
             had_whiteouts=False,
-            fmt=ExportFormat.XLSX,
+            fmt=ExportFormat.DOCX,
             sheet_prefix="Page {n}",
         )
 
-    def unexpected_detection(_page: pymupdf.Page, **_options: object) -> None:
-        pytest.fail("Grid reached table detection")
+    def check_detection(
+        page: pymupdf.Page, *, use_layout: bool
+    ) -> pymupdf.table.TableFinder:
+        assert page.number == 1
+        found = pymupdf.table.find_tables(page, use_layout=use_layout)
+        assert isinstance(found, pymupdf.table.TableFinder)
+        return found
 
-    monkeypatch.setattr(extract, "_MAX_TABLE_CANDIDATES", 32, raising=False)
-    monkeypatch.setattr(pymupdf.Page, "find_tables", unexpected_detection)
+    monkeypatch.setattr(extract, "_MAX_TABLE_CANDIDATES", 32)
+    monkeypatch.setattr(pymupdf.Page, "find_tables", check_detection)
     extractor = extract.Extractor(job, Guard(Event()))
     try:
-        with pytest.raises(ExportError, match=r"export\.too_large"):
-            extractor.step()
+        assert not extractor.step()
+        assert extractor.step()
+        content = extractor.content()
     finally:
         extractor.close()
+    assert content.skipped_tables == 1
+    skipped, regular = content.pages
+    paragraph, image = skipped.blocks
+    assert isinstance(paragraph, Paragraph)
+    assert "".join(run.text for run in paragraph.runs) == "Text for the grid budget"
+    assert isinstance(image, ImageBlock)
+    assert any(isinstance(block, TableBlock) for block in regular.blocks)

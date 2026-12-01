@@ -4,8 +4,6 @@ from typing import Final, TypedDict, cast
 
 import pymupdf
 
-from .verify import ExportError
-
 _MAX_DRAWINGS: Final = 20_000
 # Bound pair comparisons even when many disjoint edges share coordinates.
 _MAX_EDGE_PAIRS: Final = 250_000
@@ -41,7 +39,7 @@ def _edge_points(item: tuple[object, ...]) -> tuple[int, tuple[_Point, ...]]:
 
 
 def within_drawing_budget(page: pymupdf.Page, max_candidates: int) -> bool:
-    """Return false for excess drawings and raise for excess grid work."""
+    """Return whether the page fits the drawing and table-work budgets."""
     remaining = _MAX_DRAWINGS
     edges = 0
     xs: set[float] = set()
@@ -67,7 +65,12 @@ def within_drawing_budget(page: pymupdf.Page, max_candidates: int) -> bool:
         x0, y0, x1, y1 = drawing["rect"]
         add((x0, y0))
         add((x1, y1))
-        edges += 4 + int(drawing.get("closePath", False))
+        # A standalone rectangle already supplies the edges of its envelope.
+        match items:
+            case [("re", _, _)]:
+                pass
+            case _:
+                edges += 4 + int(drawing.get("closePath", False))
         for item in items:
             count, points = _edge_points(item)
             edges += count
@@ -81,6 +84,4 @@ def within_drawing_budget(page: pymupdf.Page, max_candidates: int) -> bool:
     # Edge pairs bound comparisons. Distinct axis coordinates bound grid points
     # even when shared cell borders contribute many copies of the same rule.
     pairs = (edges // 2) * ((edges + 1) // 2)
-    if pairs > _MAX_EDGE_PAIRS or min(pairs, len(xs) * len(ys)) > max_candidates:
-        raise ExportError("export.too_large")
-    return True
+    return pairs <= _MAX_EDGE_PAIRS and min(pairs, len(xs) * len(ys)) <= max_candidates
