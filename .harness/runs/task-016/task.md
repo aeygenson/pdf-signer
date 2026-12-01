@@ -25,6 +25,7 @@ Source of truth: docs/design.md section 5 (the paragraph starting «Позже (
 - Full suite and gate green locally on Linux; CI and Package green on linux, windows and macos-arm.
 - Screenshots: «Управление подписями» with the export/import buttons (light and dark) from CI.
 
-## Correction from the orchestrator (2026-12-01)
-The current round is 2. The orchestrator's latest note said "Round 3" by mistake; write round 2 in the handoff.
-The developer already did all three fixes from that note in two attempts that were refused only because of that round number. The complete work is saved in `.harness/runs/task-016/failures/round-02-developer-2.patch`: apply it with `git apply`, check it (longest test node ID <= 200, the Windows export staging file created private, the NULL-revision database treated as corruption), run the full suite from the task worktree with the main venv, and hand off for round 2.
+## Correction from the orchestrator (2026-12-01, replaces the earlier correction)
+The current round is 3. Write round 3 in the handoff (the earlier correction about round 2 is obsolete; round 2 is finished).
+Round 3 has one fix, from security's round 2 rejection: export must not replace the active database (or the legacy backup folder) through a filesystem alias such as a different letter case on a case-insensitive filesystem.
+The developer already did this fix in two attempts that were refused only because the handoff said round 2. The complete work is saved in `.harness/runs/task-016/failures/round-03-developer-2.patch` (pdf_signer/library/storage.py and tests/test_library_export_permissions.py): apply it with `git apply`, check it, run the full suite from the task worktree with the main venv, and hand off for round 3 to the architect.
