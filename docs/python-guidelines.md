@@ -113,7 +113,7 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
 |---|---|---|---|---|
 | PY-DEF-1 | No mutable default arguments (`[]`, `{}`, `set()`); use `None` and create inside, or `field(default_factory=...)`. | Shared state between calls. | [Google][google] §2.12, [PEP 8][pep8] | ruff B006, B008 |
 | PY-DEF-2 | A function does one thing, about 40 lines at most, at most 5 positional parameters; more parameters become a dataclass or keyword-only (`*`). | Short functions are the project rule. | [Google][google], [project rules][project], [Azure][azure-design] `python-codestyle-long-args`, `python-codestyle-optional-args` | ruff PLR0913 (max-args 6), PLR0915 (max-statements 50), C901 (complexity 12) |
-| PY-DEF-3 | New Boolean flags are keyword-only. Preserve existing public signatures that accept positional flags with a same-line rule-ID suppression and reason. Pass flags by keyword where the interface allows. | Named arguments make the flag's purpose clear and existing callers keep working. | [Azure][azure-design] `python-codestyle-optional-args`, `python-client-optional-arguments-keyword-only`; [Google][google]; [project rules][project] | ruff FBT001, FBT002, FBT003 |
+| PY-DEF-3 | Boolean flags are keyword-only in app interfaces. A parameter or argument delivered positionally by Qt or a C library requires a same-line rule-ID suppression and reason. | Named arguments make the flag's purpose clear. | [Azure][azure-design] `python-codestyle-optional-args`, `python-client-optional-arguments-keyword-only`; [Google][google]; [project rules][project] | ruff FBT001, FBT002, FBT003 |
 | PY-DEF-4 | Keep `__init__` simple: no I/O, no heavy work. Use an explicit loading function or constructor for new code. Legacy exception: `Library()` loads and recovers storage eagerly. | Testability. The legacy constructor guarantees loading and recovery before it returns. | [Google][google]; [project rules][project] | review; existing library load and recovery tests |
 | PY-DEF-5 | No lambdas longer than one expression; no assigned lambdas. | Named functions read better and show in tracebacks. | [Google][google], [PEP 8][pep8] | ruff E731 |
 | PY-DEF-6 | `return` consistently: either every path returns a value or none; no `else` after `return`/`raise`. | Simple flow. | [Google][google] | ruff RET |
@@ -131,7 +131,7 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
 | PY-ERR-4 | Raise built-ins (`ValueError`, `TypeError`, `FileNotFoundError`, `OSError`) for bad input. For domain failures, use the relevant existing project exception hierarchy. | Callers can catch narrowly without changing which operations share a handler. | [Azure][azure-design] `python-params-client-validation`, `python-errors-use-standard-exceptions`; [Google][google] §2.4 | ruff TRY004; review |
 | PY-ERR-5 | Re-raise with `raise NewError(...) from err` (or `from None` on purpose); keep the traceback. | Root cause stays visible. | [Azure][azure-design] `python-errors-use-chaining`, [Google][google] §2.4 | ruff B904 |
 | PY-ERR-6 | Error messages say what failed and what to do, with no secrets and no document contents; user-facing text goes through `tr()`. | Safe and helpful. | [Azure][azure-design], [project rules][project] | review |
-| PY-ERR-7 | Write atomically (temporary file then replace). A pre-commit failure leaves the original untouched. Post-commit cleanup errors occur after the replacement is visible. Legacy exception: `atomic_write_bytes()` still propagates a directory-close error after commit. | Preserve file contents on pre-commit failure and distinguish cleanup from the commit itself. | [project rules][project] (design.md 9 item 8; task decision) | review; existing bake/save tests |
+| PY-ERR-7 | Write atomically (temporary file then replace). A pre-commit failure leaves the original untouched. Log directory sync, directory close, and staging cleanup errors after replacement. Use a saved-file warning for errors in subsequent UI steps. | Preserve file contents on pre-commit failure and distinguish cleanup from the commit itself. | [project rules][project] (design.md 9 item 8; task decision) | review; existing bake/save tests |
 | PY-ERR-8 | Keep `try` blocks small: only the line that can raise; success code goes in `else`. | Do not catch unrelated errors. | [Google][google] | ruff TRY300, TRY301 |
 | PY-ERR-9 | `assert` is for tests and invariants only, never for validating input or security checks. | Removed under `-O`. | [Google][google] §2.4 | ruff S101 (off in `tests/`) |
 
@@ -190,12 +190,14 @@ Sources checked 2026-11-28 against the live pages; Azure rules cited by their ru
 
 | Rule | Definition | Current exception | Follow-up |
 |---|---|---|---|
-| PY-DEF-2 | `core/bake.py` · `bake` | C901 and PLR0915 on the definition, per the task decision. | Split the function in the later rewrite with a security review. |
-| PY-DEF-2 | `core/whiteout.py` · `verify_stream_text` | C901 and PLR0915 on the definition, per the task decision. | Split the function in the later rewrite with a security review. |
-| PY-DEF-2 | `settings.py` · `Settings.load` | C901 on the definition preserves validation, safe path handling, and backup sequencing. | Split in the later rewrite with a security review. |
-| PY-DEF-2 | `tests/test_library_private_group.py` · `test_library_behind_group_writable_ancestors` | PLR0915 on the definition keeps the ordered permission and recovery scenario together. | Review test structure when revising library storage. |
-| PY-DEF-4 | `library/storage.py` · `LibraryStorage.__init__` | `Library()` still loads or recovers the index before it returns. | Keep this contract for existing callers. |
-| PY-ERR-7 | `core/fsutil.py` · `atomic_write_bytes` | A post-commit directory-close error still propagates. | Treat it like the existing post-commit sync warning in a later change. |
+| PY-DEF-2 | `tests/test_editing_ui.py` · `test_place_all_tools_and_edit_text` | PLR0915 keeps the ordered tool placement and text editing scenario together. | Review when revising the editing workflow. |
+| PY-DEF-2 | `tests/test_open_document_cutout.py` · `test_cut_from_open_encrypted_document` | PLR0915 keeps the ordered encrypted-document cutout scenario together. | Review when revising the cutout workflow. |
+| PY-DEF-2 | `tests/test_scan_ui.py` · `test_manage_scan_drag_preview_and_repeat` | PLR0915 keeps the ordered scan, preview, and repeat scenario together. | Review when revising the scan workflow. |
+| PY-DEF-4 | `library/storage.py` · `LibraryStorage.__init__` | `Library()` opens the SQLite library and performs any required migration or recovery before returning. | Keep this contract for existing callers. |
+
+A user action that changes the save destination in the brief interval between verification and
+replacement remains a residual risk. Process termination after replacement can leave a saved file
+without a confirmation. Whiteout is a visual cover.
 
 ## Rule count
 

@@ -35,7 +35,9 @@ class FormActions:
             window.pages.addAction(action)
             self.menu.addAction(action)
         toggle = window._action(
-            "form.highlight", self.toggle, checked=window.settings.form_highlight
+            "form.highlight",
+            lambda checked: self.toggle(enabled=checked),
+            checked=window.settings.form_highlight,
         )
         window.view_menu.addAction(toggle)
         window.toolbar.insertAction(window.file_slot, toggle)
@@ -49,7 +51,7 @@ class FormActions:
         """Return the controller installed in the page view."""
         return cast(FormInteraction, self.window.pages.forms)
 
-    def toggle(self, enabled: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Qt delivers the checked state positionally.
+    def toggle(self, *, enabled: bool) -> None:
         """Store the highlight preference and update existing items."""
         self.window.settings.form_highlight = enabled
         self.forms.restyle()

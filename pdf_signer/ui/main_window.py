@@ -5,13 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
-from PySide6.QtGui import (
-    QAction,
-    QCloseEvent,
-    QDragEnterEvent,
-    QDropEvent,
-    QUndoStack,
-)
+from PySide6.QtGui import QAction, QCloseEvent, QDragEnterEvent, QDropEvent, QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
     QLabel,
@@ -75,7 +69,7 @@ class MainWindow(QMainWindow):
         self.resize(settings.window["w"], settings.window["h"])
         self.pages = PageView()
         self.pages.mode = settings.zoom_mode
-        self.pages.set_dark(settings.dark_pages)
+        self.pages.set_dark(dark=settings.dark_pages)
         self.search_bar = SearchBar(self.pages, self.search)
         container = QWidget()
         layout = QVBoxLayout(container)
@@ -229,16 +223,16 @@ class MainWindow(QMainWindow):
         """Search the current document, if one is open."""
         return self.document.search(query) if self.document else []
 
-    def toggle_dark_pages(self, enabled: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Preserve the existing positional callback signature.
+    def toggle_dark_pages(self, *, enabled: bool) -> None:
         """Apply the dark page setting and save it."""
         self.settings.dark_pages = enabled
-        self.pages.set_dark(enabled)
+        self.pages.set_dark(dark=enabled)
         self.save_settings()
 
     def _thumbnail_divider_moved(self) -> None:
         remember_thumbnail_width(self)
 
-    def toggle_thumbnails(self, enabled: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Qt delivers the checked state positionally.
+    def toggle_thumbnails(self, *, enabled: bool) -> None:
         """Show or hide the thumbnail pane and save its state."""
         toggle_thumbnails(self, enabled=enabled)
 
@@ -259,10 +253,10 @@ class MainWindow(QMainWindow):
         apply_theme(cast(QApplication, QApplication.instance()), self.settings.theme)
         self.toolbar_style.apply()
         self.actions["dark_pages"].setChecked(self.settings.dark_pages)
-        self.pages.set_dark(self.settings.dark_pages)
+        self.pages.set_dark(dark=self.settings.dark_pages)
         self.save_settings()
 
-    def save_settings(self) -> None:
+    def save_settings(self, *, raise_on_error: bool = False) -> None:
         """Persist the current settings and window size."""
         self.settings.zoom_mode = self.pages.mode
         if not self.isMaximized():
@@ -270,6 +264,8 @@ class MainWindow(QMainWindow):
         try:
             self.settings.save()
         except OSError, ValueError:
+            if raise_on_error:
+                raise
             log.warning("Could not save settings")
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.

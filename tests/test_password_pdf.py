@@ -72,7 +72,7 @@ def test_bad_then_correct_password_and_save_as(
     replies = iter(["mistyped", PASSWORD])
     flags = []
 
-    def ask(_parent: QWidget, wrong: bool) -> str:  # noqa: FBT001  # PY-DEF-3: Match the patched password prompt callback.
+    def ask(_parent: QWidget, *, wrong: bool) -> str:
         flags.append(wrong)
         return next(replies)
 
@@ -106,7 +106,7 @@ def test_password_cancel_keeps_previous_document(
     assert window.open_pdf(pdf_factory())
     previous = window.document
     replies = iter(answers)
-    monkeypatch.setattr(password_dialog, "ask_password", lambda *_: next(replies))
+    monkeypatch.setattr(password_dialog, "ask_password", lambda *_, **__: next(replies))
     assert not window.open_pdf(encrypted_pdf(tmp_path / "private.pdf", PASSWORD))
     assert window.document is previous
 

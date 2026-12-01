@@ -8,7 +8,7 @@ from pdf_signer.core.document import PdfDocument, PdfPasswordError
 from pdf_signer.i18n import tr
 
 
-def ask_password(parent: QWidget, wrong: bool) -> str | None:  # noqa: FBT001  # PY-DEF-3: Preserve the existing password prompt interface.
+def ask_password(parent: QWidget, *, wrong: bool) -> str | None:
     """Return the entered password or None if the user cancels."""
     label = tr("password.wrong") if wrong else tr("password.prompt")
     password, accepted = QInputDialog.getText(
@@ -24,6 +24,6 @@ def open_with_password(parent: QWidget, path: Path) -> PdfDocument | None:
         try:
             return PdfDocument.open(path, password)
         except PdfPasswordError as error:
-            password = ask_password(parent, error.wrong)
+            password = ask_password(parent, wrong=error.wrong)
             if password is None:
                 return None

@@ -92,9 +92,9 @@ class OverlayGraphic(QGraphicsItem):
         self.setZValue(20 if item.kind is Kind.WHITEOUT else 20.5)
         for handle, corner in zip(self.handles, corners(self.box), strict=False):
             handle.setPos(self.mapToParent(corner))
-        self.set_selected(self.selected)
+        self.set_selected(selected=self.selected)
 
-    def set_selected(self, selected: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Preserve the existing positional callback signature.
+    def set_selected(self, *, selected: bool) -> None:
         """Update selection state and handle visibility."""
         self.selected = selected
         for handle in self.handles:

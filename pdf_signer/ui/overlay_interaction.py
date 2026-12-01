@@ -95,13 +95,13 @@ class OverlayInteraction(QObject):
         """Return the selected overlay graphics."""
         return [graphic for graphic in self.graphics.values() if graphic.selected]
 
-    def select(self, graphic: OverlayGraphic | None, extend: bool = False) -> None:  # noqa: FBT001, FBT002  # PY-DEF-3: Preserve the existing positional callback signature.
+    def select(self, graphic: OverlayGraphic | None, *, extend: bool = False) -> None:
         """Select or toggle a graphic and refresh its controls."""
         if not extend:
             for selected in self.selected():
-                selected.set_selected(False)
+                selected.set_selected(selected=False)
         if graphic:
-            graphic.set_selected(not graphic.selected)
+            graphic.set_selected(selected=not graphic.selected)
         self.tools.sync_selection()
 
     def _graphic_at(self, event: QMouseEvent) -> OverlayGraphic | None:
@@ -147,7 +147,7 @@ class OverlayInteraction(QObject):
             return False
         extend = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
         if extend or not graphic.selected:
-            self.select(graphic, extend)
+            self.select(graphic, extend=extend)
         if graphic.selected:
             cursor = event.position()
             corner = next(
@@ -272,11 +272,11 @@ class OverlayInteraction(QObject):
     def edit_text(self, graphic: OverlayGraphic) -> None:
         """Open a graphics text editor on the supplied overlay."""
         graphic.editing = True
-        graphic.set_selected(True)
+        graphic.set_selected(selected=True)
         self.editor = TextEditor(graphic, self.finish_text)
         self.editor.setFocus()
 
-    def finish_text(self, commit: bool) -> bool:  # noqa: FBT001  # PY-DEF-3: Preserve the existing completion callback signature.
+    def finish_text(self, *, commit: bool) -> bool:
         """Commit or cancel the active overlay edit."""
         return finish_overlay_text(self, commit=commit)
 

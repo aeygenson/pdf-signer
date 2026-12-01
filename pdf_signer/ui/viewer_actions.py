@@ -23,14 +23,16 @@ def register_viewer_actions(window: MainWindow) -> None:
     window._action("fit_page", lambda: window.pages.fit("fit_page"))
     window._action(
         "thumbnails",
-        window.toggle_thumbnails,
+        lambda checked: window.toggle_thumbnails(enabled=checked),
         ("F4",),
         checked=window.settings.thumbnails_visible,
     )
     window._action("larger_thumbnails", lambda: window.resize_thumbnails(20))
     window._action("smaller_thumbnails", lambda: window.resize_thumbnails(-20))
     window._action(
-        "dark_pages", window.toggle_dark_pages, checked=window.settings.dark_pages
+        "dark_pages",
+        lambda checked: window.toggle_dark_pages(enabled=checked),
+        checked=window.settings.dark_pages,
     )
     window._action("find", window.search_bar.activate, ("Ctrl+F",))
     window._action("find_next", lambda: window.search_bar.move(1), ("F3",))
