@@ -130,6 +130,19 @@ def test_invalid_bundle_header_is_atomic(
         ("label", []),
         ("created", "\ud800"),
     ],
+    ids=[
+        "unknown-person",
+        "person-type",
+        "path-as-png",
+        "invalid-base64",
+        "non-png",
+        "png-type",
+        "oversized-base64",
+        "unknown-kind",
+        "unknown-source",
+        "label-type",
+        "invalid-created",
+    ],
 )
 def test_invalid_item_rejects_whole_bundle(
     bundle: dict[str, object], key: str, value: object
@@ -157,7 +170,11 @@ def test_local_refs_and_duplicate_content(
     assert not (tmp_path.parent / "x").exists()
 
 
-@pytest.mark.parametrize("header", [b"{", b"\xff", b"[" * 3000 + b"]" * 3000])
+@pytest.mark.parametrize(
+    "header",
+    [b"{", b"\xff", b"[" * 3000 + b"]" * 3000],
+    ids=["incomplete", "invalid-utf8", "deeply-nested"],
+)
 def test_invalid_json(header: bytes) -> None:
     with pytest.raises(LibraryError, match="import_invalid"):
         transfer.parse_bundle(header)

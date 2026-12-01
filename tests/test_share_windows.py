@@ -156,7 +156,9 @@ def test_telegram_ignores_unquoted_command_and_uses_appdata(desktop: Desktop) ->
 
 
 @pytest.mark.parametrize(
-    "filename", ["-Договор №1 ' \" $(calc) ` ; & %PATH%.pdf", "a" * 290 + ".pdf"]
+    "filename",
+    ["-Договор №1 ' \" $(calc) ` ; & %PATH%.pdf", "a" * 290 + ".pdf"],
+    ids=["shell-metacharacters", "long-filename"],
 )
 def test_windows_launch_argv_keeps_the_path_in_one_element(
     desktop: Desktop, filename: str

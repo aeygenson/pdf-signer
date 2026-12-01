@@ -83,7 +83,9 @@ def test_png_dimensions_checked_when_a_blob_is_read(tmp_path: Path, png: bytes) 
         library.png_bytes(item.id)
 
 
-@pytest.mark.parametrize("broken", ["garbage", "truncated", "other-app", "version"])
+@pytest.mark.parametrize(
+    "broken", ["garbage", "truncated", "other-app", "version", "schema"]
+)
 def test_corrupt_database_preserved(tmp_path: Path, broken: str) -> None:
     Library(tmp_path)
     path = tmp_path / "library.sqlite3"
@@ -95,6 +97,8 @@ def test_corrupt_database_preserved(tmp_path: Path, broken: str) -> None:
         with closing(sqlite3.connect(path)) as connection:
             if broken == "version":
                 connection.execute("PRAGMA user_version=2")
+            elif broken == "schema":
+                connection.execute("ALTER TABLE meta DROP COLUMN value")
             else:
                 connection.execute("PRAGMA application_id=123")
     saved = path.read_bytes()
@@ -107,6 +111,37 @@ def test_corrupt_database_preserved(tmp_path: Path, broken: str) -> None:
     with pytest.raises(LibraryError, match=r"library\.save_failed"):
         library.add_person("Still blocked")
     assert path.read_bytes() == saved
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, 1.5, 1, b"1", "invalid", "0", "1"],
+    ids=["null", "real", "int", "blob", "text", "zero", "incompatible-schema"],
+)
+def test_malformed_revision_is_corrupt(tmp_path: Path, value: object) -> None:
+    Library(tmp_path)
+    path = tmp_path / "library.sqlite3"
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("DROP TABLE meta")
+        connection.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value)")
+        connection.execute("INSERT INTO meta VALUES ('revision', ?)", (value,))
+        assert connection.execute("PRAGMA quick_check").fetchone() == ("ok",)
+    before = path.read_bytes()
+    library = Library(tmp_path)
+    assert library.open_error == "library.open_corrupt"
+    assert library.read_only
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("value", [1.5, b"1", "0"], ids=["real", "blob", "zero"])
+def test_invalid_revision_in_current_schema(tmp_path: Path, value: object) -> None:
+    Library(tmp_path)
+    path = tmp_path / "library.sqlite3"
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE meta SET value=? WHERE key='revision'", (value,))
+    before = path.read_bytes()
+    assert Library(tmp_path).open_error == "library.open_corrupt"
+    assert path.read_bytes() == before
 
 
 def test_dropped_rows_are_preserved(tmp_path: Path, png: bytes) -> None:

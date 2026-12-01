@@ -1,22 +1,24 @@
-"""Protect a staged Windows export before it contains signature data."""
+"""Create a Windows export stage with its final access permissions."""
 
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import BinaryIO
+from secrets import token_hex
+from typing import BinaryIO, cast
 
 
-def prepare_export_permissions(path: Path) -> None:
-    """Apply a private DACL, allowing the warning-only policy on FAT volumes."""
+def create_export_stage(directory: Path) -> tuple[Path, BinaryIO]:
+    """Create a unique stage with a protected DACL, except on known FAT volumes."""
     if sys.platform != "win32":
-        return
+        raise OSError("Windows export staging unavailable")
+    path = directory / f".pdf-signer-{token_hex(16)}.tmp"
     try:
-        _apply_private_acl(path)
+        sid = None if _is_fat_without_acls(directory) else _current_user_sid()
+        return path, _create_stage(path, sid)
     except (OSError, subprocess.SubprocessError) as error:
-        if not _is_fat_without_acls(path):
-            raise PermissionError("Could not secure the library export") from error
+        raise PermissionError("Could not secure the library export") from error
 
 
 def _system_directory() -> Path:
@@ -32,7 +34,7 @@ def _system_directory() -> Path:
     return Path(directory.value)
 
 
-def _apply_private_acl(path: Path) -> None:
+def _current_user_sid() -> str:
     system = _system_directory()
     identity = subprocess.run(  # noqa: S603  # PY-SEC-2: Fixed OS tool with separate arguments.
         [system / "whoami.exe", "/user", "/fo", "csv", "/nh"],
@@ -43,18 +45,7 @@ def _apply_private_acl(path: Path) -> None:
     sid = re.search(rb',"(S-1-[0-9]+(?:-[0-9]+)+)"\s*$', identity)
     if sid is None:
         raise PermissionError("Could not identify the export owner")
-    subprocess.run(  # noqa: S603  # PY-SEC-2: Fixed OS tool with separate arguments.
-        [
-            system / "icacls.exe",
-            str(path),
-            "/inheritance:r",
-            "/grant:r",
-            f"*{sid[1].decode('ascii')}:F",
-        ],
-        capture_output=True,
-        check=True,
-        timeout=5,
-    )
+    return sid[1].decode("ascii")
 
 
 def _is_fat_without_acls(path: Path) -> bool:
@@ -88,22 +79,71 @@ def _is_fat_without_acls(path: Path) -> bool:
     )
 
 
-def open_exclusive_export(path: Path) -> BinaryIO:
-    """Reject any pre-existing reader of the empty file before writing bytes."""
+def _create_stage(path: Path, sid: str | None) -> BinaryIO:
     if sys.platform != "win32":
-        raise OSError("Windows exclusive file open unavailable")
+        raise OSError("Windows export staging unavailable")
     import ctypes  # noqa: PLC0415  # PY-IMP-5: Only Windows exposes this ctypes API.
     import msvcrt  # noqa: PLC0415  # PY-IMP-5: Only Windows provides CRT handle conversion.
 
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    create = kernel.CreateFileW
-    create.restype = ctypes.c_void_p
-    handle = create(ctypes.c_wchar_p(str(path)), 0x40000000, 0, None, 3, 0x80, None)
-    if not handle or handle == ctypes.c_void_p(-1).value:
-        raise ctypes.WinError(ctypes.get_last_error())
+    handle = _create_handle(path, sid)
     try:
         fd = msvcrt.open_osfhandle(handle, os.O_WRONLY | os.O_BINARY)
     except OSError:
         kernel.CloseHandle(ctypes.c_void_p(handle))
+        path.unlink(missing_ok=True)
         raise
-    return os.fdopen(fd, "wb")
+    try:
+        return os.fdopen(fd, "wb")
+    except OSError:
+        os.close(fd)
+        path.unlink(missing_ok=True)
+        raise
+
+
+def _create_handle(path: Path, sid: str | None) -> int:
+    if sys.platform != "win32":
+        raise OSError("Windows export staging unavailable")
+    import ctypes  # noqa: PLC0415  # PY-IMP-5: Only Windows exposes this ctypes API.
+
+    class SecurityAttributes(ctypes.Structure):
+        _fields_ = [
+            ("length", ctypes.c_uint32),
+            ("descriptor", ctypes.c_void_p),
+            ("inheritable_handle", ctypes.c_int),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    descriptor = ctypes.c_void_p()
+    attributes = None
+    if sid is not None:
+        advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+        # The protected DACL grants full access only to the current user SID.
+        if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            ctypes.c_wchar_p(f"O:{sid}D:P(A;;FA;;;{sid})"),
+            1,
+            ctypes.byref(descriptor),
+            None,
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        attributes = SecurityAttributes(
+            ctypes.sizeof(SecurityAttributes), descriptor, 0
+        )
+    try:
+        create = kernel.CreateFileW
+        create.restype = ctypes.c_void_p
+        handle = create(
+            ctypes.c_wchar_p(str(path)),
+            0x40000000,
+            0,
+            ctypes.byref(attributes) if attributes is not None else None,
+            1,  # CREATE_NEW
+            0x80,  # FILE_ATTRIBUTE_NORMAL
+            None,
+        )
+        if not handle or handle == ctypes.c_void_p(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        return cast("int", handle)
+    finally:
+        if descriptor.value is not None:
+            kernel.LocalFree(descriptor)

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from .model import LibraryItem, Person, parse_item, parse_person
-from .schema import APPLICATION_ID, SCHEMA
+from .schema import APPLICATION_ID, SCHEMA, SCHEMA_STATEMENTS
 
 type ImageReader = Callable[[str], bytes | None]
 type NewImages = Mapping[str, bytes] | Callable[[str], bytes]
@@ -42,8 +42,11 @@ class Snapshot:
 
 def _revision(connection: sqlite3.Connection) -> int:
     row = connection.execute("SELECT value FROM meta WHERE key = 'revision'").fetchone()
+    value: object = row[0] if row else None
+    if not isinstance(value, str) or not value.isascii() or not value.isdecimal():
+        raise DbProblem("corrupt")
     try:
-        revision = int(row[0]) if row else 0
+        revision = int(value)
     except ValueError as error:
         raise DbProblem("corrupt") from error
     if revision < 1:
@@ -217,13 +220,12 @@ class LibraryDb:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if app_id == APPLICATION_ID and version > 1:
                 raise DbProblem("version")
-            result = connection.execute("PRAGMA quick_check").fetchall()
-            if (
-                app_id != APPLICATION_ID
-                or version != 1
-                or len(result) != 1
-                or result[0][0] != "ok"
-            ):
+            if app_id != APPLICATION_ID or version != 1:
+                raise DbProblem("corrupt")
+            schema = "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'"
+            if {row[0] for row in connection.execute(schema)} != SCHEMA_STATEMENTS:
+                raise DbProblem("corrupt")
+            if [row[0] for row in connection.execute("PRAGMA quick_check")] != ["ok"]:
                 raise DbProblem("corrupt")
 
     def load(self) -> Snapshot:

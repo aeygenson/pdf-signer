@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import IO, BinaryIO
 
-from .windows_export import open_exclusive_export, prepare_export_permissions
+from .windows_export import create_export_stage
 
 log = logging.getLogger(__name__)
 
@@ -164,23 +164,20 @@ def atomic_write_bytes(
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temporary = None
     try:
-        with NamedTemporaryFile(
-            dir=target.parent, prefix=f".{target.name}.", suffix=".tmp", delete=False
-        ) as stream:
-            temporary = Path(stream.name)
-            if private_export and sys.platform == "win32":
-                info = os.fstat(stream.fileno())
-                prepare_export_permissions(temporary)
-                stream.close()
-                with open_exclusive_export(temporary) as secured:
-                    if not os.path.samestat(info, os.fstat(secured.fileno())):
-                        raise PermissionError("The staged export was replaced")
-                    _write_staged(secured, data, temporary, None)
-                if verify is not None:
-                    verify(temporary)
-            else:
-                if private_export:
-                    prepare_export_permissions(temporary)
+        if private_export and sys.platform == "win32":
+            temporary, secured = create_export_stage(target.parent)
+            with secured:
+                _write_staged(secured, data, temporary, None)
+            if verify is not None:
+                verify(temporary)
+        else:
+            with NamedTemporaryFile(
+                dir=target.parent,
+                prefix=f".{target.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as stream:
+                temporary = Path(stream.name)
                 _write_staged(stream.file, data, temporary, verify)
                 _set_final_mode(stream.file, target, mode)
         fd = None

@@ -55,6 +55,19 @@ _HYPERLINK = (
             True,
         ),
     ],
+    ids=[
+        "external-hyperlink",
+        "external-ole",
+        "external-template",
+        "linked-ole",
+        "include-picture-field",
+        "simple-field",
+        "update-fields",
+        "malformed-xml",
+        "unknown-encoding",
+        "external-doctype",
+        "renamed-part",
+    ],
 )
 def test_word_link_risk_scans_ooxml_parts(
     tmp_path: Path, part: str, xml: str, *, risk: bool

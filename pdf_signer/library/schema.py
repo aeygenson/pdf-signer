@@ -19,3 +19,8 @@ CREATE TABLE item(
   pos INTEGER NOT NULL,
   png BLOB NOT NULL CHECK(length(png) <= 8000000));
 """
+
+# SQLite records the original CREATE statements without the statement separators.
+SCHEMA_STATEMENTS = frozenset(
+    statement.strip() for statement in SCHEMA.split(";") if statement.strip()
+)

@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from pdf_signer.core import fsutil
+from pdf_signer.core import fsutil, windows_export
 from pdf_signer.library.model import LibraryError
 from pdf_signer.library.store import Library
 
 
-def test_export_permission_failure_preserves_target(
+def test_export_stage_failure_preserves_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     library = Library(tmp_path / "library")
@@ -20,12 +20,12 @@ def test_export_permission_failure_preserves_target(
     target.write_bytes(b"previous export")
     examined = []
 
-    def deny(path: Path) -> None:
-        assert path.read_bytes() == b""
+    def deny(_stream: object, _data: bytes, path: Path, _verify: object) -> None:
+        assert path.stat().st_size == 0
         examined.append(path)
         raise PermissionError
 
-    monkeypatch.setattr(fsutil, "prepare_export_permissions", deny)
+    monkeypatch.setattr(fsutil, "_write_staged", deny)
     with pytest.raises(LibraryError, match="save_failed"):
         library.export_to(target)
     assert target.read_bytes() == b"previous export"
@@ -34,19 +34,29 @@ def test_export_permission_failure_preserves_target(
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows DACL integration")
-def test_windows_export_removes_inherited_read_access(tmp_path: Path) -> None:
+def test_windows_export_creates_stage_with_private_permissions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     icacls = shutil.which("icacls")
     assert icacls is not None
     shared = tmp_path / "shared"
     shared.mkdir()
     subprocess.run(  # noqa: S603  # PY-SEC-2: Resolved OS tool and separate arguments.
-        [icacls, str(shared), "/grant", "*S-1-1-0:(OI)(CI)R"],
+        [icacls, str(shared), "/grant", "*S-1-1-0:(OI)(CI)(IO)F"],
         capture_output=True,
         check=True,
         timeout=10,
     )
     target = shared / "export.json"
-    Library(tmp_path / "library").export_to(target)
+    library = Library(tmp_path / "library")
+
+    def reject_inheriting_stage() -> None:
+        pytest.fail("Windows export used an ordinary temporary file")
+
+    monkeypatch.setattr(
+        fsutil, "NamedTemporaryFile", lambda **_kwargs: reject_inheriting_stage()
+    )
+    library.export_to(target)
     acl = subprocess.run(  # noqa: S603  # PY-SEC-2: Resolved OS tool and separate arguments.
         [icacls, str(target)], capture_output=True, check=True, timeout=10
     ).stdout
@@ -54,27 +64,22 @@ def test_windows_export_removes_inherited_read_access(tmp_path: Path) -> None:
     assert b":(F)" in acl
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows volume and icacls policy")
-def test_windows_icacls_failure_refuses_acl_volume(
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows volume and DACL policy")
+def test_windows_private_creation_failure_preserves_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     library = Library(tmp_path / "library")
     target = tmp_path / "export.json"
     target.write_bytes(b"previous export")
-    run = subprocess.run
     failed = []
 
-    def fail_icacls(
-        args: list[str | Path], *, capture_output: bool, check: bool, timeout: int
-    ) -> subprocess.CompletedProcess[bytes]:
-        if Path(args[0]).name == "icacls.exe":
-            stage = Path(args[1])
-            assert stage.read_bytes() == b""
-            failed.append(stage)
-            raise subprocess.CalledProcessError(1, args)
-        return run(args, capture_output=capture_output, check=check, timeout=timeout)
+    def deny_create(stage: Path, sid: str | None) -> int:
+        assert sid is not None
+        assert not stage.exists()
+        failed.append(stage)
+        raise PermissionError
 
-    monkeypatch.setattr(subprocess, "run", fail_icacls)
+    monkeypatch.setattr(windows_export, "_create_handle", deny_create)
     with pytest.raises(LibraryError, match="save_failed"):
         library.export_to(target)
     assert target.read_bytes() == b"previous export"

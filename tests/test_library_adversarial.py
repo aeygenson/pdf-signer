@@ -26,6 +26,7 @@ def _tree(root: Path) -> dict[str, bytes | None]:
 @pytest.mark.parametrize(
     "index",
     [b"{not json", b'{"version": 7, "people": [], "items": []}', b"x" * 2_100_000],
+    ids=["invalid-json", "wrong-version", "oversized"],
 )
 def test_bad_index_adopts_images_and_keeps_index(tmp_path: Path, index: bytes) -> None:
     item = _legacy_fixture(tmp_path, _png(), 1)[0]
