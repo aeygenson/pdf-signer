@@ -1,10 +1,12 @@
 """Coordinate PDF save dialogs, verification, and document reload."""
 
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import pymupdf
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from pdf_signer.core.bake import bake
@@ -17,6 +19,8 @@ if TYPE_CHECKING:
     from .main_window import MainWindow
 
 Button = QMessageBox.StandardButton
+log = logging.getLogger(__name__)
+_POST_SAVE_ERRORS = (OSError, ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase)
 
 
 class SaveActions:
@@ -159,17 +163,54 @@ class SaveActions:
                 raise
             window._open_error(error.key)
             return False
+        return self._after_save(target)
+
+    def _after_save(self, target: Path) -> bool:
+        window = self.window
         try:
             saved = PdfDocument.open(target)
         except PdfOpenError:
-            window._open_error("save.reload_failed")
+            self._saved_warning("save.reload_failed")
             return False
-        window.set_document(saved, index=window.pages.current_page)
-        window.settings.add_recent(cast(Path, saved.path))
-        window.save_settings()
-        window._refresh_recent()
-        window.statusBar().showMessage(tr("save.done"), 5000)
+        except _POST_SAVE_ERRORS as error:
+            self._warn_after_save(error)
+            return False
+        try:
+            window.set_document(saved, index=window.pages.current_page)
+        except _POST_SAVE_ERRORS as error:
+            if window.document is not saved:
+                try:
+                    saved.close()
+                except _POST_SAVE_ERRORS as close_error:
+                    log.warning(
+                        "Post-save document cleanup failed (%s)",
+                        type(close_error).__name__,
+                    )
+            self._warn_after_save(error)
+            return False
+        try:
+            window.settings.add_recent(cast(Path, saved.path))
+            window.save_settings(raise_on_error=True)
+            window._refresh_recent()
+            window.statusBar().showMessage(tr("save.done"), 5000)
+        except _POST_SAVE_ERRORS as error:
+            self._warn_after_save(error)
         return True
+
+    def _warn_after_save(self, error: Exception) -> None:
+        log.warning("Post-save step failed (%s)", type(error).__name__)
+        self._saved_warning("save.after_error")
+
+    def _saved_warning(self, key: str) -> None:
+        box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            tr("save.saved_title"),
+            tr(key),
+            parent=self.window,
+        )
+        box.addButton(tr("close"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        box.deleteLater()
 
     def confirm_discard(self) -> bool:
         """Confirm that unsaved edits may be discarded."""

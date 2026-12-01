@@ -79,6 +79,8 @@ STRINGS = {
     "save.whiteout_fallback": "Convert the original content of these pages to 200 dpi images to apply Whiteout? Your added items stay sharp, but original text on these pages will no longer be searchable.\n\nPages: {pages}",
     "save.reload_failed": "The PDF was saved, but could not be reopened. Your edits are still open.",
     "save.done": "PDF saved.",
+    "save.saved_title": "PDF saved",
+    "save.after_error": "The PDF was saved, but a step after saving failed. The file on disk is complete. Check the open document.",
     "save.unsaved": "Save your changes before continuing?",
     "page.menu": "&Page",
     "page.title": "Page operations",

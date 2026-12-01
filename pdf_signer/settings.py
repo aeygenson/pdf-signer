@@ -14,6 +14,46 @@ THUMBNAIL_MIN = 100
 THUMBNAIL_MAX = 400
 
 
+_CHECKS: dict[str, Callable[[object], bool]] = {
+    "version": lambda v: type(v) is int and v >= 1,
+    "language": lambda v: v in (None, "ru", "en"),
+    "theme": lambda v: v in ("system", "light", "dark"),
+    "toolbar_style": lambda value: value in ("icons", "icons_text", "text"),
+    "dark_pages": lambda v: type(v) is bool,
+    "recent_files": lambda v: (
+        isinstance(v, list)
+        and all(
+            isinstance(p, str) and "\x00" not in p and Path(p).is_absolute() for p in v
+        )
+    ),
+    "date_format": lambda v: isinstance(v, str) and bool(v),
+    "zoom_mode": lambda v: v in ("fit_width", "fit_page", "custom"),
+    "thumbnail_size": lambda v: type(v) is int,
+    "thumbnail_width": lambda v: v is None or (type(v) is int and 0 < v <= 16777215),
+    "thumbnails_visible": lambda v: type(v) is bool,
+    "form_highlight": lambda v: type(v) is bool,
+}
+
+
+def _read_object(path: Path, *, app_path: bool) -> dict[str, object]:
+    if app_path:
+        ensure_private_dir(path.parent, create=False)
+    else:
+        ensure_safe_parent(path, create=False)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise TypeError("Expected an object")
+    return data
+
+
+def _back_up(path: Path) -> None:
+    log.warning("Invalid settings; keeping a backup")
+    try:
+        path.replace(path.with_name(path.name + ".bad"))
+    except OSError:
+        log.warning("Could not back up settings")
+
+
 @dataclass
 class Settings:
     """Store user preferences and preserve settings from newer versions."""
@@ -34,77 +74,57 @@ class Settings:
     toolbar_style: str = "icons"
 
     @classmethod
-    def load(cls, path: Path | None = None) -> Settings:  # noqa: C901  # PY-DEF-2: Preserve settings validation and backup sequencing pending a security-reviewed rewrite.
+    def load(cls, path: Path | None = None) -> Settings:
         """Load existing settings and back up malformed input."""
         app_path = path is None
         path = path or config_dir() / "settings.json"
         settings = cls()
-        checks: dict[str, Callable[[object], bool]] = {
-            "version": lambda v: type(v) is int and v >= 1,
-            "language": lambda v: v in (None, "ru", "en"),
-            "theme": lambda v: v in ("system", "light", "dark"),
-            "toolbar_style": lambda value: value in ("icons", "icons_text", "text"),
-            "dark_pages": lambda v: type(v) is bool,
-            "recent_files": lambda v: (
-                isinstance(v, list)
-                and all(
-                    isinstance(p, str) and "\x00" not in p and Path(p).is_absolute()
-                    for p in v
-                )
-            ),
-            "date_format": lambda v: isinstance(v, str) and bool(v),
-            "zoom_mode": lambda v: v in ("fit_width", "fit_page", "custom"),
-            "thumbnail_size": lambda v: type(v) is int,
-            "thumbnail_width": lambda v: (
-                v is None or (type(v) is int and 0 < v <= 16777215)
-            ),
-            "thumbnails_visible": lambda v: type(v) is bool,
-            "form_highlight": lambda v: type(v) is bool,
-        }
         broken = False
         try:
-            if app_path:
-                ensure_private_dir(path.parent, create=False)
-            else:
-                ensure_safe_parent(path, create=False)
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
-                raise ValueError("Expected an object")  # noqa: TRY004, TRY301  # PY-ERR-8: Malformed JSON shape goes through the existing backup handler.
-            for key, value in data.items():
-                if key == "window":
-                    if not isinstance(value, dict):
-                        broken = True
-                        continue
-                    for dimension, size in value.items():
-                        if dimension not in ("w", "h") or (
-                            type(size) is int and 0 < size <= 16777215
-                        ):
-                            settings.window[dimension] = size
-                        else:
-                            broken = True
-                elif key not in checks:
-                    settings._extra[key] = value
-                elif checks[key](value):
-                    setattr(settings, key, value)
-                else:
-                    broken = True
+            data = _read_object(path, app_path=app_path)
+            broken = settings._apply(data)
         except FileNotFoundError:
             return settings
-        except ValueError, RecursionError:
+        except ValueError, TypeError, RecursionError:
             broken = True
         except OSError:
             log.warning("Could not read settings")
         if broken:
-            log.warning("Invalid settings; keeping a backup")
-            try:
-                path.replace(path.with_name(path.name + ".bad"))
-            except OSError:
-                log.warning("Could not back up settings")
-        settings.recent_files = list(dict.fromkeys(settings.recent_files))[:10]
-        settings.thumbnail_size = max(
-            THUMBNAIL_MIN, min(THUMBNAIL_MAX, settings.thumbnail_size)
-        )
+            _back_up(path)
+        settings._normalize()
         return settings
+
+    def _apply(self, data: dict[str, object]) -> bool:
+        broken = False
+        for key, value in data.items():
+            if key == "window":
+                broken |= self._apply_window(value)
+            elif key not in _CHECKS:
+                self._extra[key] = value
+            elif _CHECKS[key](value):
+                setattr(self, key, value)
+            else:
+                broken = True
+        return broken
+
+    def _apply_window(self, value: object) -> bool:
+        if not isinstance(value, dict):
+            return True
+        broken = False
+        for dimension, size in value.items():
+            if dimension not in ("w", "h") or (
+                type(size) is int and 0 < size <= 16777215
+            ):
+                self.window[dimension] = size
+            else:
+                broken = True
+        return broken
+
+    def _normalize(self) -> None:
+        self.recent_files = list(dict.fromkeys(self.recent_files))[:10]
+        self.thumbnail_size = max(
+            THUMBNAIL_MIN, min(THUMBNAIL_MAX, self.thumbnail_size)
+        )
 
     def add_recent(self, path: Path) -> None:
         """Add a file to the front of the bounded recent files list."""

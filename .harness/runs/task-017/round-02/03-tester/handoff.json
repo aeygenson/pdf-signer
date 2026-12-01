@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 2,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Suite (926 passed) and gate green; native-error post-save tests fail when the fix is reverted.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_save_native_error_ui.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

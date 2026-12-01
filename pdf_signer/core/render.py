@@ -9,7 +9,8 @@ from .geometry import Rect
 def render_page(
     page: pymupdf.Page,
     scale: float,
-    dark: bool,  # noqa: FBT001  # PY-DEF-3: Preserve the positional public flag.
+    *,
+    dark: bool,
     clip: Rect | None = None,
 ) -> QImage:
     """Rasterize a page at pixels per point, optionally clipping in page space."""

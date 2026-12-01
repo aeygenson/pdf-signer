@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Code matches the task 17 design; remaining suppressions are the Qt-positional and long-UI-scenario ones, all with reasons.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-017.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

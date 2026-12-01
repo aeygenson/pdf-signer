@@ -163,6 +163,7 @@ def atomic_write_bytes(
     """Stage and optionally verify bytes before replacing the target."""
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temporary = None
+    committed = False
     try:
         if private_export and sys.platform == "win32":
             temporary, secured = create_export_stage(target.parent)
@@ -185,6 +186,7 @@ def atomic_write_bytes(
             fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
             os.replace(temporary, target)  # noqa: PTH105  # PY-STYLE-8: Keep the existing replacement call at the commit boundary.
+            committed = True
             if fd is not None:
                 try:
                     os.fsync(fd)
@@ -195,10 +197,29 @@ def atomic_write_bytes(
                     )
         finally:
             if fd is not None:
-                os.close(fd)
+                _close_directory(fd, committed=committed)
     finally:
         if temporary is not None:
-            temporary.unlink(missing_ok=True)
+            _remove_staging_file(temporary, committed=committed)
+
+
+def _close_directory(fd: int, *, committed: bool) -> None:
+    try:
+        os.close(fd)
+    except OSError:
+        if committed:
+            log.warning("Could not close the directory after atomic replacement")
+        else:
+            log.warning("Could not close the directory after a failed replacement")
+
+
+def _remove_staging_file(temporary: Path, *, committed: bool) -> None:
+    try:
+        temporary.unlink(missing_ok=True)
+    except OSError:
+        if not committed:
+            raise
+        log.warning("Could not clean up the staging file after atomic replacement")
 
 
 def _write_staged(

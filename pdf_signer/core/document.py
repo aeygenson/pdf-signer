@@ -215,8 +215,8 @@ class PdfDocument:
         self,
         index: int,
         scale: float,
-        dark: bool = False,  # noqa: FBT001, FBT002  # PY-DEF-3: Preserve the positional public flag.
         *,
+        dark: bool = False,
         clip: Rect | None = None,
     ) -> QImage:
         """Render a displayed page at the given pixels per PDF point."""

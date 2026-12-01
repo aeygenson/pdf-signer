@@ -43,7 +43,7 @@ class Tools:
         for kind in TOOL_KINDS:
             action = window._action(
                 f"tool.{kind}",
-                lambda checked, k=kind: self.activate(k, checked),
+                lambda checked, k=kind: self.activate(k, checked=checked),
                 checked=False,
             )
             self.group.addAction(action)
@@ -56,7 +56,7 @@ class Tools:
             lambda _: self.apply_style("color", self.color.currentData())
         )
 
-    def activate(self, kind: Kind, checked: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Preserve the existing positional callback signature.
+    def activate(self, kind: Kind, *, checked: bool) -> None:
         """Activate or clear the indicated overlay tool."""
         self.clear_signature()
         if checked and not self.window.editing.finish_edits():

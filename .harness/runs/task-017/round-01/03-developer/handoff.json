@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 1,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "The rewrites pass local Linux checks, with frozen-app verification pending a PyInstaller environment and a decision on Linux Package coverage.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/render.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/form_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/main_window.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_interaction.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_items.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_text.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/page_view.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/password_dialog.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/scan_preview.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/text_editor.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/tools.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/viewer_actions.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_library_private_group.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_password_pdf.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_viewer.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake_audit.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/whiteout_coverage.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_bake_characterization.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_fsutil_post_commit.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_save_after_commit_ui.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_settings_characterization.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_whiteout_stream_characterization.py",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pyproject.toml:20",
+      "description": "The pinned PyInstaller module is unavailable in the local venv, as shown by python -m PyInstaller --version. The frozen Linux smoke needs an environment with the pinned build tools."
+    },
+    {
+      "severity": "medium",
+      "location": ".github/workflows/package.yml:29",
+      "description": "The Package matrix has only Windows and macOS ARM. The Linux Package acceptance check needs an agreed local equivalent or a separately approved workflow change."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The developer can run the Linux frozen-app launch check once the pinned build tool is available and the verification path is agreed."
+  }
+}

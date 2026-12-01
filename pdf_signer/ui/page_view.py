@@ -286,7 +286,7 @@ class PageView(QGraphicsView):
         else:
             super().wheelEvent(event)
 
-    def set_dark(self, dark: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Preserve the existing positional callback signature.
+    def set_dark(self, *, dark: bool) -> None:
         """Toggle dark page rendering and clear cached page pixels."""
         if dark != self.dark:
             self.dark = dark

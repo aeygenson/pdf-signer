@@ -56,13 +56,14 @@ def test_long_strip_and_search(
         self: PdfDocument,
         index: int,
         scale: float,
-        dark: bool = False,  # noqa: FBT001, FBT002  # PY-DEF-3: Match PdfDocument.render so the test can instrument the existing entry point.
+        *,
+        dark: bool = False,
         **options: Rect | None,
     ) -> QImage:
         # The strip supplies a clip argument even when it renders a full page.
         if self.path == path and "clip" in options:
             calls.append((index, scale))
-        return render(self, index, scale, dark, **options)
+        return render(self, index, scale, dark=dark, **options)
 
     monkeypatch.setattr(PdfDocument, "render", tracked)
     window = MainWindow(Settings(language="en"))

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 1,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Wrote the task 17 design: tests-first splits of bake, verify_stream_text and Settings.load, post-commit warning, keyword-only flags, table update.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-017.md",
+      "action": "created"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

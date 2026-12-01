@@ -1,0 +1,1 @@
+Approved by the orchestrator on the user's standing instruction. Tester: also check that the reload warning keeps the open edits, and that a failed replacement keeps the original file and shows save.failed.

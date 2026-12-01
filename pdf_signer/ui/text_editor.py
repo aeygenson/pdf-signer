@@ -1,6 +1,6 @@
 """Edit a text overlay within the PDF graphics scene."""
 
-from collections.abc import Callable
+from typing import Protocol
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QKeyEvent
@@ -11,10 +11,18 @@ from pdf_signer.core.overlay import COLORS
 from .overlay_items import OverlayGraphic
 
 
+class FinishText(Protocol):
+    """Complete a text draft and report whether it finished."""
+
+    def __call__(self, *, commit: bool) -> bool:
+        """Commit or cancel the pending draft."""
+        ...
+
+
 class TextEditor(QGraphicsTextItem):
     """Handle text editing keys for an overlay draft."""
 
-    def __init__(self, graphic: OverlayGraphic, finish: Callable[[bool], bool]) -> None:
+    def __init__(self, graphic: OverlayGraphic, finish: FinishText) -> None:
         """Set up the graphics text editor for the supplied draft."""
         super().__init__(graphic.item.text, graphic)
         self.finish = finish
@@ -32,12 +40,12 @@ class TextEditor(QGraphicsTextItem):
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
         """Commit or cancel the edit for the corresponding key."""
         if event.key() == Qt.Key.Key_Escape:
-            self.finish(False)  # noqa: FBT003  # PY-DEF-3: The existing completion callback takes a positional flag.
+            self.finish(commit=False)
         elif (
             event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
             and event.modifiers() & Qt.KeyboardModifier.ControlModifier
         ):
-            self.finish(True)  # noqa: FBT003  # PY-DEF-3: The existing completion callback takes a positional flag.
+            self.finish(commit=True)
         else:
             super().keyPressEvent(event)
             return

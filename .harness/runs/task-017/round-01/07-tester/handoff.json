@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 1,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Suite and gate green (924 passed); added a failed-replacement UI test; post-commit mutations are caught.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_save_failed_replace_ui.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_save_after_commit_ui.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

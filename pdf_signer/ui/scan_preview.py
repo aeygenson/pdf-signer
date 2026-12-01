@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QWidget
 class ScanPreview(QWidget):
     """Paint a scaled preview of the current scan cutout."""
 
-    def __init__(self, checkerboard: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Preserve the existing preview constructor.
+    def __init__(self, *, checkerboard: bool) -> None:
         """Initialize the preview with the requested background."""
         super().__init__()
         self.checkerboard = checkerboard

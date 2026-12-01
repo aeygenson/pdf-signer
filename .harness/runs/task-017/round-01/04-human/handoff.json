@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Orchestrator answer on the user's standing instruction: no workflow change and no local PyInstaller needed. Linux has no installer by design (install.sh); the frozen-app check is the Package workflow on windows and macos-arm, which the orchestrator runs by pushing the branch, together with CI on linux, windows and macos-arm. The wheel smoke on Linux is enough locally. Continue the normal review.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

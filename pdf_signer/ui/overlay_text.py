@@ -33,7 +33,7 @@ def finish_overlay_text(interaction: OverlayInteraction, *, commit: bool) -> boo
     interaction.view.scene().removeItem(editor)
     editor.deleteLater()
     graphic.editing = False
-    graphic.set_selected(True)
+    graphic.set_selected(selected=True)
     if graphic is interaction.draft:
         interaction.draft = None
         graphic.dispose()
