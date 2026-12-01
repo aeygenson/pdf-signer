@@ -33,6 +33,10 @@ read-back complement the live checks in other viewers.
 
 ## Live checklist
 
+Use only a build from the project's canonical repository at a commit a maintainer reviewed, as
+described in [install.md](install.md). Do not apply the SmartScreen or Gatekeeper steps below to
+a download from any other source.
+
 ### Windows
 
 - Start the unsigned installer and the app through **More info → Run anyway** if SmartScreen prompts. Setup completes and Start shows PDF Signer.
