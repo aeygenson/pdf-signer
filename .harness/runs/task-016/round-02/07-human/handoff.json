@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 2,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Round 3, three fixes in ONE round (orchestrator decision on the user's standing instruction; all are fixes, no product trade-off, no new dependency).",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

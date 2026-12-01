@@ -1,7 +1,6 @@
 """Manage people, stored signatures, and their shortcuts."""
 
 from collections.abc import Callable
-from typing import cast
 
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
@@ -10,7 +9,6 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
-    QLayoutItem,
     QListWidget,
     QListWidgetItem,
     QMessageBox,
@@ -24,6 +22,7 @@ from pdf_signer.library.model import HOTKEYS, INITIALS, KINDS, LibraryError
 from pdf_signer.library.store import Library
 
 from .library_people import LibraryPeople, confirm_delete, request_name
+from .library_transfer import LibraryTransfer
 from .scan_dialog import ScanDialog
 from .signature_paint import THUMB_ROLE, ThumbCache, ThumbnailDelegate
 from .typed_dialog import TypedDialog
@@ -44,6 +43,7 @@ class LibraryDialog(QDialog):
         """Build the person and item views and connect their actions."""
         super().__init__(parent)
         self.library = library
+        library.reload()
         self._cut_from_document = cut_from_document
         self.thumbs = ThumbCache(library)
         self.people = QListWidget()
@@ -78,10 +78,9 @@ class LibraryDialog(QDialog):
                 ("typed.open", self.create_typed), ("scan.title", self.create_scan)
             )
         )
-        cutout = self._row(("scan.from_document", self.create_document_cutout))
-        button = cast(QPushButton, cast(QLayoutItem, cutout.itemAt(0)).widget())
-        button.setEnabled(cut_from_document is not None)
-        items_layout.addLayout(cutout)
+        items_layout.addLayout(
+            self._row(("scan.from_document", self.create_document_cutout))
+        )
         items_layout.addLayout(
             self._row(
                 ("library.rename", self.rename_item),
@@ -97,13 +96,17 @@ class LibraryDialog(QDialog):
         columns = QHBoxLayout()
         columns.addLayout(people_layout, 1)
         columns.addLayout(items_layout, 2)
-        if self.library.open_error:
-            for button, _ in self._labels:
-                button.setEnabled(False)
+        transfer = LibraryTransfer(self, library)
         layout = QVBoxLayout(self)
         layout.addLayout(columns)
         layout.addWidget(self.hint)
-        layout.addLayout(self._row(("library.close", self.reject)))
+        layout.addLayout(
+            self._row(
+                ("library.export", transfer.export_),
+                ("library.import", transfer.import_),
+                ("library.close", self.reject),
+            )
+        )
         self.resize(750, 460)
         self.people.currentRowChanged.connect(self.refresh_items)
         self.items.currentRowChanged.connect(self.refresh_controls)
@@ -137,7 +140,6 @@ class LibraryDialog(QDialog):
         for label, key in (
             (self.owner_label, "library.move_to"),
             (self.hotkey_label, "library.hotkey"),
-            (self.hint, self.library.open_error or "library.hotkey_hint"),
             (self.people_label, "library.people"),
             (self.items_label, "library.items"),
         ):
@@ -205,8 +207,16 @@ class LibraryDialog(QDialog):
         self.hotkey.clear()
         self.hotkey.addItem(tr("library.no_hotkey"), None)
         self.hotkey.addItems(HOTKEYS)
-        self.owner.setEnabled(item is not None)
-        self.hotkey.setEnabled(item is not None)
+        writable = not self.library.read_only and self.library.open_error is None
+        for button, key in self._labels:
+            enabled = writable and (
+                key != "scan.from_document" or self._cut_from_document is not None
+            )
+            button.setEnabled(enabled or key == "library.close")
+        key = self.library.open_error or self.library.notice or "library.hotkey_hint"
+        self.hint.setText(tr(key, **self.library.notice_args))
+        self.owner.setEnabled(writable and item is not None)
+        self.hotkey.setEnabled(writable and item is not None)
         if item:
             self.owner.setCurrentIndex(self.owner.findData(item.person))
             self.hotkey.setCurrentIndex(

@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 3,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The round 3 export alias fix passed Linux verification, with a recoverable sidecar-name issue remaining.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-016.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/directory_lock.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/platform.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/db.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/legacy.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/migrate.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/model.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/schema.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer_io.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/paths.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/library_dialog.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/library_transfer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/signature_menu.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_export_permissions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_storage_security.py",
+      "action": "read"
+    },
+    {
+      "path": "uninstall.sh",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-016/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-016/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/library/storage.py:155",
+      "description": "New in task 16 (PY-ERR-7). On case-insensitive APFS, the user can choose an upper-case spelling of an absent library.sqlite3-wal as the export destination within the library directory. The lexical check misses the spelling and samefile has no existing sidecar to compare. After export, the next reload detects a WAL at line 143 and shows library.open_corrupt. Linux verification modeled the case-insensitive lookup by renaming the accepted export to the reserved spelling. Removing the export restores access and leaves the database bytes intact. Reject aliases of reserved sidecar names even when the sidecar is absent."
+    },
+    {
+      "severity": "low",
+      "location": "docs/design/task-016.md:169",
+      "description": "The task 16 export design still describes applying an ACL via icacls after creating the Windows staging file. Document the protected owner-only DACL passed to the initial CreateFileW call in windows_export.py:122–140 and the FAT exception."
+    }
+  ]
+}

@@ -151,7 +151,7 @@ class SignatureMenu:
         window.toolbar.insertWidget(window.tool_slot, self.button)
         window.edit_menu.addAction(window._action("library.manage", self.manage))
         self.menu.aboutToShow.connect(self.rebuild)
-        library.changed.connect(self.rebuild)
+        library.changed.connect(self.retranslate)
 
     def manage(self) -> None:
         """Open the signature library manager."""
@@ -175,8 +175,9 @@ class SignatureMenu:
         self.button.setText(tr("tool.signature"))
         error = self.library.open_error
         self.button.setEnabled(self.window.document is not None or error is not None)
-        self.status.setText(tr(error) if error else "")
-        self.status.setVisible(error is not None)
+        message = error or self.library.notice
+        self.status.setText(tr(message, **self.library.notice_args) if message else "")
+        self.status.setVisible(message is not None)
         self.rebuild()
 
     def rebuild(self) -> None:
@@ -197,7 +198,11 @@ class SignatureMenu:
                     self._add(item)
         self.menu.addSeparator()
         action = self.menu.addAction(tr("scan.from_document"), self.cut_from_menu)
-        action.setEnabled(self.window.document is not None)
+        action.setEnabled(
+            self.window.document is not None
+            and not self.library.read_only
+            and bool(self.library.people())
+        )
         self.menu.addAction(tr("library.manage"), self.manage)
 
     def cut_from_menu(self) -> None:

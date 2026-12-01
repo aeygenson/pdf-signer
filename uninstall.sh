@@ -23,9 +23,9 @@ confirm() {
 
 rm -f -- "$HOME/.local/bin/pdf-signer" "$desktop_dir/pdf-signer.desktop" "$icon_dir/pdf-signer.svg"
 rm -rf -- "$app_dir/venv"
-if [[ -f $app_dir/library.json || -d $app_dir/signatures ]] && confirm "Delete the signature library?"; then
-    rm -f -- "$app_dir/library.json"
-    rm -rf -- "$app_dir/signatures"
+if [[ -e $app_dir/library.sqlite3 || -e $app_dir/library.json || -e $app_dir/library.json.bad || -d $app_dir/signatures || -d $app_dir/legacy-library ]] && confirm "Delete the signature library?"; then
+    rm -f -- "$app_dir/library.sqlite3" "$app_dir/library.sqlite3-journal" "$app_dir/library.json" "$app_dir/library.json.bad"
+    rm -rf -- "$app_dir/signatures" "$app_dir/legacy-library"
 fi
 if [[ -e $config_dir/settings.json || -e $config_dir/settings.json.bad ]] && confirm "Delete settings?"; then
     rm -f -- "$config_dir/settings.json" "$config_dir/settings.json.bad"

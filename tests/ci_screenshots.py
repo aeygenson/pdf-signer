@@ -15,6 +15,10 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu
 
 from pdf_signer.i18n import tr
+from pdf_signer.library.hand_fonts import FONTS
+from pdf_signer.library.model import INITIALS, SIGNATURE
+from pdf_signer.library.render_typed import render_typed
+from pdf_signer.ui.library_dialog import LibraryDialog
 
 if TYPE_CHECKING:
     from pdf_signer.ui.main_window import MainWindow
@@ -121,6 +125,19 @@ def _capture_share_menu(window: MainWindow, path: Path, platform: str) -> None:
     raise ValueError(f"{path.name}: Share menu did not open")
 
 
+def _capture_library(window: MainWindow, path: Path) -> None:
+    dialog = LibraryDialog(window.editing.library, window)
+    try:
+        dialog.show()
+        QTest.qWait(100)
+        if not dialog.grab().save(str(path), "PNG"):
+            raise ValueError(f"{path.name}: Library dialog could not be saved")
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+    validate_png(path, 600)
+
+
 def _capture_theme(
     app: QApplication, window: MainWindow, out: Path, platform: str
 ) -> tuple[int, int, int]:
@@ -158,6 +175,7 @@ def _capture_theme(
     else:
         capture_desktop(platform, desktop)
     validate_png(desktop, 600)
+    _capture_library(window, out / f"library-{theme}.png")
     validate_png(out / f"menu-{theme}.png", 200)
     main = validate_png(out / f"main-{theme}.png", 600)
     toolbar = validate_png(out / f"toolbar-{theme}.png", 200)
@@ -179,6 +197,13 @@ def _capture(app: QApplication, platform: str, out: Path, profile: Path) -> int:
         app, pdf_signer.settings.Settings(language="en", theme="light")
     )
     try:
+        for kind, label in ((SIGNATURE, "Alex Morgan"), (INITIALS, "AM")):
+            png = render_typed(label, FONTS[0], "black")
+            if png is None:
+                raise ValueError("Sample signature could not be rendered")
+            window.editing.library.add_item(
+                "p_me", kind, png, label=label, source="typed"
+            )
         if not window.open_pdf(source):
             raise ValueError("sample PDF could not be opened")
         for _ in range(400):

@@ -40,12 +40,12 @@ def _run_screenshots(output: Path, platform: str) -> subprocess.CompletedProcess
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Native capture is exercised in CI")
-def test_offscreen_captures_all_ten_images(tmp_path: Path) -> None:
+def test_offscreen_captures_all_twelve_images(tmp_path: Path) -> None:
     result = _run_screenshots(tmp_path, "offscreen")
     assert result.returncode == 0, result.stderr
     assert {path.name for path in tmp_path.iterdir()} == {
         f"{part}-{theme}.png"
-        for part in ("main", "toolbar", "menu", "share", "desktop")
+        for part in ("main", "toolbar", "menu", "share", "desktop", "library")
         for theme in ("light", "dark")
     }
 

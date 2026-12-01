@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 2,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Export can replace the active database through a case alias on a case-insensitive filesystem.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-016.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/db.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/migrate.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/store.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/transfer_io.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_db.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_export_permissions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_transfer.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-016/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-016/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/library/storage.py:146",
+      "description": "New in task 16 (PY-ERR-7). The export guard compares path spellings. On case-insensitive APFS, a user-supplied export destination with a different spelling of the active database's filename can resolve to the same file while failing the lexical comparison. Atomic replacement then writes JSON over the active SQLite database. A case alias of the backup directory also bypasses the descendant check. This is a source-based finding, with macOS runtime verification pending. Use filesystem identity for protected files and directory ancestors and add a regression test on a case-insensitive volume asserting rejection and preservation of the original bytes."
+    },
+    {
+      "severity": "low",
+      "location": "docs/design/task-016.md:169",
+      "description": "The design still specifies an icacls adjustment after empty stage creation, which describes the previously rejected process. Document the protected owner-only DACL provided during initial exclusive creation and the fail-closed policy reflected in windows_export.py."
+    }
+  ]
+}

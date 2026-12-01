@@ -29,7 +29,9 @@ def test_configured_storage_ancestors(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(base))
     Library().add_person("Existing")
     Settings(theme="dark").save()
-    files = [base / "pdf-signer" / name for name in ("library.json", "settings.json")]
+    files = [
+        base / "pdf-signer" / name for name in ("library.sqlite3", "settings.json")
+    ]
     original = [file.read_bytes() for file in files]
 
     parent = base.parent
@@ -70,7 +72,14 @@ def test_configured_storage_ancestors(
 
 @pytest.mark.parametrize(
     "entry",
-    ["root", "signatures", "library.json", "library.json.bad", "signatures/s_test.png"],
+    [
+        "root",
+        "signatures",
+        "library.json",
+        "library.json.bad",
+        "signatures/s_test.png",
+        "library.sqlite3",
+    ],
 )
 def test_links_are_rejected_without_changing_targets(
     tmp_path: Path, entry: str
@@ -101,7 +110,7 @@ def test_failed_mode_repair_blocks_reads_and_writes(
     root = tmp_path / "library"
     Library(root).add_person("Existing")
     root.chmod(0o755)
-    index = root / "library.json"
+    index = root / "library.sqlite3"
     saved = index.read_bytes()
 
     def deny_chmod(*_args: object, **_kwargs: object) -> NoReturn:
@@ -116,7 +125,7 @@ def test_failed_mode_repair_blocks_reads_and_writes(
     assert index.read_bytes() == saved
 
 
-@pytest.mark.parametrize("entry", ["root", "library.json"])
+@pytest.mark.parametrize("entry", ["root", "library.sqlite3"])
 def test_wrong_owner_is_rejected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, entry: str
 ) -> None:
@@ -124,7 +133,7 @@ def test_wrong_owner_is_rejected(
         pytest.skip("Requires POSIX file owners")
     root = tmp_path / "library"
     Library(root).add_person("Existing")
-    index = root / "library.json"
+    index = root / "library.sqlite3"
     target = root if entry == "root" else index
     original_stat = Path.lstat
 
@@ -159,7 +168,7 @@ def test_hardlinked_file_is_rejected(tmp_path: Path) -> None:
     root = tmp_path / "library"
     Library(root).add_person("Existing")
     target = tmp_path / "target"
-    index = root / "library.json"
+    index = root / "library.sqlite3"
     index.rename(target)
     target.chmod(0o644)
     index.hardlink_to(target)
@@ -172,9 +181,9 @@ def test_hardlinked_file_is_rejected(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("entry", "swap"),
     [
-        ("library.json", False),
+        ("library.sqlite3", False),
         ("signatures/s_test.png", False),
-        ("library.json", True),
+        ("library.sqlite3", True),
     ],
 )
 def test_fifo_never_blocks_library_reads(
@@ -185,13 +194,12 @@ def test_fifo_never_blocks_library_reads(
     root = tmp_path / "library"
     library = Library(root)
     library.add_person("Existing")
-    index = root / "library.json"
+    index = root / "library.sqlite3"
     if not swap:
-        if entry == "library.json":
-            index.unlink()
-        else:
-            # A broken index makes startup attempt to recover orphaned images.
-            index.write_bytes(b"{")
+        index.unlink()
+        if entry != "library.sqlite3":
+            (root / "library.json").write_bytes(b"{")
+            (root / "signatures").mkdir()
         os.mkfifo(root / entry)
 
     subprocess.run(  # noqa: S603  # PY-SEC-2: Run a fixed test probe with the current interpreter.
@@ -206,7 +214,7 @@ from pdf_signer.library.model import LibraryError
 from pdf_signer.library.store import Library
 
 root = Path(sys.argv[1])
-index = root / "library.json"
+index = root / "library.sqlite3"
 original_open = os.open
 
 def swap_index(path, *args, **kwargs):
@@ -233,5 +241,5 @@ else:
         check=True,
     )
     assert (root / entry).is_fifo()
-    if entry != "library.json":
-        assert index.read_bytes() == b"{"
+    if entry != "library.sqlite3":
+        assert (root / "library.json").read_bytes() == b"{"

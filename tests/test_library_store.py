@@ -2,23 +2,31 @@ import json
 import os
 import stat
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import IO, cast
 
 import pytest
 from platform_marks import posix_only
 
+from pdf_signer.library import db
 from pdf_signer.library.imaging import make_png
-from pdf_signer.library.model import INITIALS, SIGNATURE, LibraryError
+from pdf_signer.library.model import (
+    INITIALS,
+    SIGNATURE,
+    LibraryError,
+    LibraryItem,
+    defaults,
+)
 from pdf_signer.library.store import Library
 from pdf_signer.paths import library_dir
 
 
 @pytest.fixture
-def library() -> tuple[Library, Path]:
+def library_root() -> Path:
     root = library_dir()
     root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    return Library(), root
+    return root
 
 
 @pytest.fixture
@@ -26,10 +34,10 @@ def png() -> bytes:
     return make_png(bytes([255, 0]) * 300, 600, 1, (0, 0, 0))
 
 
-def test_mutations_and_restart(library: tuple[Library, Path], png: bytes) -> None:
-    lib, root = library
+def test_mutations_and_restart(library_root: Path, png: bytes) -> None:
+    lib, root = Library(), library_root
     me, wife = lib.people()
-    assert not root.exists()
+    assert (root / "library.sqlite3").is_file()
     other = lib.add_person("  Third  ")
     lib.rename_person(other.id, "Third person")
     lib.move_person(other.id, -1)
@@ -73,25 +81,54 @@ def test_mutations_and_restart(library: tuple[Library, Path], png: bytes) -> Non
     assert Library().items() == lib.items()
 
 
+def _legacy_fixture(root: Path, png: bytes, count: int) -> list[LibraryItem]:
+    directory = root / "signatures"
+    directory.mkdir(parents=True)
+    items = [
+        LibraryItem(
+            f"s_test_{i}",
+            "p_me",
+            SIGNATURE,
+            f"private name {i}",
+            600,
+            1,
+            "typed",
+            "1" if i == 0 else None,
+            "2026-01-01",
+        )
+        for i in range(count)
+    ]
+    for item in items:
+        (directory / f"{item.id}.png").write_bytes(png)
+    (root / "library.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "people": [asdict(p) for p in defaults()],
+                "items": [asdict(item) for item in items],
+            }
+        )
+    )
+    return items
+
+
 def test_atomic_failure_and_delete_order(
-    library: tuple[Library, Path], png: bytes, monkeypatch: pytest.MonkeyPatch
+    library_root: Path, png: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lib, root = library
+    lib, root = Library(), library_root
     person = lib.people()[0]
     first = lib.add_item(
         person.id, SIGNATURE, png, label="private name", source="typed"
     )
-    index = root / "library.json"
+    index = root / "library.sqlite3"
     saved = index.read_bytes()
-    orig = os.replace
+    original = db._delete_removed
 
-    def reject_index(source: Path, target: Path) -> None:
-        if target == index:
-            raise PermissionError
-        orig(source, target)
+    def reject_commit(*_args: object) -> None:
+        raise db.DbProblem("io")
 
     with monkeypatch.context() as patch:
-        patch.setattr(os, "replace", reject_index)
+        patch.setattr(db, "_delete_removed", reject_commit)
         with pytest.raises(LibraryError, match="save_failed"):
             lib.add_item(
                 person.id, SIGNATURE, png, label="private name", source="typed"
@@ -100,16 +137,15 @@ def test_atomic_failure_and_delete_order(
             lib.delete_item(first.id)
         assert lib.items() == [first]
         assert index.read_bytes() == saved
-        assert list((root / "signatures").iterdir()) == [
-            root / "signatures" / f"{first.id}.png"
-        ]
+        assert lib.png_bytes(first.id) == png
+    assert db._delete_removed == original
     assert lib.add_item(person.id, SIGNATURE, png, label="retry", source="typed")
     assert lib.delete_item(first.id)
 
 
 @posix_only("POSIX mode bits")
-def test_modes(library: tuple[Library, Path], png: bytes) -> None:
-    lib, root = library
+def test_modes(library_root: Path, png: bytes) -> None:
+    root = library_root
     root.mkdir(mode=0o755)
     directory = root / "signatures"
     directory.mkdir(mode=0o755)
@@ -118,22 +154,16 @@ def test_modes(library: tuple[Library, Path], png: bytes) -> None:
         lib.people()[0].id, SIGNATURE, png, label="mode", source="typed"
     )
     lib.rename_item(item.id, "rewritten")
-    index, image = root / "library.json", directory / f"{item.id}.png"
+    index = root / "library.sqlite3"
     for path, mode in (
         (root, 0o700),
-        (directory, 0o700),
+        (root / "legacy-library/signatures", 0o700),
         (index, 0o600),
-        (image, 0o600),
     ):
         assert stat.S_IMODE(path.stat().st_mode) == mode
-    image.chmod(0o644)
     index.chmod(0o644)
-    Library()
-    assert (
-        stat.S_IMODE(image.stat().st_mode)
-        == stat.S_IMODE(index.stat().st_mode)
-        == 0o600
-    )
+    assert Library().png_bytes(item.id) == png
+    assert stat.S_IMODE(index.stat().st_mode) == 0o600
 
 
 @pytest.mark.parametrize(
@@ -142,19 +172,17 @@ def test_modes(library: tuple[Library, Path], png: bytes) -> None:
     ids=["truncated", "array", "wrong-version-type", "oversized"],
 )
 def test_orphan_recovery(
-    library: tuple[Library, Path],
+    library_root: Path,
     png: bytes,
     caplog: pytest.LogCaptureFixture,
     broken: bytes,
 ) -> None:
-    lib, root = library
-    item = lib.add_item(
-        lib.people()[0].id, SIGNATURE, png, label="private name", source="typed"
-    )
+    root = library_root
+    (item,) = _legacy_fixture(root, png, 1)
     index = root / "library.json"
     index.write_bytes(broken)
     recovered = Library()
-    assert index.with_suffix(".json.bad").read_bytes() == broken
+    assert (root / "legacy-library" / index.name).read_bytes() == broken
     assert recovered.png_bytes(item.id) == png
     assert recovered.get(item.id).label != item.label
     assert Library().items() == recovered.items()
@@ -163,13 +191,10 @@ def test_orphan_recovery(
 
 
 def test_partial_index_and_missing_or_corrupt_images(
-    library: tuple[Library, Path], png: bytes
+    library_root: Path, png: bytes
 ) -> None:
-    lib, root = library
-    me = lib.people()[0].id
-    a, b, c = [
-        lib.add_item(me, SIGNATURE, png, label=str(i), source="typed") for i in range(3)
-    ]
+    root = library_root
+    a, b, c = _legacy_fixture(root, png, 3)
     index = root / "library.json"
     data = json.loads(index.read_bytes())
     data["future"] = {"ok": True}
@@ -182,17 +207,22 @@ def test_partial_index_and_missing_or_corrupt_images(
     (root / "signatures" / f"{b.id}.png").write_bytes(b"corrupt")
     index.write_text(json.dumps(data))
     loaded = Library()
-    assert [item.id for item in loaded.items()] == [a.id, b.id]
-    assert loaded.get(b.id).person == me
-    assert loaded.get(b.id).hotkey is None
-    with pytest.raises(LibraryError, match="missing_image"):
-        loaded.png_bytes(b.id)
+    assert [item.id for item in loaded.items()] == [a.id]
+    assert loaded.get(a.id).person == "p_me"
+    assert loaded.get(a.id).hotkey == "1"
+    assert loaded.notice == "library.migrated_partial"
+    assert loaded.notice_args == {"n": 6}
+    assert (
+        root / "legacy-library/signatures" / f"{b.id}.png"
+    ).read_bytes() == b"corrupt"
     loaded.rename_item(a.id, "Renamed")
-    assert json.loads(index.read_bytes())["future"] == {"ok": True}
+    assert json.loads((root / "legacy-library" / index.name).read_bytes())[
+        "future"
+    ] == {"ok": True}
 
 
-def test_invalid_images_leave_no_files(library: tuple[Library, Path]) -> None:
-    lib, root = library
+def test_invalid_images_leave_no_files(library_root: Path) -> None:
+    lib, root = Library(), library_root
     images = [
         b"text",
         b"\x00" * 8_000_001,
@@ -204,21 +234,24 @@ def test_invalid_images_leave_no_files(library: tuple[Library, Path]) -> None:
             lib.add_item(
                 lib.people()[0].id, SIGNATURE, data, label="test", source="typed"
             )
-    assert not root.exists()
+    assert list(root.iterdir()) == [root / "library.sqlite3"]
 
 
 def test_empty_and_unreadable_index(
-    library: tuple[Library, Path], monkeypatch: pytest.MonkeyPatch
+    library_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, root = library
+    root = library_root
     root.mkdir()
     index = root / "library.json"
     index.write_bytes(b"")
     lib = Library()
     assert len(lib.people()) == 2
     assert not lib.items()
-    assert index.read_bytes() == b""
-    assert not index.with_suffix(".json.bad").exists()
+    backup = root / "legacy-library" / index.name
+    assert backup.read_bytes() == b""
+    assert not index.exists()
+    (root / "library.sqlite3").unlink()
+    backup.rename(index)
     opener, original_open = (os, os.open) if os.name == "posix" else (Path, Path.open)
 
     def deny_index(
@@ -232,7 +265,7 @@ def test_empty_and_unreadable_index(
     with monkeypatch.context() as patch:
         patch.setattr(opener, "open", deny_index)
         lib = Library()
-        assert len(lib.people()) == 2
+        assert lib.open_error == "library.open_permissions"
         assert not lib.items()
         with pytest.raises(LibraryError, match="save_failed"):
             lib.add_person("Another")
@@ -240,10 +273,8 @@ def test_empty_and_unreadable_index(
 
 
 @pytest.mark.parametrize("blocked", ["root", "images"])
-def test_blocked_library_directories(
-    library: tuple[Library, Path], blocked: str
-) -> None:
-    _, root = library
+def test_blocked_library_directories(library_root: Path, blocked: str) -> None:
+    root = library_root
     if blocked == "images":
         root.mkdir()
         blocker = root / "signatures"

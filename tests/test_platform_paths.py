@@ -79,7 +79,7 @@ def test_storage_roundtrip_uses_host_paths(tmp_path: Path) -> None:
     Settings(theme="dark").save()
     Library().add_person("Existing")
     assert (config / "pdf-signer" / "settings.json").is_file()
-    assert (data / "pdf-signer" / "library.json").is_file()
+    assert (data / "pdf-signer" / "library.sqlite3").is_file()
     assert Settings.load().theme == "dark"
     assert Library().people()[-1].name == "Existing"
 

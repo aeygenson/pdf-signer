@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Round 2 fixes match the design: private Windows export stage, NULL revision treated as corruption, test ID length check.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/db.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_code_quality.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-016",
+  "round": 1,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Design approved by the orchestrator on the user's standing instruction to continue development; no new dependency or product decision. The refinements are accepted: read-only degraded mode after a failed migration (signing works, editing does not, with a clear message and retry on next start); same person name on import = same person, same label stays separate; leftover PNGs without library.json are adopted; uninstall.sh and ci_screenshots.py updated; nothing extra for typed signatures. Developer: implement everything in ONE round, ending green on Linux (full suite from the task worktree with the main venv); the orchestrator runs CI and Package on linux, windows and macos-arm by pushing the branch.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
