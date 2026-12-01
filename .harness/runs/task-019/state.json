@@ -4,7 +4,9 @@
   "round": 4,
   "max_rounds": 5,
   "stage": {
-    "working": "tester"
+    "waiting_for_human": {
+      "role_asked_for_help": "tester"
+    }
   },
   "rejected_in_a_row": {
     "tester": 1,
