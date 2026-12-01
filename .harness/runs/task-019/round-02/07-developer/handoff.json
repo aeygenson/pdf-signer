@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 2,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Writers and the bilingual dialog are in place, and PDF extraction needs an approved preflight because PyMuPDF decodes images before the specified limits run.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "THIRD_PARTY.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "modified"
+    },
+    {
+      "path": "packaging/constraints-macos.txt",
+      "action": "modified"
+    },
+    {
+      "path": "packaging/constraints-windows.txt",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pyproject.toml",
+      "action": "modified"
+    },
+    {
+      "path": "tests/ci_screenshots.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_ci_screenshots.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/export/__init__.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/limits.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/model.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/text_clean.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/verify.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/write_docx.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/write_odf.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/write_odf_xml.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/write_xlsx.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/writer.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/export_dialog.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/export_worker.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_export_dialog.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_export_writers.py",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "docs/design/task-019.md:145",
+      "description": "PyMuPDF 2.2 get_image_info(xrefs=True) constructs a Pixmap for every image resource before returning its metadata. The approved 50 MP check therefore cannot protect native allocations. Whiteout bake also decodes before extraction at pdf_signer/core/bake_audit.py:136–145. Specify a preflight before both decoding paths."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The approved extraction and snapshot sequence needs an image and mask preflight before pixel decoding."
+  }
+}

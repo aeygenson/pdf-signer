@@ -5,6 +5,11 @@
 | Python | 3.14 | Python Software Foundation License |
 | PySide6 Essentials and Shiboken6 | 6.12.0 | LGPL-3.0, GPL-2.0 or GPL-3.0 |
 | PyMuPDF | 2.2 | AGPL-3.0 |
+| python-docx | 1.2.0 | MIT |
+| openpyxl | 3.1.5 | MIT |
+| lxml | 6.2.1 | BSD-3-Clause |
+| et-xmlfile | 2.0.0 | MIT |
+| typing-extensions | 4.16.0 | PSF-2.0 |
 | [Pillow](https://github.com/python-pillow/Pillow/tree/13.0.0) | 13.0.0 | MIT-CMU |
 | [pillow-heif source](https://github.com/bigcat88/pillow_heif) | 1.9.0 | BSD-3-Clause |
 | [pyobjc-core](https://pypi.org/project/pyobjc-core/13.1/) (macOS) | 13.1 | MIT |

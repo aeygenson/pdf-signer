@@ -11,6 +11,8 @@ Later tasks add modules and register their actions with the existing window.
 | Python | 3.14 (`requires-python = ">=3.14,<3.15"`) | PSF | |
 | PySide6 (Qt 6) | `PySide6-Essentials==6.12.0` | LGPL-3.0 | Qt and Shiboken from the wheels |
 | PyMuPDF | `PyMuPDF==2.2` | AGPL-3.0 | See LICENSE for the project licence |
+| python-docx, openpyxl | Exact runtime pins | MIT | Word and Excel package writers |
+| lxml, et-xmlfile, typing-extensions | Exact runtime pins | BSD-3-Clause, MIT, PSF-2.0 | Dependencies of the Office writers |
 | pytest, pytest-qt | dev extras, exact pins | MIT | `[project.optional-dependencies] dev` |
 | Fonts (task 3) | bundled files in `pdf_signer/resources/fonts/` | SIL OFL 1.1 | each font keeps its `OFL.txt` next to it |
 
@@ -41,6 +43,7 @@ pdf_signer/
     search.py               text search -> list of (page, rects in PDF points)
     links.py                PDF link hotspots in canonical coordinates and local destinations
     render.py               page -> QImage (needs QtGui only)
+    export/                 neutral content model and editable export writers
   ui/
     main_window.py          menus, toolbar (with free slot), status bar, dock layout
     page_view.py            continuous strip: QGraphicsView + lazy PageItem
