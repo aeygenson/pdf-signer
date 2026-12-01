@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Windows DACL-preserving export matches the design; the Windows path needs CI to confirm.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
