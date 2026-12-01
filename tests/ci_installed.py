@@ -1,6 +1,7 @@
 """Exercise installation and removal on the native packaging runners."""
 
 import os
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -88,7 +89,15 @@ def windows_install(installer: Path, profile: Path, log: Path) -> Iterator[Path]
     )
     try:
         _check_associations(defaults, installed=True)
-        yield folder / "pdf-signer.exe"
+        executable = folder / "pdf-signer.exe"
+        command_key = rf"{APPLICATION}\shell\open\command"
+        if _key_exists(command_key):
+            command = _registry(command_key, "")
+            if command is None or command[0] != f'"{executable}" "%1"':
+                raise ValueError(
+                    "Open with command does not point to the installed app"
+                )
+        yield executable
     finally:
         run(
             [
@@ -108,6 +117,19 @@ def windows_install(installer: Path, profile: Path, log: Path) -> Iterator[Path]
                 "Uninstall did not remove the app and preserve the user data"
             )
         _check_associations(defaults, installed=False)
+
+
+def check_macos_document_types(plist: Path) -> None:
+    with plist.open("rb") as stream:
+        info = plistlib.load(stream)
+    types = {
+        f".{extension}"
+        for entry in info.get("CFBundleDocumentTypes", [])
+        if entry.get("LSHandlerRank") == "Alternate" and entry.get("LSItemContentTypes")
+        for extension in entry.get("CFBundleTypeExtensions", [])
+    }
+    if types != set(SUFFIXES):
+        raise ValueError(f"Unexpected installed macOS document types: {sorted(types)}")
 
 
 def macos_copy(dmg: Path, profile: Path) -> Path:
@@ -133,6 +155,8 @@ def macos_copy(dmg: Path, profile: Path) -> Path:
             run(["/usr/bin/hdiutil", "detach", str(mount)])
         except subprocess.CalledProcessError:
             run(["/usr/bin/hdiutil", "detach", "-force", str(mount)])
-    run(["/usr/bin/plutil", "-lint", str(app / "Contents/Info.plist")])
+    plist = app / "Contents/Info.plist"
+    run(["/usr/bin/plutil", "-lint", str(plist)])
+    check_macos_document_types(plist)
     run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)])
     return app

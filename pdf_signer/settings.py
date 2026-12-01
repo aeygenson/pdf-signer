@@ -2,9 +2,10 @@
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 
 from .core.fsutil import atomic_write_bytes, ensure_private_dir, ensure_safe_parent
 from .paths import config_dir
@@ -14,25 +15,30 @@ THUMBNAIL_MIN = 100
 THUMBNAIL_MAX = 400
 
 
-_CHECKS: dict[str, Callable[[object], bool]] = {
-    "version": lambda v: type(v) is int and v >= 1,
-    "language": lambda v: v in (None, "ru", "en"),
-    "theme": lambda v: v in ("system", "light", "dark"),
-    "toolbar_style": lambda value: value in ("icons", "icons_text", "text"),
-    "dark_pages": lambda v: type(v) is bool,
-    "recent_files": lambda v: (
-        isinstance(v, list)
-        and all(
-            isinstance(p, str) and "\x00" not in p and Path(p).is_absolute() for p in v
-        )
-    ),
-    "date_format": lambda v: isinstance(v, str) and bool(v),
-    "zoom_mode": lambda v: v in ("fit_width", "fit_page", "custom"),
-    "thumbnail_size": lambda v: type(v) is int,
-    "thumbnail_width": lambda v: v is None or (type(v) is int and 0 < v <= 16777215),
-    "thumbnails_visible": lambda v: type(v) is bool,
-    "form_highlight": lambda v: type(v) is bool,
-}
+_CHECKS: Mapping[str, Callable[[object], bool]] = MappingProxyType(
+    {
+        "version": lambda v: type(v) is int and v >= 1,
+        "language": lambda v: v in (None, "ru", "en"),
+        "theme": lambda v: v in ("system", "light", "dark"),
+        "toolbar_style": lambda value: value in ("icons", "icons_text", "text"),
+        "dark_pages": lambda v: type(v) is bool,
+        "recent_files": lambda v: (
+            isinstance(v, list)
+            and all(
+                isinstance(p, str) and "\x00" not in p and Path(p).is_absolute()
+                for p in v
+            )
+        ),
+        "date_format": lambda v: isinstance(v, str) and bool(v),
+        "zoom_mode": lambda v: v in ("fit_width", "fit_page", "custom"),
+        "thumbnail_size": lambda v: type(v) is int,
+        "thumbnail_width": lambda v: (
+            v is None or (type(v) is int and 0 < v <= 16777215)
+        ),
+        "thumbnails_visible": lambda v: type(v) is bool,
+        "form_highlight": lambda v: type(v) is bool,
+    }
+)
 
 
 def _read_object(path: Path, *, app_path: bool) -> dict[str, object]:

@@ -44,55 +44,82 @@ def bake(
     known: dict[str, int] = {}
     try:
         with pymupdf.open("pdf", document.export_bytes()) as out:
-            deleted_objects = select_form_pages(out, document.order)
-            whiteouts_by_page = _whiteouts_by_page(document, by_page)
-            covered_fields = (
-                forms_audit.covered_form_objects(out, whiteouts_by_page)
-                if flatten
-                else set()
-            )
-            text_added = prepare_forms(out, flatten=flatten)
-            redacted_images = strip_previews(out, set(whiteouts_by_page))
-            audit = _Audit(redacted_images, image_fingerprints(out, redacted_images))
-            layered_pages = _audit_layers(out, whiteouts_by_page, audit)
+            prepared = _prepare_output(out, document, by_page, flatten=flatten)
             font_name = _font_name(out, by_page)
-            text_added |= _bake_pages(
+            text_added = prepared.text_added | _bake_pages(
                 out,
                 document,
                 by_page,
-                whiteouts_by_page,
+                prepared.whiteouts,
                 raster_pages,
-                inputs=_PageBakeInputs(images, font_name, audit, known),
+                inputs=_PageBakeInputs(images, font_name, prepared.audit, known),
             )
             if text_added:
                 out.subset_fonts(fallback=False)
-            if covered_fields:
+            if prepared.covered_fields:
                 forms_audit.prune_resources(out)
             data = forms_audit.serialize_form_output(
                 out,
-                deleted_objects,
-                covered_fields,
-                stable_xrefs=bool(whiteouts_by_page),
+                prepared.deleted_objects,
+                prepared.covered_fields,
+                stable_xrefs=bool(prepared.whiteouts),
             )
-            affected_images = _verify_saved(
-                data, whiteouts_by_page, raster_pages, audit
-            )
-            data, affected_text = verify_stream_text(
-                data, audit.terms, whiteouts_by_page
-            )
-            affected = (
-                affected_text
-                | affected_images
-                | audit.affected_annotations
-                | (layered_pages - raster_pages)
-            )
-            _raise_if_affected(
-                out, affected, affected_images, raster_pages, flatten=flatten
-            )
-            return data
+            return _verified(out, data, prepared, raster_pages, flatten=flatten)
     except (RuntimeError, ValueError, OSError, pymupdf.mupdf.FzErrorBase) as error:
         log.warning("PDF bake failed (%s)", type(error).__name__)
         raise SaveError("save.failed") from error
+
+
+@dataclass(frozen=True, slots=True)
+class _PreparedOutput:
+    deleted_objects: set[int]
+    whiteouts: dict[int, list[pymupdf.Rect]]
+    covered_fields: set[int]
+    text_added: bool
+    audit: _Audit
+    layered_pages: set[int]
+
+
+def _prepare_output(
+    out: pymupdf.Document,
+    document: PdfDocument,
+    by_page: defaultdict[int, list[OverlayItem]],
+    *,
+    flatten: bool,
+) -> _PreparedOutput:
+    deleted_objects = select_form_pages(out, document.order)
+    whiteouts = _whiteouts_by_page(document, by_page)
+    covered_fields = (
+        forms_audit.covered_form_objects(out, whiteouts) if flatten else set()
+    )
+    text_added = prepare_forms(out, flatten=flatten)
+    redacted_images = strip_previews(out, set(whiteouts))
+    audit = _Audit(redacted_images, image_fingerprints(out, redacted_images))
+    layered_pages = _audit_layers(out, whiteouts, audit)
+    return _PreparedOutput(
+        deleted_objects, whiteouts, covered_fields, text_added, audit, layered_pages
+    )
+
+
+def _verified(
+    out: pymupdf.Document,
+    data: bytes,
+    prepared: _PreparedOutput,
+    raster_pages: frozenset[int],
+    *,
+    flatten: bool,
+) -> bytes:
+    audit = prepared.audit
+    affected_images = _verify_saved(data, prepared.whiteouts, raster_pages, audit)
+    data, affected_text = verify_stream_text(data, audit.terms, prepared.whiteouts)
+    affected = (
+        affected_text
+        | affected_images
+        | audit.affected_annotations
+        | (prepared.layered_pages - raster_pages)
+    )
+    _raise_if_affected(out, affected, affected_images, raster_pages, flatten=flatten)
+    return data
 
 
 def _whiteouts_by_page(

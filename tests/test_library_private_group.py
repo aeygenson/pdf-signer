@@ -58,7 +58,7 @@ def _fake_accounts(
     monkeypatch: pytest.MonkeyPatch, group_case: str, home: Path, share: Path
 ) -> None:
     if sys.platform == "win32":
-        pytest.skip("Requires POSIX account and group APIs")
+        raise RuntimeError("The POSIX test must be skipped before calling this helper")
     import grp  # noqa: PLC0415  # PY-IMP-5: Import POSIX-only modules after pytest applies the platform guard.
     import pwd  # noqa: PLC0415  # PY-IMP-5: Import POSIX-only modules after pytest applies the platform guard.
 

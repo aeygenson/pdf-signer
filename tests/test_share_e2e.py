@@ -79,6 +79,19 @@ def test_mail_helper_cannot_use_conflicting_environment(
     assert ShareService().share(TargetId.MAIL, path).ok
 
 
+def test_xdg_email_declines_unsafe_mailer_path(
+    fake_desktop: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unsafe_bin = fake_desktop.rename(tmp_path / "mail;programs")
+    monkeypatch.setenv("PATH", str(unsafe_bin))
+    path = tmp_path / "signed.pdf"
+    path.touch()
+    service = ShareService()
+    assert TargetId.MAIL not in {target.id for target in service.targets(refresh=True)}
+    assert not service.share(TargetId.MAIL, path).ok
+    assert not (tmp_path / "rec.log").exists()
+
+
 def test_failing_launcher_reports_error_and_hanging_one_does_not_block(
     fake_desktop: Path,
     tmp_path: Path,

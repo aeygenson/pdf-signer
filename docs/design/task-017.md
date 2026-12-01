@@ -38,16 +38,9 @@ Planned shape (module-level `_CHECKS` replaces the local `checks` dict, same lam
 Risk: `TypeError` is now also treated as "broken". json/read_text raise only ValueError/OSError, so
 the only new TypeError source is the explicit raise; the characterization test pins that.
 A bad value must never leave a half-applied key: `_apply` mutates only after a check passes (as now).
-Pinning tests (new, `tests/test_settings_characterization.py`): each shape of non-object JSON
-(`[]`, `null`, `1`, `"x"`) -> defaults, `.bad` created, original gone; invalid JSON, invalid UTF-8,
-deep nesting (RecursionError) -> same; every key's valid/invalid boundary (`version` 0/True,
-`language` "de", `theme`, `thumbnail_width` 0/16777216/True, `recent_files` relative path/NUL/non-str,
-`date_format` "", `zoom_mode`) -> default kept + `.bad`; `window` non-dict, `w` True/0/16777216,
-unknown dimension kept; unknown keys survive in `_extra` and round-trip through `save`; recent files
-deduped and cut to 10; thumbnail_size clamp (50, 999) with NO backup; missing file -> defaults, no
-`.bad`; `.bad` replace failing (monkeypatch `Path.replace` to raise `OSError`) -> loaded settings
-returned, warning logged; unreadable directory (`OSError` from `ensure_private_dir`) -> defaults, no
-backup; app path (`path=None`) vs explicit path both use their directory check (spy).
+`tests/test_settings_characterization.py` covers invalid JSON/UTF-8, recursion, non-objects, field
+boundaries, unknown keys, normalization without backup, missing files, backup failure, unreadable
+directories, and the private versus explicit path checks.
 
 ### 2. `core/whiteout.py` `verify_stream_text` (C901, PLR0915)
 Keep the public signature and the final recursion `return verify_stream_text(cleaned, ...)`.
@@ -65,11 +58,8 @@ Keep the public signature and the final recursion `return verify_stream_text(cle
   removable_forms)`: keeps both `SaveError("save.retained_content")` raises.
 - tail `_decide(...)`: removable -> `_discard_clipped_forms` -> recursion; no pages -> raise; visible
   repeat on a flagged page -> raise; else `(data, pages | payload_pages)`.
-The `with original` payload check and its early `return data, payload_pages` when `excess` is empty
-stay in the same order, before any fallback decision.
-Risk (high: whiteout audit). A reordering that audits a page before forms are blanked, or an audit
-on the wrong bytes, would silently pass retained text. Mitigation: the characterization tests below
-plus security review of the diff line by line against this list.
+The original payload check and the early return for empty `excess` precede any fallback decision.
+Security review compares the audit order and serialized bytes against this sequence.
 Pinning tests (`tests/test_whiteout_stream_characterization.py`, call `verify_stream_text`
 directly on `bake` inputs, assert returned pages / raised key / returned bytes identity): no terms and
 no whiteouts -> `(data, set())` same object; no terms with whiteouts and a payload carrying nothing;
@@ -89,8 +79,7 @@ FzErrorBase) -> SaveError("save.failed")`. Inside, order stays exactly:
 `strip_previews` -> `image_fingerprints` -> layered audit -> font name -> page loop -> subset fonts
 -> prune resources -> `serialize_form_output` -> `verify_images` + retained-annotation check ->
 `verify_stream_text` -> affected-pages decision.
-Planned helpers (private, same module; if the file passes 300 lines move the audit helpers to
-`core/bake_audit.py`, logger name unchanged):
+Private helpers (move audit helpers to `core/bake_audit.py` if needed for 300 lines, retaining the logger):
 - `_Audit` (slots dataclass, mutable): `terms`, `redacted_images`, `fingerprints`,
   `annotation_objects`, `affected_annotations`. Replaces the five loose sets.
 - `_whiteouts_by_page(document, by_page) -> dict[int, list[Rect]]`.
@@ -146,11 +135,8 @@ The steps after `set_document` (`add_recent`, `save_settings`, `_refresh_recent`
 return True (the file is saved and the saved document is open). No step before `save_pdf` returns
 changes. `save.failed` is shown only when the commit did not happen. Residual risk, documented:
 a process kill between commit and message leaves a saved file and no message.
-Tests (extend `tests/test_editing_save_ui.py` style, new file `tests/test_save_after_commit_ui.py`):
-dir close fails -> no dialog, `save.done` in status bar, file replaced; `PdfDocument.open` raises
-`PdfOpenError` -> dialog title is `save.saved_title`, text is `save.reload_failed`, never `save.failed`
-or `error.title`, target contains new bytes, edits still open; `_refresh_recent` raises `OSError` ->
-`save.after_error` shown, `write()` returns True; both languages.
+`tests/test_save_after_commit_ui.py` covers directory-close success messaging, reload failure with
+edits open, and recent-list failure after replacement in both languages.
 
 ### 6. Keyword-only flags (PY-DEF-3), app-owned functions
 Make keyword-only and update every caller (verified by grep, tests included):
@@ -162,8 +148,7 @@ clip=None)`; `OverlayInteraction.select(graphic, *, extend=False)`; `finish_text
 `ToolController.activate(kind, *, checked)` (its connect lambda passes `checked=checked`).
 Qt-delivered slots `toggle_dark_pages`, `toggle_thumbnails`, `FormActions.toggle`: parameter becomes
 `*, enabled`; `viewer_actions.py` and `form_actions.py` connect through `lambda checked: handler(enabled=checked)`
-(NOT a shared adapter in `_action`: `tools.py` passes a different handler shape through the same
-`checked=` argument). Tests that must change only because a signature changed (allowed, nothing else):
+Keep the separate `checked=` adapter in `tools.py`. Update only signature-forced test calls:
 `test_password_pdf.py:75,109` (`ask(_parent, *, wrong)`, `lambda *_, **__: ...`), `test_viewer.py:59`
 (`*, dark`). Existing call `window.toggle_thumbnails(enabled=False)` already works.
 Suppressions that REMAIN (Qt delivers or takes a positional value), reason kept on the line:
@@ -173,10 +158,8 @@ Suppressions that REMAIN (Qt delivers or takes a positional value), reason kept 
 (`test_viewer.py`, `test_thumbnail_panel.py`). The final grep must find no `FBT00x` noqa other than these.
 
 ### 7. Other legacy rows
-- `test_library_behind_group_writable_ancestors` (PLR0915): split into helpers in the same file,
-  `_prepare_library(...)`, `_fake_accounts(monkeypatch, case, ...)`, `_check_private(...)`,
-  `_check_shared(...)`, `_snapshot(files)`; same parametrization, same test ID, same assertions in
-  the same order. Suppression removed.
+- Split `test_library_behind_group_writable_ancestors` into setup, account, assertion, and snapshot
+  helpers with the same test ID, parameterization and assertion order. Remove PLR0915 suppression.
 - Three more `PLR0915` test suppressions exist and are NOT in the table (`test_editing_ui.py:50`,
   `test_open_document_cutout.py:21`, `test_scan_ui.py:17`). They are long UI scenarios; splitting
   them is not required. Add one table row each so the document matches the code.
@@ -202,14 +185,6 @@ Every split keeps the same error keys and exception types; characterization test
 bake still writes nothing. A failed save still leaves the target untouched and shows `save.failed`.
 After commit nothing is rolled back and nothing is called "failed". Running a save twice gives the
 same file (unchanged).
-
-## Risks
-Whiteout audit order (Changes 2) and bake order (Changes 3): highest. PyMuPDF output may be
-non-deterministic, so golden tests compare extracted text, page rotation and returned keys, not file
-hashes. `Settings.load` TypeError widening (Changes 1): accepted, pinned. Keyword-only change can
-break a caller the grep missed: mypy strict catches positional calls; run it plus the full suite.
-Residual (documented): user action in a split second between verification and write is not defended
-(whiteout is a visual cover, not redaction).
 
 ## Ask first
 New dependency; CI or packaging change; change of `Library()` / `LibraryStorage` signature; any

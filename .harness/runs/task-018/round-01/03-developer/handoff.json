@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "task_id": "task-018",
+  "round": 1,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Implemented the acceptance map and checks, with the Linux suite and gate green and native CI and Package runs pending.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "action": "modified"
+    },
+    {
+      "path": "docs/design/task-017.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/page_links.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/ci_installed.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_library_private_group.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_packaging_metadata.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_settings.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_share_e2e.py",
+      "action": "modified"
+    },
+    {
+      "path": "docs/acceptance.md",
+      "action": "created"
+    },
+    {
+      "path": "tests/acceptance_helpers.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_date.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_doc.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_forms.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_i18n.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_install_linux.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_office.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_overlay_roundtrip.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_pages.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_save.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_signatures.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_acceptance_viewer.py",
+      "action": "created"
+    }
+  ],
+  "issues": []
+}

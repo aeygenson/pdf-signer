@@ -38,11 +38,11 @@ class PageLinks:
 
     @staticmethod
     def tooltip(link: PageLink) -> str:
-        """Return the translated hint for the link destination."""
+        """Return the escaped external address for the tooltip."""
         return f"<qt>{escape(link.address)}</qt>" if link.address else ""
 
     def activate(self, link: PageLink) -> None:
-        """Go to an internal destination or confirm an external link."""
+        """Follow an internal destination or open an allowed external URL."""
         if link.destination is not None:
             self.view.go_to(link.destination)
             return
