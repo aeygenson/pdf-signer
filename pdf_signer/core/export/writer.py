@@ -60,6 +60,7 @@ def write_export(
             mode=0o600 if private else None,
             verify=lambda path: verify_package(path, fmt),
             private_export=private,
+            preserve_windows_dacl=True,
         )
     except OSError as error:
         raise ExportError("export.write_failed") from error

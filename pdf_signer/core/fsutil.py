@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import IO, BinaryIO
 
+from . import windows_export
 from .windows_export import create_export_stage
 
 log = logging.getLogger(__name__)
@@ -159,14 +160,22 @@ def atomic_write_bytes(
     mode: int | None = None,
     verify: Callable[[Path], None] | None = None,
     private_export: bool = False,
+    preserve_windows_dacl: bool = False,
 ) -> None:
     """Stage and optionally verify bytes before replacing the target."""
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temporary = None
     committed = False
     try:
-        if private_export and sys.platform == "win32":
-            temporary, secured = create_export_stage(target.parent)
+        windows = sys.platform == "win32"
+        overwrite = windows and preserve_windows_dacl and _windows_export_target(target)
+        stage = None
+        if overwrite:
+            stage = windows_export.create_overwrite_stage(target)
+        elif private_export and windows:
+            stage = create_export_stage(target.parent)
+        if stage is not None:
+            temporary, secured = stage
             with secured:
                 _write_staged(secured, data, temporary, None)
             if verify is not None:
@@ -185,7 +194,11 @@ def atomic_write_bytes(
         if sys.platform != "win32":
             fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
-            os.replace(temporary, target)  # noqa: PTH105  # PY-STYLE-8: Keep the existing replacement call at the commit boundary.
+            if windows and preserve_windows_dacl and not overwrite:
+                # Windows rename fails if a destination appeared after staging began.
+                temporary.rename(target)
+            else:
+                os.replace(temporary, target)  # noqa: PTH105  # PY-STYLE-8: Keep the existing replacement call at the commit boundary.
             committed = True
             if fd is not None:
                 try:
@@ -201,6 +214,19 @@ def atomic_write_bytes(
     finally:
         if temporary is not None:
             _remove_staging_file(temporary, committed=committed)
+
+
+def _windows_export_target(target: Path) -> bool:
+    try:
+        info = target.lstat()
+    except FileNotFoundError:
+        return False
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise PermissionError("Cannot preserve permissions on this export destination")
+    return True
 
 
 def _close_directory(fd: int, *, committed: bool) -> None:
