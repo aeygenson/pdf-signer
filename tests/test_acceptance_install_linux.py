@@ -17,9 +17,8 @@ ROOT: Final = Path(__file__).resolve().parents[1]
 @posix_only("The source installer requires POSIX")
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux desktop installer")
 def test_install_sh_registers_clean_profile(tmp_path: Path) -> None:
-    required = os.environ.get("PDF_SIGNER_REQUIRE_INSTALL_SH") == "1"
-    if not required:
-        pytest.skip("Set PDF_SIGNER_REQUIRE_INSTALL_SH=1 to run the real pip install")
+    if os.environ.get("CI") != "true":
+        pytest.skip("Set CI=true to run the real pip install")
     assert shutil.which("python3.14"), "Python 3.14 is required for the installer"
     bash = shutil.which("bash")
     assert bash is not None

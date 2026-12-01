@@ -19,7 +19,7 @@ image. Linux exercises the source installer in CI. These are the checks for sect
 | 10. Open Cyrillic DOCX and ODT and save a signed PDF | `tests/test_acceptance_office.py::test_writer_document_opens_and_saves_signed_pdf` checks live LibreOffice conversion, the signed name, PDF text and source hash. `tests/test_convert_libreoffice.py::test_real_writer_conversion_can_be_searched_and_signed` embeds a signature image. `tests/test_convert_ui_missing.py::test_missing_converter_shows_install_hint_without_launching_job` covers missing converters. | CI matrix | Word and Pages where installed. |
 | 11. Register the installed application | `tests/test_acceptance_install_linux.py::test_install_sh_registers_clean_profile` checks an isolated real install. `tests/test_packaging_metadata.py::test_macos_plist_lists_alternate_handlers` checks generated metadata. `tests/ci_smoke_built.py` exercises the built app and calls `tests/ci_installed.py` to check the Windows registry and installed macOS plist. | Linux CI and Windows/macOS Package. Metadata tests run across the CI matrix. | Menu and Open With entries, first launch, and native handoff. |
 
-To run the Linux installer check locally, set `PDF_SIGNER_REQUIRE_INSTALL_SH=1` and run
+To run the Linux installer check locally, set `CI=true` and run
 `python -m pytest -q tests/test_acceptance_install_linux.py --durations=1` as a regular user.
 CI enables the check on Linux and requires LibreOffice in the full matrix.
 

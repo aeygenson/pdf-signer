@@ -97,8 +97,6 @@ jobs:
         run: python -m pytest -q -ra tests/test_code_quality.py
       - name: Full test suite
         timeout-minutes: 20
-        env:
-          PDF_SIGNER_REQUIRE_INSTALL_SH: ${{ matrix.id == 'linux' && '1' || '0' }}
         run: >-
           python -m pytest -v -ra --durations=10
           -o faulthandler_timeout=180 -o faulthandler_exit_on_timeout=true
