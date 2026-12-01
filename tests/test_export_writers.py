@@ -195,11 +195,10 @@ def test_worker_builds_off_main_thread_and_checks_cancel(
     pool = QThreadPool()
     worker = export_worker.ExportWriteWorker(
         export_content,
-        ExportFormat.DOCX,
-        "Page {n}",
-        target,
+        export_worker.ExportTarget(
+            target, ExportFormat.DOCX, "Page {n}", private=False
+        ),
         Guard(cancel),
-        private=False,
     )
     with qtbot.waitSignal(worker.signals.done, timeout=5000) as received:
         pool.start(worker)

@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import time
+import zipfile
 from collections.abc import Mapping, Sequence
 from importlib import import_module
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Protocol, cast
 
 from ci_installed import macos_copy, windows_install
 from ci_screenshots import capture_desktop, sample_pdf, validate_png
+from export_sample import export_sample
 
 
 class RunningApp(Protocol):
@@ -164,6 +166,28 @@ def _exercise_mapi_helper(executable: Path, env: Mapping[str, str]) -> None:
         raise ValueError(f"MAPI helper exit status was {result.returncode}, expected 2")
 
 
+def _exercise_export(executable: Path, profile: Path, env: Mapping[str, str]) -> None:
+    source = profile / "export.pdf"
+    export_sample(source)
+    result = subprocess.run(  # noqa: S603  # PY-SEC-2: Executable and fixture are separate arguments.
+        [str(executable), str(source)],
+        env={**env, "PDF_SIGNER_EXPORT_SMOKE": str(profile)},
+        check=False,
+        timeout=100,
+    )
+    if result.returncode:
+        raise ValueError(f"Frozen export failed with status {result.returncode}")
+    for extension, member in (
+        ("docx", "word/document.xml"),
+        ("xlsx", "xl/workbook.xml"),
+    ):
+        with zipfile.ZipFile(profile / f"smoke.{extension}") as package:
+            if member not in package.namelist() or package.testzip() is not None:
+                raise ValueError(
+                    f"Frozen export produced an invalid {extension} package"
+                )
+
+
 def _macos(dmg: Path, profile: Path, out: Path) -> None:
     app = macos_copy(dmg, profile)
     executable = app / "Contents/MacOS/pdf-signer"
@@ -171,6 +195,7 @@ def _macos(dmg: Path, profile: Path, out: Path) -> None:
     sample_pdf(sample)
     relative = Path("Library/Application Support/pdf-signer/settings.json")
     env = _profile_env(profile)
+    _exercise_export(executable, profile, env)
     _exercise(
         [str(executable), str(sample)],
         sample,
@@ -212,6 +237,7 @@ def main() -> None:
             ) as executable:
                 env = _profile_env(profile)
                 _exercise_mapi_helper(executable, env)
+                _exercise_export(executable, profile, env)
                 _exercise(
                     [str(executable), str(sample)],
                     sample,

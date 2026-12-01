@@ -43,7 +43,7 @@ pdf_signer/
     search.py               text search -> list of (page, rects in PDF points)
     links.py                PDF link hotspots in canonical coordinates and local destinations
     render.py               page -> QImage (needs QtGui only)
-    export/                 neutral content model and editable export writers
+    export/                 PDF resource preflight and page extraction, neutral content, format writers
   ui/
     main_window.py          menus, toolbar (with free slot), status bar, dock layout
     page_view.py            continuous strip: QGraphicsView + lazy PageItem
@@ -69,6 +69,7 @@ Added by later tasks (new files only):
 | 10a-4 macOS share | `core/share/{macos,macos_bridge,macos_files}.py` | The bridge owns PyObjC imports and schedules AppKit calls on the main thread. Finder and app launches use argv, and Cocoa services receive file URLs. |
 | 10b installers | `packaging/windows/`, `packaging/macos/`, `packaging/doctypes.py`, `.github/workflows/package.yml`, [installation instructions](install.md) | done |
 | 7 acceptance | Full design §9 acceptance pass on all three systems | Existing viewer and editing entry points |
+| 19 editable PDF export | `core/export/`, `ui/export_{actions,dialog,stepper,worker}.py` | Reuse the save snapshot on the GUI thread. A worker writes the chosen format atomically from extracted content. |
 
 New keys go into the existing `strings/*.py`; new settings fields get defaults in
 `Settings` (§5). Neither needs a migration.

@@ -17,6 +17,9 @@ NAMESPACES = (
 
 def table_xml(name: str, tables: tuple[TableBlock, ...]) -> str:
     """Serialize one ODF table or sheet, with text-only cells."""
+    columns = max((len(row) for block in tables for row in block.rows), default=1)
+    # Writer uses the declarations to build the grid when importing a text table.
+    grid = f'<table:table-column table:number-columns-repeated="{columns}"/>'
     rows: list[str] = []
     for block in tables:
         if rows:
@@ -29,4 +32,6 @@ def table_xml(name: str, tables: tuple[TableBlock, ...]) -> str:
                 for value in row
             )
             rows.append(f"<table:table-row>{cells}</table:table-row>")
-    return f"<table:table table:name={quoteattr(name)}>{''.join(rows)}</table:table>"
+    return (
+        f"<table:table table:name={quoteattr(name)}>{grid}{''.join(rows)}</table:table>"
+    )

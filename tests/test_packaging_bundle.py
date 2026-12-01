@@ -57,6 +57,11 @@ def test_windows_bundle_requires_all_resources(
     shutil.copytree(ROOT / "pdf_signer/resources", data / "pdf_signer/resources")
     for notice in ("LICENSE", "THIRD_PARTY.md"):
         (data / notice).touch()
+    template = data / "docx/templates/default.docx"
+    template.parent.mkdir(parents=True)
+    with pytest.raises(FileNotFoundError, match=r"default\.docx"):
+        build.verify_bundle(tmp_path)
+    template.touch()
     build.verify_bundle(tmp_path)
     (data / "pdf_signer/resources/fonts/DejaVuSans.ttf").unlink()
     with pytest.raises(FileNotFoundError, match=r"DejaVuSans\.ttf"):

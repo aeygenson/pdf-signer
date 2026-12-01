@@ -7,6 +7,10 @@ from typing import Final
 from .verify import ExportError
 
 MAX_OUTPUT_BYTES: Final = 256 * 1024 * 1024
+MAX_PDF_BYTES: Final = 200 * 1024 * 1024
+MAX_IMAGE_BYTES: Final = 150 * 1024 * 1024
+MAX_IMAGES: Final = 2000
+MAX_PAGES: Final = 500
 TIMEOUT_SECONDS: Final = 60
 
 

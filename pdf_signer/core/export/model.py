@@ -2,6 +2,11 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pdf_signer.core.geometry import Rect
+    from pdf_signer.core.overlay import Kind
 
 
 class ExportFormat(StrEnum):
@@ -11,6 +16,28 @@ class ExportFormat(StrEnum):
     XLSX = "xlsx"
     ODT = "odt"
     ODS = "ods"
+
+
+@dataclass(frozen=True, slots=True)
+class MarkSpec:
+    """Describe a vector mark in displayed PDF points."""
+
+    page_index: int
+    kind: Kind
+    color: str
+    box: Rect
+    rotation: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ExportJob:
+    """Hold the baked PDF and options for GUI-thread extraction."""
+
+    data: bytes
+    marks: tuple[MarkSpec, ...]
+    had_whiteouts: bool
+    fmt: ExportFormat
+    sheet_prefix: str
 
 
 @dataclass(frozen=True, slots=True)

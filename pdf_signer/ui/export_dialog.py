@@ -35,7 +35,8 @@ class ExportDialog(QDialog):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setWordWrap(True)
             layout.addWidget(label)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel, self)
+        buttons = QDialogButtonBox(self)
+        buttons.addButton(tr("export.cancel"), QDialogButtonBox.ButtonRole.RejectRole)
         action = buttons.addButton(
             tr("export.action"), QDialogButtonBox.ButtonRole.AcceptRole
         )

@@ -119,8 +119,8 @@ LibreOffice Writer .odt / LibreOffice Calc .ods, default Word; plain-text labels
 and `export.whiteout_warning`; Export/Cancel; the note does NOT say added items are left out).
 Then `QFileDialog.getSaveFileName(..., options=DontUseNativeDialog)` with default
 `<source stem>.<suffix>` next to the source (`Path.home()` for an unsaved converted document).
-The path comes only from this dialog. A name without the format suffix gets it appended
-(`a.pdf` → `a.pdf.docx`), so the target never ends in `.pdf` and cannot be the source; if the
+The path comes only from this dialog. Its resolved path and file identity must differ from the
+source. A name without the format suffix gets it appended (`a.pdf` → `a.pdf.docx`); if the
 changed name exists, ask to overwrite (as `save_actions.py:100`). Then: page
 count check, bake (decision 1), build `ExportJob`, start the stepper; on `finished` start the
 write worker. Success: status bar `export.done`; skipped counts > 0 → `QMessageBox.information`
@@ -142,10 +142,12 @@ Per `Extractor.step()` = one page (`guard.check()` before each page, table, imag
 2. Tables: if the drawings guard allows, `page.find_tables()`; keep tables with >= 2 rows and
    columns; cells from `table.extract()`. Text blocks overlapping a kept table by >= 50% leave
    the paragraph flow.
-3. Images: `page.get_image_info(xrefs=True)` (metadata only); limits checked on it; only accepted
-   images call `doc.extract_image(xref)`. `png`/`jpeg` without mask are used as is. Everything
-   else (CMYK, soft mask such as signatures with transparent background) goes through
-   `pymupdf.Pixmap`, RGB, mask as alpha, `tobytes("png")`. Undecodable → skipped and counted.
+3. Images: GUI-thread preflight before bake and extraction checks image/mask dimensions, bits and
+   counts from PDF objects. Inline or uninspectable encodings raise `export.image_preflight`.
+   After preflight, hash base pixels to find unmasked xrefs and call `doc.extract_image(xref)`.
+   Masked placements use their own paint's alpha, since identical pixels can have different masks.
+   PNG/JPEG stay encoded when possible. Convert CMYK, masks and rotated images as needed.
+   Undecodable images are skipped and counted.
 4. Marks of the page are added as `ImageBlock`s (decision 2).
 5. Blocks of a page sorted by `(round(y0, 1), x0)`; one `PageContent`.
 At the end (`content()`): no-text check (decision 3); nothing at all → `export.empty`; xlsx/ods

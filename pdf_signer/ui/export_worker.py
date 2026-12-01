@@ -35,37 +35,48 @@ class ExportSignals(QObject):
     done = Signal(object)
 
 
+@dataclass(frozen=True, slots=True)
+class ExportTarget:
+    """Describe the chosen format, path, and source protections."""
+
+    path: Path
+    fmt: ExportFormat
+    sheet_prefix: str
+    private: bool
+    source: Path | None = None
+
+
 class ExportWriteWorker(QRunnable):
     """Build and write output using only immutable extracted content."""
 
     def __init__(
         self,
         content: ExportContent,
-        fmt: ExportFormat,
-        sheet_prefix: str,
-        target: Path,
+        target: ExportTarget,
         guard: Guard,
-        *,
-        private: bool,
     ) -> None:
         """Keep the inputs and the shared cancellation and deadline guard."""
         super().__init__()
         self.signals = ExportSignals()
         self._content = content
-        self._fmt = fmt
-        self._sheet_prefix = sheet_prefix
         self._target = target
         self._guard = guard
-        self._private = private
 
     def run(self) -> None:
         """Serialize, commit atomically, and report one outcome."""
         try:
+            target = self._target
             result = build_export(
-                self._content, self._fmt, self._sheet_prefix, self._guard
+                self._content, target.fmt, target.sheet_prefix, self._guard
             )
             self._guard.check()
-            write_export(result, self._fmt, self._target, private=self._private)
+            write_export(
+                result,
+                target.fmt,
+                target.path,
+                private=target.private,
+                source=target.source,
+            )
         except ExportCancelled:
             outcome = ExportOutcome(cancelled=True)
         except ExportError as error:

@@ -44,9 +44,15 @@ def build_export(
 
 
 def write_export(
-    result: ExportResult, fmt: ExportFormat, target: Path, *, private: bool
+    result: ExportResult,
+    fmt: ExportFormat,
+    target: Path,
+    *,
+    private: bool,
+    source: Path | None = None,
 ) -> None:
     """Verify the staging file before replacing the selected target."""
+    check_destination(target, source)
     try:
         atomic_write_bytes(
             target,
@@ -56,3 +62,17 @@ def write_export(
         )
     except OSError as error:
         raise ExportError("export.write_failed") from error
+
+
+def check_destination(target: Path, source: Path | None) -> None:
+    """Reject a destination that resolves to the source or shares its identity."""
+    if source is None:
+        return
+    try:
+        same = target.resolve() == source.resolve() or (
+            target.exists() and source.exists() and target.samefile(source)
+        )
+    except (OSError, RuntimeError, ValueError) as error:
+        raise ExportError("export.write_failed") from error
+    if same:
+        raise ExportError("save.same_file")

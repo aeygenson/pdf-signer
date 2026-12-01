@@ -1,6 +1,6 @@
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QRadioButton, QWidget
+from PySide6.QtWidgets import QDialogButtonBox, QLabel, QRadioButton, QWidget
 from pytestqt.qtbot import QtBot
 
 from pdf_signer.core.export import ExportFormat
@@ -31,5 +31,11 @@ def test_export_dialog_choices_and_notes(qtbot: QtBot, language: str) -> None:
             tr("export.whiteout_warning"),
         }
         assert all(label.textFormat() == Qt.TextFormat.PlainText for label in notes)
+        buttons = dialog.findChild(QDialogButtonBox)
+        assert buttons is not None
+        assert {button.text() for button in buttons.buttons()} == {
+            tr("export.action"),
+            tr("export.cancel"),
+        }
     finally:
         set_language(previous)

@@ -18,6 +18,7 @@ image. Linux exercises the source installer in CI. These are the checks for sect
 | 9. Test PDF writing, the library and background separation | `tests/test_bake_save.py::test_baked_positions_redaction_and_subset`, `tests/test_library_store.py::test_mutations_and_restart`, and `tests/test_from_scan.py::test_scan_separates_ink_and_handles_four_independent_cuts`. | CI matrix | Covered by automation. |
 | 10. Open Cyrillic DOCX and ODT and save a signed PDF | `tests/test_acceptance_office.py::test_writer_document_opens_and_saves_signed_pdf` checks live LibreOffice conversion, the signed name, PDF text and source hash. `tests/test_convert_libreoffice.py::test_real_writer_conversion_can_be_searched_and_signed` embeds a signature image. `tests/test_convert_ui_missing.py::test_missing_converter_shows_install_hint_without_launching_job` covers missing converters. | CI matrix | Word and Pages where installed. |
 | 11. Register the installed application | `tests/test_acceptance_install_linux.py::test_install_sh_registers_clean_profile` checks an isolated real install. `tests/test_packaging_metadata.py::test_macos_plist_lists_alternate_handlers` checks generated metadata. `tests/ci_smoke_built.py` exercises the built app and calls `tests/ci_installed.py` to check the Windows registry and installed macOS plist. | Linux CI and Windows/macOS Package. Metadata tests run across the CI matrix. | Menu and Open With entries, first launch, and native handoff. |
+| PDF export to Word, Excel, Writer and Calc (3.10) | `tests/test_export_extract.py` reads all four formats back. Export tests cover resource limits, cancellation, source identity and atomic writing. Screenshot CI captures the export dialog in light and dark. `tests/ci_smoke_built.py` exports DOCX and XLSX with the frozen app. | CI matrix and Windows/macOS Package | Check an edited PDF in Word, Excel, LibreOffice and Google Docs/Sheets. |
 
 To run the Linux installer check locally, set `CI=true` and run
 `python -m pytest -q tests/test_acceptance_install_linux.py --durations=1` as a regular user.
@@ -32,6 +33,10 @@ when two app instances write to the library at the same instant. Render timing a
 read-back complement the live checks in other viewers.
 
 ## Live checklist
+
+- Export an edited text PDF in all four formats. Open the results in Word, Excel and LibreOffice,
+  then import them in Google Docs and Sheets. Check the approximate layout, signature and typed text
+  in word-processing files and the table cells in spreadsheets.
 
 Use only a build from the project's canonical repository at a commit a maintainer reviewed, as
 described in [install.md](install.md). Do not apply the SmartScreen or Gatekeeper steps below to
