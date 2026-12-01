@@ -1,8 +1,10 @@
 """Exercise export permission enforcement before the staged write."""
 
+import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,7 @@ import pytest
 from pdf_signer.core import fsutil, windows_export
 from pdf_signer.library.model import LibraryError
 from pdf_signer.library.store import Library
+from pdf_signer.paths import legacy_backup_dir, library_db
 
 
 def test_export_stage_failure_preserves_target(
@@ -85,3 +88,36 @@ def test_windows_private_creation_failure_preserves_target(
     assert target.read_bytes() == b"previous export"
     assert len(failed) == 1
     assert not failed[0].exists()
+
+
+@pytest.mark.parametrize("protected_path", [library_db, legacy_backup_dir])
+def test_export_refuses_case_alias(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    protected_path: Callable[[Path], Path],
+) -> None:
+    library = Library(tmp_path)
+    original = protected_path(tmp_path)
+    alias = original.with_name(original.name.upper())
+    preserved = original
+    target = alias
+    if protected_path is legacy_backup_dir:
+        original.mkdir()
+        preserved = original / "preserved.json"
+        preserved.write_bytes(b"legacy library")
+        target = alias / "export.json"
+    saved = preserved.read_bytes()
+    if not alias.exists():
+        # Model case-insensitive stat results when the volume is case-sensitive.
+        original_stat = Path.stat
+
+        def stat(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+            if path == alias:
+                path = original
+            return original_stat(path, follow_symlinks=follow_symlinks)
+
+        monkeypatch.setattr(Path, "stat", stat)
+
+    with pytest.raises(LibraryError, match="save_failed"):
+        library.export_to(target)
+    assert preserved.read_bytes() == saved

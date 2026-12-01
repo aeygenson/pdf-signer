@@ -31,6 +31,14 @@ from .model import LibraryError, LibraryItem, Person, defaults
 log = logging.getLogger("pdf_signer.library.store")
 
 
+def _same_file(path: Path, entry: Path) -> bool:
+    try:
+        return path.samefile(entry)
+    except FileNotFoundError:
+        # A new export or an absent SQLite sidecar has no identity yet.
+        return False
+
+
 class LibraryStorage(QObject):
     """Track the current library snapshot and its storage availability."""
 
@@ -143,8 +151,12 @@ class LibraryStorage(QObject):
             *legacy_paths(self._root),
             legacy_backup_dir(self._root),
         )
-        if any(target.is_relative_to(entry) for entry in protected):
-            raise LibraryError("library.save_failed")
+        ancestors = (target, *target.parents)
+        for entry in protected:
+            if target.is_relative_to(entry) or any(
+                _same_file(ancestor, entry) for ancestor in ancestors
+            ):
+                raise LibraryError("library.save_failed")
         if target.parent == self._root and target.name.startswith(
             library_staging_prefix(self._root)
         ):
