@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 1,
+  "role": "architect",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Post-save handlers miss native MuPDF errors, so item 2 (any post-save error shown as a saved warning) is not fully met.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_private_group.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/ui/save_actions.py:178",
+      "description": "Task item 2: any error after the file is saved must show the saved warning. _after_save catches only OSError, ValueError and RuntimeError; pymupdf.mupdf.FzErrorBase derives from Exception, so a native MuPDF error during set_document or the form rebuild propagates with no warning (the project already handles this class at core/bake.py:93). Add FzErrorBase to the post-save handlers, make sure saved.close() cleanup cannot mask the warning, and add a UI test that injects the native error."
+    }
+  ]
+}
