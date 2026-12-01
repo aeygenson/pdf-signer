@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pymupdf
 import pytest
-from platform_marks import posix_only
+from platform_marks import message_box_title, posix_only
 from PySide6.QtWidgets import QMessageBox
 from test_editing_ui import editing_window as editing_window
 from test_fsutil_post_commit import fail_directory_close
@@ -71,7 +71,12 @@ def test_post_save_warning(
                 stage in {"settings", "recent"}
             )
         assert warnings == [
-            (QMessageBox.Icon.Warning, tr("save.saved_title"), tr(warning), 1)
+            (
+                QMessageBox.Icon.Warning,
+                message_box_title(tr("save.saved_title")),
+                tr(warning),
+                1,
+            )
         ]
         with pymupdf.open(target) as pdf:
             assert pdf[0].get_drawings()

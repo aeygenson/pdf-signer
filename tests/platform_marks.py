@@ -18,3 +18,8 @@ def needs_libreoffice() -> NoReturn:
     if os.environ.get("PDF_SIGNER_REQUIRE_LIBREOFFICE") == "1":
         pytest.fail(reason)
     pytest.skip(reason)
+
+
+def message_box_title(title: str) -> str:
+    """Return the title a QMessageBox keeps here: Qt on macOS keeps none."""
+    return "" if sys.platform == "darwin" else title

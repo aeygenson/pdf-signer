@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pymupdf
 import pytest
+from platform_marks import message_box_title
 from PySide6.QtWidgets import QMessageBox
 from test_editing_ui import editing_window as editing_window
 
@@ -45,7 +46,11 @@ def test_saved_warning_despite_cleanup_error(
 
     assert closed == [target]
     assert warnings == [
-        (QMessageBox.Icon.Warning, tr("save.saved_title"), tr("save.after_error"))
+        (
+            QMessageBox.Icon.Warning,
+            message_box_title(tr("save.saved_title")),
+            tr("save.after_error"),
+        )
     ]
     assert window.document is original
     with pymupdf.open(target) as pdf:

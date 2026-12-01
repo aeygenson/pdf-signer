@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
+from platform_marks import message_box_title
 from PySide6.QtWidgets import QMessageBox
 from test_editing_ui import editing_window as editing_window
 
@@ -41,7 +42,7 @@ def test_failed_replacement_keeps_target_and_says_failed(
             patch.setattr(QMessageBox, "exec", capture)
             patch.setattr(os, "replace", deny)
             assert not window.editing.saving.write(target, overwrite=True)
-        assert shown == [(tr("error.title"), tr("save.failed"))]
+        assert shown == [(message_box_title(tr("error.title")), tr("save.failed"))]
         assert tr("save.failed") != tr("save.after_error")
         assert target.read_bytes() == b"old"
         assert not [p for p in tmp_path.iterdir() if p.suffix == ".tmp"]
