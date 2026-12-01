@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "security",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Windows export can restore revoked read access when an existing destination's DACL changes during export.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-019.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/acceptance.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/writer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/write_xlsx.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/preflight.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/drawing_budget.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_export_security.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-019/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-019/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/fsutil.py:201",
+      "description": "The Windows overwrite path copies the destination DACL once at windows_export.py:40, then unconditionally replaces the destination after writing and verifying the stage. If an administrator revokes a second account's read access after capture and before replace, the overwrite can restore that account's access and expose newly exported contents. The existing native test covers a stable owner-only DACL; its rename-race test covers a previously absent destination. This is a new variant of the earlier Windows export permission issue, inferred from code review and Windows API semantics. Preserve the access restrictions through commit or refuse the overwrite safely if preservation cannot be guaranteed (PY-ERR-7)."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The decision determines whether Windows export needs a commit-time permission guarantee or a documented limitation."
+  }
+}

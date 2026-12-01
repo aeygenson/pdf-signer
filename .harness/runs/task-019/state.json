@@ -1,0 +1,14 @@
+{
+  "task_id": "task-019",
+  "workflow": "task",
+  "round": 4,
+  "max_rounds": 5,
+  "stage": "done",
+  "pull_request": {
+    "number": 24,
+    "url": "https://github.com/aeygenson/pdf-signer/pull/24"
+  },
+  "rejected_in_a_row": {
+    "security": 1
+  }
+}

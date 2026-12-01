@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 3,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Round 3 fixes match the design: Windows private staging, streamed XLSX worksheets, table grid budget.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/export/writer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/write_xlsx.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/extract.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_export_security.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

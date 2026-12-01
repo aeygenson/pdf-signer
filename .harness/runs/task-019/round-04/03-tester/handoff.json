@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "tester",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Drawing budget still refuses ordinary larger tables and ruled pages, the same kind of problem as round 3; the rule needs a decision.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_export_round4_probes.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/drawing_budget.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/export/drawing_budget.py:84",
+      "description": "Edge-pair ceiling (rect counted 8 edges) raises export.too_large for 150 rect cells (two 15x5 tables) and for a 300-line page even in DOCX/ODT, contrary to design line 142 (skip table detection only). Repro: pytest tests/test_export_round4_probes.py -> 3 failed, 1 passed."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The answer changes code: skip table detection instead of refusing the export when the budget is exceeded."
+  }
+}

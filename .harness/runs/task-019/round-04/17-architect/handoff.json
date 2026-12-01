@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Added the accepted Windows-permissions race to the design Risks and to the acceptance residual risks; the result goes to the user for acceptance once CI and Package are green on all three systems.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-019.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/acceptance.md",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

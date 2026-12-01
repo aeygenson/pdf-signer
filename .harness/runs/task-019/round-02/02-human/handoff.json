@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 2,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Design approved by the orchestrator: it follows the user's answers (added items exported as on screen via the baked snapshot, cells as text) and the agreed dependencies (python-docx, openpyxl exact pins; own ODF writer). Accepted: refusal on WhiteoutFallback, export.empty, bake on the GUI thread as a documented risk, the test-only frozen-app hook. Developer: implement everything in ONE round, ending green on Linux (full suite from the task worktree with the main venv, gate). Check the pinned wheels install on all three systems in CI. Do not change .github/workflows; if a workflow change is needed, stop with needs_human. At the end the task goes to the human for acceptance after CI; do not finish it directly.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

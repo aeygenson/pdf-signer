@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 2,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "Export needs a process-isolated PyMuPDF design and a decision on Linux Package coverage.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-019.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/acceptance.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/render_queue.py",
+      "action": "read"
+    },
+    {
+      "path": ".github/workflows/package.yml",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "docs/design/task-019.md:45",
+      "description": "QRunnable would run PyMuPDF extraction in the viewer process while the GUI can still render via its timer. PyMuPDF 2.2 initializes the native binding in single-threaded mode, and upstream documents possible crashes from using multiple threads. Opening separate Document objects does not isolate native state. Move export extraction to a separate process."
+    },
+    {
+      "severity": "medium",
+      "location": ".github/workflows/package.yml:29",
+      "description": "The Package matrix contains Windows and macOS arm64 only. Linux CI can go green while the required Linux Package check never runs. Confirm the existing Linux source-installer CI check satisfies Linux acceptance, or have the orchestrator add a Linux Package job."
+    }
+  ],
+  "answer_to": {
+    "role": "architect",
+    "reason": "The architect should revise the export worker design and record the orchestrator's decision on Linux packaging coverage."
+  }
+}

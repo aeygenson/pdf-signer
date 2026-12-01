@@ -11,6 +11,8 @@ Later tasks add modules and register their actions with the existing window.
 | Python | 3.14 (`requires-python = ">=3.14,<3.15"`) | PSF | |
 | PySide6 (Qt 6) | `PySide6-Essentials==6.12.0` | LGPL-3.0 | Qt and Shiboken from the wheels |
 | PyMuPDF | `PyMuPDF==2.2` | AGPL-3.0 | See LICENSE for the project licence |
+| python-docx, openpyxl | Exact runtime pins | MIT | Word and Excel package writers |
+| lxml, et-xmlfile, typing-extensions | Exact runtime pins | BSD-3-Clause, MIT, PSF-2.0 | Dependencies of the Office writers |
 | pytest, pytest-qt | dev extras, exact pins | MIT | `[project.optional-dependencies] dev` |
 | Fonts (task 3) | bundled files in `pdf_signer/resources/fonts/` | SIL OFL 1.1 | each font keeps its `OFL.txt` next to it |
 
@@ -41,6 +43,7 @@ pdf_signer/
     search.py               text search -> list of (page, rects in PDF points)
     links.py                PDF link hotspots in canonical coordinates and local destinations
     render.py               page -> QImage (needs QtGui only)
+    export/                 PDF resource preflight and page extraction, neutral content, format writers
   ui/
     main_window.py          menus, toolbar (with free slot), status bar, dock layout
     page_view.py            continuous strip: QGraphicsView + lazy PageItem
@@ -66,6 +69,7 @@ Added by later tasks (new files only):
 | 10a-4 macOS share | `core/share/{macos,macos_bridge,macos_files}.py` | The bridge owns PyObjC imports and schedules AppKit calls on the main thread. Finder and app launches use argv, and Cocoa services receive file URLs. |
 | 10b installers | `packaging/windows/`, `packaging/macos/`, `packaging/doctypes.py`, `.github/workflows/package.yml`, [installation instructions](install.md) | done |
 | 7 acceptance | Full design §9 acceptance pass on all three systems | Existing viewer and editing entry points |
+| 19 editable PDF export | `core/export/`, `ui/export_{actions,dialog,stepper,worker}.py` | Reuse the save snapshot on the GUI thread. A worker writes the chosen format atomically from extracted content. |
 
 New keys go into the existing `strings/*.py`; new settings fields get defaults in
 `Settings` (§5). Neither needs a migration.

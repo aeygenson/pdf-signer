@@ -28,6 +28,7 @@ from pdf_signer.themes import apply_theme
 from . import viewer_actions
 from .convert_actions import ConvertActions
 from .editing import Editing
+from .export_actions import ExportActions
 from .page_view import PageView
 from .password_dialog import open_with_password
 from .recent import populate_recent
@@ -103,6 +104,7 @@ class MainWindow(QMainWindow):
         viewer_actions.build_toolbar(self)
         self.editing = Editing(self)
         self.converting = ConvertActions(self)
+        self.exporting = ExportActions(self)
         self.toolbar_style = ToolbarStyle(self)
         translator.changed.connect(self.retranslate)
         self.retranslate()
@@ -146,6 +148,7 @@ class MainWindow(QMainWindow):
             "zoom_out",
             "fit_width",
             "fit_page",
+            "export",
         ):
             self.actions[key].setEnabled(self.document is not None)
         self.toolbar_style.refresh()
@@ -284,6 +287,7 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
             self.converting.cancel()
+            self.exporting.shutdown()
             self.editing.clear()
             self.save_settings()
             self.pages.renders.reset()

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 2,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Revised design approved by the orchestrator (GUI-thread PyMuPDF stepper, pure-Python writer on a worker, no Linux Package job). Developer: implement everything in ONE round, ending green on Linux (full suite from the task worktree with the main venv, gate). Do not change .github/workflows; if a workflow change is needed, stop with needs_human. At the end the task goes to the human for acceptance after CI; do not finish it directly.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

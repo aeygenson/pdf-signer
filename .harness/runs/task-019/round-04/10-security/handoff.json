@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "security",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "A Windows export from an unencrypted PDF can broaden the access permissions of an existing owner-only destination.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-019.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/acceptance.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/export_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/writer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/write_xlsx.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/drawing_budget.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_export_security.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_export_round4_probes.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-019/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-019/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/export/writer.py:62",
+      "description": "On ACL-capable Windows, replacing an existing owner-only Office output with an export from an unencrypted PDF uses ordinary staging even if the source was itself access-restricted. In a directory with inheritable read access for other accounts, both the temporary file and the replacement can become readable by those accounts. The Linux routing probe confirmed that private=False bypasses protected staging. A native regression should compare the ACL of an owner-only destination before and after an ordinary overwrite in a directory granting inheritable read access. Preserve the destination access restrictions before writing any bytes, or refuse the overwrite if they cannot be preserved (PY-ERR-7). The shared Windows Save behavior predates this task. Export introduces this use of it."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "Authorization would let the developer enforce the destination access restrictions for Windows export overwrites and add a native regression."
+  }
+}

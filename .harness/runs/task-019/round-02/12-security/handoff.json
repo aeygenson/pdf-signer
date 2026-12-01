@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 2,
+  "role": "security",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Private Windows exports can expose decrypted data through inherited destination permissions.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-019.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/writer.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/write_xlsx.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/export/extract.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_export_permissions.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-019/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-019/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/export/writer.py:57",
+      "description": "A user exporting a password-protected PDF on Windows passes private=True, but only a POSIX mode reaches atomic_write_bytes. The Windows branch skips that mode and creates a stage with inherited permissions, even when replacing an existing owner-only export. Users who have inherited read access in the destination directory can read the decrypted stage or replacement. The same gap predates this task in PDF Save. Route private exports through the existing Windows protected-DACL stage before writing confidential bytes and add a Windows regression in an ACL-inheriting directory (PY-ERR-7)."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/export/write_xlsx.py:33",
+      "description": "New in XLSX export. openpyxl 3.1.5 stages plaintext worksheet XML in the process temporary directory even with a BytesIO destination. A simulated ZIP member write failure after worksheet serialization left the synthetic cell contents on disk after build_xlsx returned an error. The application's atomic cleanup never sees that file. A failure or abrupt exit can leave recoverable worksheet data behind, with exposure depending on the temporary directory's permissions. Avoid on-disk worksheet staging or confine and clean it on every handled failure. Add an XLSX serialization-failure regression (PY-SEC-3, PY-ERR-7)."
+    },
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/export/extract.py:171",
+      "description": "New in export. A document author can supply a dense ruled page within the drawing and stream limits. PyMuPDF materializes the intersections and cells before find_tables returns, and the export cell cap runs only afterward. The unchecked intermediate can exhaust memory or stall the GUI before the translated refusal. Bound table candidate work before materializing the grid and cover refusal with a small fixture and a lowered budget (PY-ERR-6)."
+    }
+  ]
+}

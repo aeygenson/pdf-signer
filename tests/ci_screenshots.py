@@ -18,6 +18,7 @@ from pdf_signer.i18n import tr
 from pdf_signer.library.hand_fonts import FONTS
 from pdf_signer.library.model import INITIALS, SIGNATURE
 from pdf_signer.library.render_typed import render_typed
+from pdf_signer.ui.export_dialog import ExportDialog
 from pdf_signer.ui.library_dialog import LibraryDialog
 
 if TYPE_CHECKING:
@@ -176,6 +177,7 @@ def _capture_theme(
         capture_desktop(platform, desktop)
     validate_png(desktop, 600)
     _capture_library(window, out / f"library-{theme}.png")
+    _capture_export(window, out / f"export-dialog-{theme}.png")
     validate_png(out / f"menu-{theme}.png", 200)
     main = validate_png(out / f"main-{theme}.png", 600)
     toolbar = validate_png(out / f"toolbar-{theme}.png", 200)
@@ -184,6 +186,19 @@ def _capture_theme(
         toolbar.pixel(toolbar.width() // 2, toolbar.height() - 3),
         window.palette().window().color().lightness(),
     )
+
+
+def _capture_export(window: MainWindow, path: Path) -> None:
+    dialog = ExportDialog(window)
+    try:
+        dialog.show()
+        QTest.qWait(100)
+        if not dialog.grab().save(str(path), "PNG"):
+            raise ValueError(f"{path.name}: Export dialog could not be saved")
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+    validate_png(path, 400)
 
 
 def _capture(app: QApplication, platform: str, out: Path, profile: Path) -> int:

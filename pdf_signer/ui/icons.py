@@ -20,6 +20,7 @@ ICON_FILES: Final[dict[str, str]] = {
     "open": "folder-open",
     "save": "save",
     "save.as": "save-all",
+    "export": "save-all",
     "share": "share-2",
     "form.flatten": "layers",
     "quit": "log-out",

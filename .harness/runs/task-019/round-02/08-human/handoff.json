@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 2,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Orchestrator: your recommended answer is approved (hardening, no product trade-off). Add a metadata/resource preflight on the GUI thread before bake and before extraction: read image dimensions, bits and counts from the PDF objects (for example xref keys Width/Height/BitsPerComponent/SMask) without decoding; fail with a clear export error before any call that decodes pixels when an image or mask is over the limits or its size cannot be read without decoding. Keep the approved architecture, the baked snapshot and the whiteout guarantees. Add the regression that sees zero Pixmap constructions for an oversized image. Also approved: the destination check from your notes (resolved path and file identity against the source, as Save As does, with a regression). Update docs/design/task-019.md briefly for the preflight (stay <= 250 lines, or note the overrun). Continue the same round and finish the remaining work: extraction and GUI stepper, source/destination integration, end-to-end tests, acceptance row, frozen-resource check and smoke hook. Do not change .github/workflows.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

@@ -89,6 +89,7 @@ def verify_resources(data: Path) -> None:
     paths = [
         *(data / notice for notice in NOTICES),
         resources / "fonts/DejaVuSans.ttf",
+        data / "docx/templates/default.docx",
         *(resources / "icons" / f"{name}.svg" for name in ICON_FILES.values()),
     ]
     # Compare with the source inventory, including every font's OFL notice.

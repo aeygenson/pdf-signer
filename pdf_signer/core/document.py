@@ -206,6 +206,10 @@ class PdfDocument:
             raise ValueError("Invalid page order")
         self.order = order
 
+    def pdf_for_export(self) -> pymupdf.Document:
+        """Borrow the live PDF for read-only export preflight on the GUI thread."""
+        return self._document
+
     def export_bytes(self) -> bytes:
         """Serialize the open PDF without encryption for the save pipeline."""
         data = self._document.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE, garbage=0)

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Orchestrator decision (follows the design's own rule at docs/design/task-019.md:142; no product trade-off): change the rule, not the numbers. When the drawing/edge budget on a page is exceeded, skip table detection for that page only: keep its text and images, count the page as 'tables skipped' in the export summary, as for pages with more than 20,000 drawings; never raise export.too_large for this. Count each rectangle once (do not add the envelope edges on top of the item edges). Keep the hostile-input bound (1500 distinct lines stays bounded and fast). Make the tester's tests/test_export_round4_probes.py pass unchanged, run the full suite and gate, and hand off.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}

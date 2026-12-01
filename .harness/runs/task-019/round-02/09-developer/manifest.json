@@ -1,0 +1,29 @@
+{
+  "harness_version": "0.10.0",
+  "role": "developer",
+  "agent": "codex",
+  "agent_version": "0.172.0",
+  "model": null,
+  "effort": null,
+  "skills": [
+    {
+      "name": "common",
+      "fingerprint": "d3e97ce562d327c5"
+    },
+    {
+      "name": "developer",
+      "fingerprint": "cc85a1d43b58f5b0"
+    },
+    {
+      "name": "agent-codex",
+      "fingerprint": "f54b0460c0d8f873"
+    },
+    {
+      "name": "python-guidelines",
+      "fingerprint": "1800d9c4439142d0"
+    }
+  ],
+  "mcp": [],
+  "plugins": [],
+  "prompt": "c9aa8b8aef28b57f"
+}

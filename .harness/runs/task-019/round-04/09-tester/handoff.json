@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Drawing budget now skips tables page-locally; all round 3/4 probes, export tests and gate pass.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/export/drawing_budget.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_export_round4_probes.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

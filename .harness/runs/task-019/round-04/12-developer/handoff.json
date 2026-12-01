@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Windows document export preserves the destination DACL before writing, and the full Linux suite, quality gate and frozen smoke passed.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/export/writer.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/windows_export.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_export_security.py",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

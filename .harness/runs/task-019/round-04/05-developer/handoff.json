@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "developer",
+  "verdict": "needs_human",
+  "next_role": "human",
+  "summary": "The approved drawing-budget fix works, but the unchanged round 4 probes conflict with the approved text threshold and fail the Ruff gate.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/core/export/drawing_budget.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_export_security.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_export_round4_probes.py",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-019.md",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "tests/test_export_round4_probes.py:61",
+      "description": "The DOCX and ODT probes use six non-whitespace characters. Running this file reaches export.no_text per docs/design/task-019.md:42. Use at least 20 non-whitespace characters to exercise the intended drawing-budget behavior."
+    },
+    {
+      "severity": "medium",
+      "location": "tests/test_export_round4_probes.py:51",
+      "description": "The unchanged probe fails the Ruff lint (PT017) and format checks in tests/test_code_quality.py. Update the exception check and format the probe with its dense-line time and cleanup checks intact."
+    }
+  ],
+  "answer_to": {
+    "role": "developer",
+    "reason": "The recommended decision authorizes corrections to the tester's fixtures and Ruff findings while preserving the approved export behavior."
+  }
+}
