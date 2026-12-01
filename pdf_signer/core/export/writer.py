@@ -59,6 +59,7 @@ def write_export(
             result.data,
             mode=0o600 if private else None,
             verify=lambda path: verify_package(path, fmt),
+            private_export=private,
         )
     except OSError as error:
         raise ExportError("export.write_failed") from error

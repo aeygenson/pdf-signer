@@ -1,6 +1,6 @@
 """Extract one bounded page at a time on the GUI thread."""
 
-from collections.abc import Iterator, Sized
+from collections.abc import Iterator
 from contextlib import contextmanager
 from operator import itemgetter
 from typing import Final, TypedDict, TypeGuard, cast
@@ -29,6 +29,7 @@ _MAX_TEXT: Final = 5_000_000
 _MAX_CELLS: Final = 200_000
 _MAX_TABLES: Final = 50
 _MAX_DRAWINGS: Final = 20_000
+_MAX_TABLE_CANDIDATES: Final = 4_096
 _MAX_BLOCKS: Final = 5_000
 
 type LocatedBlock = tuple[pymupdf.Rect, Block]
@@ -51,19 +52,35 @@ class _TextBlock(TypedDict):
 
 
 class _Drawing(TypedDict):
-    items: Sized
+    items: list[tuple[object, ...]]
+    closePath: bool
 
 
 def _within_drawing_budget(page: pymupdf.Page) -> bool:
     remaining = _MAX_DRAWINGS
+    edges = 0
 
     def check(drawing: _Drawing) -> None:
-        nonlocal remaining
-        remaining -= max(1, len(drawing.get("items", ())))
+        nonlocal remaining, edges
+        if remaining < 0:
+            return
+        items = drawing.get("items", [])
+        remaining -= max(1, len(items))
+        if remaining >= 0:
+            # MuPDF can emit four enclosing edges per path, a closing edge,
+            # one edge per line and four per rectangle or quadrilateral.
+            edges += 4 + int(drawing.get("closePath", False))
+            for kind, *_ in items:
+                edges += 1 if kind == "l" else 4 if kind in ("re", "qu") else 0
 
     # The callback avoids retaining all paths in memory before applying the cap.
     page.get_cdrawings(callback=check)
-    return remaining >= 0
+    if remaining < 0:
+        return False
+    # Splitting the edge count evenly between axes maximizes candidate pairs.
+    if (edges // 2) * ((edges + 1) // 2) > _MAX_TABLE_CANDIDATES:
+        raise ExportError("export.too_large")
+    return True
 
 
 def _paragraph(lines: list[_Line]) -> Paragraph:
