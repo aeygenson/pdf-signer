@@ -24,3 +24,7 @@ Source of truth: docs/design.md section 5 (the paragraph starting «Позже (
 - Tests: migration (normal, partial/crash at each step and rerun, corrupt JSON, missing or bad PNG, already migrated), corrupt or locked database, permissions, transactions, export/import round trip, hostile import files (wrong version, huge, bad images, duplicate IDs), two processes at once; UI tests for export/import in «Управление подписями».
 - Full suite and gate green locally on Linux; CI and Package green on linux, windows and macos-arm.
 - Screenshots: «Управление подписями» with the export/import buttons (light and dark) from CI.
+
+## Correction from the orchestrator (2026-12-01)
+The current round is 2. The orchestrator's latest note said "Round 3" by mistake; write round 2 in the handoff.
+The developer already did all three fixes from that note in two attempts that were refused only because of that round number. The complete work is saved in `.harness/runs/task-016/failures/round-02-developer-2.patch`: apply it with `git apply`, check it (longest test node ID <= 200, the Windows export staging file created private, the NULL-revision database treated as corruption), run the full suite from the task worktree with the main venv, and hand off for round 2.
