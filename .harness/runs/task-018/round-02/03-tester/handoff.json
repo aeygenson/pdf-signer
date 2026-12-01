@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-018",
+  "round": 2,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Full suite and gate pass locally; install check runs under CI=true; acceptance doc complete.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/acceptance.md",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_acceptance_install_linux.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
