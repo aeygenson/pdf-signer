@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 4,
+  "role": "human",
+  "verdict": "approved",
+  "next_role": "developer",
+  "summary": "Orchestrator: security's recommendation is approved (hardening, matches what a user expects: overwriting a file does not change who can read it). For exports on Windows that overwrite an existing destination: give the stage the destination's access restrictions (its DACL, protected from inheritance when the destination's was) before any export bytes are written, then replace; if they cannot be read or applied, refuse the overwrite with a clear export error and leave the destination untouched. New destinations keep today's behaviour (encrypted source -> private stage; otherwise the folder's inherited permissions). Reuse the existing Windows ACL helpers in core/windows_export.py and fsutil where possible; no new dependency. Add a native-Windows test (runs on Windows CI): an owner-only destination stays owner-only after an export from an unencrypted PDF. Leave PDF Save as it is (out of scope). Full suite and gate green, then hand off.",
+  "skills_used": [],
+  "files": [],
+  "issues": []
+}
