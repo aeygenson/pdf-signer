@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task_id": "task-018",
+  "round": 1,
+  "role": "architect",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Work matches the design except an unapproved edit to .github/workflows/ci.yml.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-018.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/acceptance.md",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": ".github/workflows/ci.yml:101",
+      "description": "Workflow edited (PDF_SIGNER_REQUIRE_INSTALL_SH env) without asking; design 'Ask first' forbids it. Revert it and gate tests/test_acceptance_install_linux.py on CI=='true' (fail if python3.14 missing on CI, skip locally) as designed."
+    }
+  ]
+}
