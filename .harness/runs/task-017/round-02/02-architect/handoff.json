@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "tester",
+  "summary": "Native MuPDF errors after commit now show the saved warning; the earlier gap is closed.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_save_native_error_ui.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
