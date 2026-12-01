@@ -1,0 +1,658 @@
+diff --git a/pdf_signer/core/fsutil.py b/pdf_signer/core/fsutil.py
+index 1f8051a..aa4716d 100644
+--- a/pdf_signer/core/fsutil.py
++++ b/pdf_signer/core/fsutil.py
+@@ -7,10 +7,11 @@ import sys
+ from collections.abc import Callable, Iterator
+ from contextlib import contextmanager
+ from pathlib import Path
++from secrets import token_hex
+ from tempfile import NamedTemporaryFile
+ from typing import IO, BinaryIO
+ 
+-from .windows_export import open_exclusive_export, prepare_export_permissions
++from .windows_export import create_private_export
+ 
+ log = logging.getLogger(__name__)
+ 
+@@ -164,23 +165,25 @@ def atomic_write_bytes(
+     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+     temporary = None
+     try:
+-        with NamedTemporaryFile(
+-            dir=target.parent, prefix=f".{target.name}.", suffix=".tmp", delete=False
+-        ) as stream:
+-            temporary = Path(stream.name)
+-            if private_export and sys.platform == "win32":
+-                info = os.fstat(stream.fileno())
+-                prepare_export_permissions(temporary)
+-                stream.close()
+-                with open_exclusive_export(temporary) as secured:
+-                    if not os.path.samestat(info, os.fstat(secured.fileno())):
+-                        raise PermissionError("The staged export was replaced")
+-                    _write_staged(secured, data, temporary, None)
+-                if verify is not None:
+-                    verify(temporary)
+-            else:
+-                if private_export:
+-                    prepare_export_permissions(temporary)
++        if private_export and sys.platform == "win32":
++            # CreateFileW must create the stage itself to enforce its DACL at birth.
++            stage = (
++                target.parent.resolve(strict=True)
++                / f".{target.name}.{token_hex(16)}.tmp"
++            )
++            with create_private_export(stage) as stream:
++                temporary = stage
++                _write_staged(stream, data, temporary, None)
++            if verify is not None:
++                verify(temporary)
++        else:
++            with NamedTemporaryFile(
++                dir=target.parent,
++                prefix=f".{target.name}.",
++                suffix=".tmp",
++                delete=False,
++            ) as stream:
++                temporary = Path(stream.name)
+                 _write_staged(stream.file, data, temporary, verify)
+                 _set_final_mode(stream.file, target, mode)
+         fd = None
+diff --git a/pdf_signer/core/windows_export.py b/pdf_signer/core/windows_export.py
+index d8c9b98..b341ec8 100644
+--- a/pdf_signer/core/windows_export.py
++++ b/pdf_signer/core/windows_export.py
+@@ -1,5 +1,6 @@
+-"""Protect a staged Windows export before it contains signature data."""
++"""Create Windows export stages with their final discretionary access list."""
+ 
++import ctypes
+ import os
+ import re
+ import subprocess
+@@ -7,103 +8,132 @@ import sys
+ from pathlib import Path
+ from typing import BinaryIO
+ 
++if sys.platform == "win32":
++    import msvcrt
+ 
+-def prepare_export_permissions(path: Path) -> None:
+-    """Apply a private DACL, allowing the warning-only policy on FAT volumes."""
+-    if sys.platform != "win32":
+-        return
+-    try:
+-        _apply_private_acl(path)
+-    except (OSError, subprocess.SubprocessError) as error:
+-        if not _is_fat_without_acls(path):
+-            raise PermissionError("Could not secure the library export") from error
++    class _SecurityAttributes(ctypes.Structure):
++        _fields_ = [
++            ("length", ctypes.c_uint32),
++            ("descriptor", ctypes.c_void_p),
++            ("inherit_handle", ctypes.c_int),
++        ]
+ 
++    def _system_directory() -> Path:
++        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
++        directory = ctypes.create_unicode_buffer(32768)
++        size = kernel.GetSystemDirectoryW(directory, len(directory))
++        if not 0 < size < len(directory):
++            raise ctypes.WinError(ctypes.get_last_error())
++        return Path(directory.value)
+ 
+-def _system_directory() -> Path:
+-    if sys.platform != "win32":
+-        raise OSError("Windows system directory unavailable")
+-    import ctypes  # noqa: PLC0415  # PY-IMP-5: Only Windows exposes this ctypes API.
++    def _owner_sid() -> str:
++        system = _system_directory()
++        identity = subprocess.run(  # noqa: S603  # PY-SEC-2: Fixed OS tool with separate arguments.
++            [system / "whoami.exe", "/user", "/fo", "csv", "/nh"],
++            capture_output=True,
++            check=True,
++            timeout=5,
++        ).stdout
++        sid = re.search(rb',"(S-1-[0-9]+(?:-[0-9]+)+)"\s*$', identity)
++        if sid is None:
++            raise PermissionError("Could not identify the export owner")
++        return sid[1].decode("ascii")
+ 
+-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+-    directory = ctypes.create_unicode_buffer(32768)
+-    size = kernel.GetSystemDirectoryW(directory, len(directory))
+-    if not 0 < size < len(directory):
+-        raise ctypes.WinError(ctypes.get_last_error())
+-    return Path(directory.value)
++    def _private_descriptor() -> ctypes.c_void_p:
++        sid = _owner_sid()
++        descriptor = ctypes.c_void_p()
++        security = ctypes.WinDLL("advapi32", use_last_error=True)
++        # The protected DACL disables inheritance from the destination directory.
++        sddl = ctypes.c_wchar_p(f"O:{sid}D:P(A;;FA;;;{sid})")
++        if not security.ConvertStringSecurityDescriptorToSecurityDescriptorW(
++            sddl, 1, ctypes.byref(descriptor), None
++        ):
++            raise ctypes.WinError(ctypes.get_last_error())
++        return descriptor
+ 
++    def _supports_acls(directory: Path) -> bool:
++        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
++        volume = ctypes.create_unicode_buffer(32768)
++        if not kernel.GetVolumePathNameW(
++            ctypes.c_wchar_p(str(directory)), volume, len(volume)
++        ):
++            raise ctypes.WinError(ctypes.get_last_error())
++        flags = ctypes.c_uint32()
++        filesystem = ctypes.create_unicode_buffer(32)
++        if not kernel.GetVolumeInformationW(
++            volume,
++            None,
++            0,
++            None,
++            None,
++            ctypes.byref(flags),
++            filesystem,
++            len(filesystem),
++        ):
++            raise ctypes.WinError(ctypes.get_last_error())
++        if flags.value & 0x00000008:  # FILE_PERSISTENT_ACLS
++            return True
++        if filesystem.value.upper() in {"FAT", "FAT32", "EXFAT"}:
++            return False
++        raise PermissionError("The export volume does not support private permissions")
+ 
+-def _apply_private_acl(path: Path) -> None:
+-    system = _system_directory()
+-    identity = subprocess.run(  # noqa: S603  # PY-SEC-2: Fixed OS tool with separate arguments.
+-        [system / "whoami.exe", "/user", "/fo", "csv", "/nh"],
+-        capture_output=True,
+-        check=True,
+-        timeout=5,
+-    ).stdout
+-    sid = re.search(rb',"(S-1-[0-9]+(?:-[0-9]+)+)"\s*$', identity)
+-    if sid is None:
+-        raise PermissionError("Could not identify the export owner")
+-    subprocess.run(  # noqa: S603  # PY-SEC-2: Fixed OS tool with separate arguments.
+-        [
+-            system / "icacls.exe",
+-            str(path),
+-            "/inheritance:r",
+-            "/grant:r",
+-            f"*{sid[1].decode('ascii')}:F",
+-        ],
+-        capture_output=True,
+-        check=True,
+-        timeout=5,
+-    )
++    def create_private_export(path: Path) -> BinaryIO:
++        """Exclusively create an owner-only file, allowing the approved FAT exception."""
++        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
++        descriptor = None
++        if _supports_acls(path.parent):
++            try:
++                descriptor = _private_descriptor()
++            except (OSError, subprocess.SubprocessError) as error:
++                raise PermissionError("Could not secure the library export") from error
+ 
++        try:
++            handle = _create_new(kernel, path, descriptor)
++        finally:
++            if descriptor is not None:
++                kernel.LocalFree(descriptor)
++        return _export_stream(kernel, path, handle)
+ 
+-def _is_fat_without_acls(path: Path) -> bool:
+-    if sys.platform != "win32":
+-        return False
+-    import ctypes  # noqa: PLC0415  # PY-IMP-5: Only Windows exposes volume ACL flags.
+-
+-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+-    volume = ctypes.create_unicode_buffer(32768)
+-    if not kernel.GetVolumePathNameW(
+-        ctypes.c_wchar_p(str(path.resolve(strict=True))), volume, len(volume)
+-    ):
+-        return False
+-    flags = ctypes.c_uint32()
+-    filesystem = ctypes.create_unicode_buffer(32)
+-    return (
+-        bool(
+-            kernel.GetVolumeInformationW(
+-                volume,
+-                None,
+-                0,
+-                None,
+-                None,
+-                ctypes.byref(flags),
+-                filesystem,
+-                len(filesystem),
+-            )
++    def _create_new(
++        kernel: ctypes.WinDLL, path: Path, descriptor: ctypes.c_void_p | None
++    ) -> int:
++        attributes = (
++            _SecurityAttributes(ctypes.sizeof(_SecurityAttributes), descriptor, 0)
++            if descriptor is not None
++            else None
++        )
++        create = kernel.CreateFileW
++        create.restype = ctypes.c_void_p
++        # Request GENERIC_WRITE, zero sharing, CREATE_NEW and FILE_ATTRIBUTE_NORMAL.
++        handle: int | None = create(
++            ctypes.c_wchar_p(str(path)),
++            0x40000000,
++            0,
++            ctypes.byref(attributes) if attributes is not None else None,
++            1,
++            0x80,
++            None,
+         )
+-        and not flags.value & 0x00000008  # FILE_PERSISTENT_ACLS
+-        and filesystem.value.upper() in {"FAT", "FAT32", "EXFAT"}
+-    )
++        if not handle or handle == ctypes.c_void_p(-1).value:
++            raise ctypes.WinError(ctypes.get_last_error())
++        return handle
+ 
++    def _export_stream(kernel: ctypes.WinDLL, path: Path, handle: int) -> BinaryIO:
++        try:
++            fd = msvcrt.open_osfhandle(handle, os.O_WRONLY | os.O_BINARY)
++        except OSError:
++            kernel.CloseHandle(ctypes.c_void_p(handle))
++            path.unlink(missing_ok=True)
++            raise
++        try:
++            return os.fdopen(fd, "wb")
++        except OSError, MemoryError:
++            os.close(fd)
++            path.unlink(missing_ok=True)
++            raise
+ 
+-def open_exclusive_export(path: Path) -> BinaryIO:
+-    """Reject any pre-existing reader of the empty file before writing bytes."""
+-    if sys.platform != "win32":
+-        raise OSError("Windows exclusive file open unavailable")
+-    import ctypes  # noqa: PLC0415  # PY-IMP-5: Only Windows exposes this ctypes API.
+-    import msvcrt  # noqa: PLC0415  # PY-IMP-5: Only Windows provides CRT handle conversion.
++else:
+ 
+-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+-    create = kernel.CreateFileW
+-    create.restype = ctypes.c_void_p
+-    handle = create(ctypes.c_wchar_p(str(path)), 0x40000000, 0, None, 3, 0x80, None)
+-    if not handle or handle == ctypes.c_void_p(-1).value:
+-        raise ctypes.WinError(ctypes.get_last_error())
+-    try:
+-        fd = msvcrt.open_osfhandle(handle, os.O_WRONLY | os.O_BINARY)
+-    except OSError:
+-        kernel.CloseHandle(ctypes.c_void_p(handle))
+-        raise
+-    return os.fdopen(fd, "wb")
++    def create_private_export(path: Path) -> BinaryIO:
++        """Report that the Windows export creator is unavailable."""
++        raise OSError(f"Windows export creation unavailable for {path.name}")
+diff --git a/pdf_signer/library/db.py b/pdf_signer/library/db.py
+index 1097eb7..991853b 100644
+--- a/pdf_signer/library/db.py
++++ b/pdf_signer/library/db.py
+@@ -8,7 +8,7 @@ from pathlib import Path
+ from typing import Literal
+ 
+ from .model import LibraryItem, Person, parse_item, parse_person
+-from .schema import APPLICATION_ID, SCHEMA
++from .schema import APPLICATION_ID, SCHEMA, TABLE_DEFINITIONS
+ 
+ type ImageReader = Callable[[str], bytes | None]
+ type NewImages = Mapping[str, bytes] | Callable[[str], bytes]
+@@ -42,8 +42,10 @@ class Snapshot:
+ 
+ def _revision(connection: sqlite3.Connection) -> int:
+     row = connection.execute("SELECT value FROM meta WHERE key = 'revision'").fetchone()
++    if not row or not isinstance(row[0], str):
++        raise DbProblem("corrupt")
+     try:
+-        revision = int(row[0]) if row else 0
++        revision = int(row[0])
+     except ValueError as error:
+         raise DbProblem("corrupt") from error
+     if revision < 1:
+@@ -217,13 +219,12 @@ class LibraryDb:
+             version = connection.execute("PRAGMA user_version").fetchone()[0]
+             if app_id == APPLICATION_ID and version > 1:
+                 raise DbProblem("version")
+-            result = connection.execute("PRAGMA quick_check").fetchall()
+-            if (
+-                app_id != APPLICATION_ID
+-                or version != 1
+-                or len(result) != 1
+-                or result[0][0] != "ok"
+-            ):
++            if app_id != APPLICATION_ID or version != 1:
++                raise DbProblem("corrupt")
++            result = [row[0] for row in connection.execute("PRAGMA quick_check")]
++            query = "SELECT sql FROM sqlite_schema WHERE sql NOT NULL ORDER BY sql"
++            definitions = tuple(row[0] for row in connection.execute(query))
++            if result != ["ok"] or definitions != TABLE_DEFINITIONS:
+                 raise DbProblem("corrupt")
+ 
+     def load(self) -> Snapshot:
+diff --git a/pdf_signer/library/schema.py b/pdf_signer/library/schema.py
+index 8d5792e..b8c3479 100644
+--- a/pdf_signer/library/schema.py
++++ b/pdf_signer/library/schema.py
+@@ -1,5 +1,7 @@
+ """Define the application ID and version-one library tables."""
+ 
++from typing import Final
++
+ APPLICATION_ID = 0x50534C42
+ SCHEMA = """
+ CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+@@ -19,3 +21,8 @@ CREATE TABLE item(
+   pos INTEGER NOT NULL,
+   png BLOB NOT NULL CHECK(length(png) <= 8000000));
+ """
++
++# SQLite stores the original CREATE statements without their trailing semicolons.
++TABLE_DEFINITIONS: Final = tuple(
++    sorted(statement.strip() for statement in SCHEMA.split(";") if statement.strip())
++)
+diff --git a/tests/test_collection_ids.py b/tests/test_collection_ids.py
+new file mode 100644
+index 0000000..dfe6b2f
+--- /dev/null
++++ b/tests/test_collection_ids.py
+@@ -0,0 +1,29 @@
++"""Keep verbose pytest output within the runner's line handling limits."""
++
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++
++def test_collected_node_ids_are_at_most_200_characters() -> None:
++    root = Path(__file__).resolve().parents[1]
++    result = subprocess.run(  # noqa: S603  # PY-SEC-2: Collect the suite with fixed arguments and a timeout.
++        [sys.executable, "-m", "pytest", "--collect-only", "-q", "--color=no", "tests"],
++        cwd=root,
++        env={**os.environ, "PYTEST_ADDOPTS": ""},
++        capture_output=True,
++        encoding="utf-8",
++        errors="replace",
++        timeout=120,
++        check=False,
++    )
++    assert result.returncode == 0, (result.stdout + result.stderr)[-2000:]
++    node_ids = [
++        line
++        for line in result.stdout.splitlines()
++        if line.startswith("tests/") and "::" in line
++    ]
++    assert node_ids
++    oversized = [f"{node[:100]}… ({len(node)})" for node in node_ids if len(node) > 200]
++    assert not oversized
+diff --git a/tests/test_library_adversarial.py b/tests/test_library_adversarial.py
+index a65d5ca..e410d2d 100644
+--- a/tests/test_library_adversarial.py
++++ b/tests/test_library_adversarial.py
+@@ -26,6 +26,7 @@ def _tree(root: Path) -> dict[str, bytes | None]:
+ @pytest.mark.parametrize(
+     "index",
+     [b"{not json", b'{"version": 7, "people": [], "items": []}', b"x" * 2_100_000],
++    ids=["invalid-json", "wrong-version", "oversize-index"],
+ )
+ def test_bad_index_adopts_images_and_keeps_index(tmp_path: Path, index: bytes) -> None:
+     item = _legacy_fixture(tmp_path, _png(), 1)[0]
+diff --git a/tests/test_library_db.py b/tests/test_library_db.py
+index ee6b92a..3215ee3 100644
+--- a/tests/test_library_db.py
++++ b/tests/test_library_db.py
+@@ -125,6 +125,30 @@ def test_dropped_rows_are_preserved(tmp_path: Path, png: bytes) -> None:
+     assert db.LibraryDb(path).png("invalid") == png
+ 
+ 
++@pytest.mark.parametrize(
++    "value",
++    [None, 1.5, b"1", "0", "invalid", "1"],
++    ids=["null", "real", "blob", "zero", "text", "valid-value-wrong-schema"],
++)
++def test_malformed_meta_is_corruption(tmp_path: Path, value: object) -> None:
++    Library(tmp_path)
++    path = tmp_path / "library.sqlite3"
++    with closing(sqlite3.connect(path)) as connection, connection:
++        if value in (None, 1.5, "1"):
++            connection.execute("DROP TABLE meta")
++            connection.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value)")
++            connection.execute("INSERT INTO meta VALUES ('migrated', '0')")
++        connection.execute(
++            "INSERT OR REPLACE INTO meta VALUES ('revision', ?)", (value,)
++        )
++        assert connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
++    before = path.read_bytes()
++    library = Library(tmp_path)
++    assert library.open_error == "library.open_corrupt"
++    assert library.read_only
++    assert path.read_bytes() == before
++
++
+ def test_lock_timeout_and_recovery(tmp_path: Path) -> None:
+     library = Library(tmp_path)
+     path = tmp_path / "library.sqlite3"
+diff --git a/tests/test_library_export_permissions.py b/tests/test_library_export_permissions.py
+index a06af7a..73fa234 100644
+--- a/tests/test_library_export_permissions.py
++++ b/tests/test_library_export_permissions.py
+@@ -4,15 +4,38 @@ import shutil
+ import subprocess
+ import sys
+ from pathlib import Path
++from types import SimpleNamespace
++from typing import IO
+ 
+ import pytest
+ 
+-from pdf_signer.core import fsutil
++from pdf_signer.core import fsutil, windows_export
+ from pdf_signer.library.model import LibraryError
+ from pdf_signer.library.store import Library
+ 
+ 
+-def test_export_permission_failure_preserves_target(
++def test_windows_export_uses_secure_creation_for_the_first_open(
++    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    target = tmp_path / "export.json"
++    monkeypatch.setattr(fsutil, "sys", SimpleNamespace(platform="win32"))
++
++    def fail_secure_create(path: Path) -> None:
++        assert path.parent == tmp_path.resolve()
++        assert not path.exists()
++        raise OSError("Windows export creation unavailable")
++
++    def reject_unsecured_create(*_args: object, **_kwargs: object) -> None:
++        pytest.fail("Windows export used the general-purpose temporary file factory")
++
++    monkeypatch.setattr(fsutil, "NamedTemporaryFile", reject_unsecured_create)
++    monkeypatch.setattr(fsutil, "create_private_export", fail_secure_create)
++    with pytest.raises(OSError, match="Windows export creation unavailable"):
++        fsutil.atomic_write_bytes(target, b"data", private_export=True)
++    assert not list(tmp_path.iterdir())
++
++
++def test_export_write_failure_preserves_target(
+     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+     library = Library(tmp_path / "library")
+@@ -20,12 +43,14 @@ def test_export_permission_failure_preserves_target(
+     target.write_bytes(b"previous export")
+     examined = []
+ 
+-    def deny(path: Path) -> None:
+-        assert path.read_bytes() == b""
++    def deny(stream: IO[bytes], data: bytes, path: Path, verify: object) -> None:
++        assert stream.tell() == 0
++        assert data
++        assert verify is None
+         examined.append(path)
+         raise PermissionError
+ 
+-    monkeypatch.setattr(fsutil, "prepare_export_permissions", deny)
++    monkeypatch.setattr(fsutil, "_write_staged", deny)
+     with pytest.raises(LibraryError, match="save_failed"):
+         library.export_to(target)
+     assert target.read_bytes() == b"previous export"
+@@ -34,13 +59,13 @@ def test_export_permission_failure_preserves_target(
+ 
+ 
+ @pytest.mark.skipif(sys.platform != "win32", reason="Windows DACL integration")
+-def test_windows_export_removes_inherited_read_access(tmp_path: Path) -> None:
++def test_windows_export_does_not_inherit_full_control(tmp_path: Path) -> None:
+     icacls = shutil.which("icacls")
+     assert icacls is not None
+     shared = tmp_path / "shared"
+     shared.mkdir()
+     subprocess.run(  # noqa: S603  # PY-SEC-2: Resolved OS tool and separate arguments.
+-        [icacls, str(shared), "/grant", "*S-1-1-0:(OI)(CI)R"],
++        [icacls, str(shared), "/grant", "*S-1-1-0:(OI)(CI)F"],
+         capture_output=True,
+         check=True,
+         timeout=10,
+@@ -54,29 +79,26 @@ def test_windows_export_removes_inherited_read_access(tmp_path: Path) -> None:
+     assert b":(F)" in acl
+ 
+ 
+-@pytest.mark.skipif(sys.platform != "win32", reason="Windows volume and icacls policy")
+-def test_windows_icacls_failure_refuses_acl_volume(
++@pytest.mark.skipif(sys.platform != "win32", reason="Windows volume and DACL policy")
++def test_windows_descriptor_failure_refuses_acl_volume(
+     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+ ) -> None:
+     library = Library(tmp_path / "library")
+     target = tmp_path / "export.json"
+     target.write_bytes(b"previous export")
+-    run = subprocess.run
+-    failed = []
+-
+-    def fail_icacls(
+-        args: list[str | Path], *, capture_output: bool, check: bool, timeout: int
+-    ) -> subprocess.CompletedProcess[bytes]:
+-        if Path(args[0]).name == "icacls.exe":
+-            stage = Path(args[1])
+-            assert stage.read_bytes() == b""
+-            failed.append(stage)
+-            raise subprocess.CalledProcessError(1, args)
+-        return run(args, capture_output=capture_output, check=check, timeout=timeout)
+-
+-    monkeypatch.setattr(subprocess, "run", fail_icacls)
++
++    def fail_descriptor() -> None:
++        assert sorted(path.name for path in tmp_path.iterdir()) == [
++            "export.json",
++            "library",
++        ]
++        raise PermissionError
++
++    monkeypatch.setattr(windows_export, "_private_descriptor", fail_descriptor)
+     with pytest.raises(LibraryError, match="save_failed"):
+         library.export_to(target)
+     assert target.read_bytes() == b"previous export"
+-    assert len(failed) == 1
+-    assert not failed[0].exists()
++    assert sorted(path.name for path in tmp_path.iterdir()) == [
++        "export.json",
++        "library",
++    ]
+diff --git a/tests/test_library_transfer.py b/tests/test_library_transfer.py
+index b9e84fa..f6e3f72 100644
+--- a/tests/test_library_transfer.py
++++ b/tests/test_library_transfer.py
+@@ -97,6 +97,16 @@ def test_round_trip_and_additive_conflicts(tmp_path: Path) -> None:
+         ("items", [None] * 2001, "import_too_many"),
+         ("items", {}, "import_invalid"),
+     ],
++    ids=[
++        "format",
++        "new-version",
++        "string-version",
++        "bool-version",
++        "duplicate-ref",
++        "too-many-people",
++        "too-many-items",
++        "items-object",
++    ],
+ )
+ def test_invalid_bundle_header_is_atomic(
+     tmp_path: Path,
+@@ -130,6 +140,19 @@ def test_invalid_bundle_header_is_atomic(
+         ("label", []),
+         ("created", "\ud800"),
+     ],
++    ids=[
++        "unknown-person",
++        "person-list",
++        "png-path",
++        "bad-base64",
++        "not-png",
++        "png-number",
++        "oversize-base64",
++        "kind",
++        "source",
++        "label-list",
++        "lone-surrogate",
++    ],
+ )
+ def test_invalid_item_rejects_whole_bundle(
+     bundle: dict[str, object], key: str, value: object
+@@ -157,7 +180,11 @@ def test_local_refs_and_duplicate_content(
+     assert not (tmp_path.parent / "x").exists()
+ 
+ 
+-@pytest.mark.parametrize("header", [b"{", b"\xff", b"[" * 3000 + b"]" * 3000])
++@pytest.mark.parametrize(
++    "header",
++    [b"{", b"\xff", b"[" * 3000 + b"]" * 3000],
++    ids=["truncated", "invalid-utf8", "deeply-nested"],
++)
+ def test_invalid_json(header: bytes) -> None:
+     with pytest.raises(LibraryError, match="import_invalid"):
+         transfer.parse_bundle(header)
+diff --git a/tests/test_share_windows.py b/tests/test_share_windows.py
+index dc813e5..736a5d2 100644
+--- a/tests/test_share_windows.py
++++ b/tests/test_share_windows.py
+@@ -156,7 +156,9 @@ def test_telegram_ignores_unquoted_command_and_uses_appdata(desktop: Desktop) ->
+ 
+ 
+ @pytest.mark.parametrize(
+-    "filename", ["-Договор №1 ' \" $(calc) ` ; & %PATH%.pdf", "a" * 290 + ".pdf"]
++    "filename",
++    ["-Договор №1 ' \" $(calc) ` ; & %PATH%.pdf", "a" * 290 + ".pdf"],
++    ids=["special-characters", "long-name"],
+ )
+ def test_windows_launch_argv_keeps_the_path_in_one_element(
+     desktop: Desktop, filename: str
+diff --git a/tests/test_word_guard.py b/tests/test_word_guard.py
+index 00a2dbb..8759e67 100644
+--- a/tests/test_word_guard.py
++++ b/tests/test_word_guard.py
+@@ -55,6 +55,19 @@ _HYPERLINK = (
+             True,
+         ),
+     ],
++    ids=[
++        "hyperlink",
++        "ole-relationship",
++        "template-relationship",
++        "linked-ole",
++        "include-picture",
++        "field",
++        "update-fields",
++        "malformed-xml",
++        "unknown-encoding",
++        "doctype",
++        "renamed-part",
++    ],
+ )
+ def test_word_link_risk_scans_ooxml_parts(
+     tmp_path: Path, part: str, xml: str, *, risk: bool
