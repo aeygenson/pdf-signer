@@ -1,0 +1,11 @@
+# Task 016 security review, round 3
+
+**Approved for architect review.** The round 3 patch is present. Filesystem identity checks protect the existing database and backup directory, including case aliases. The remaining findings are medium and low severity.
+
+**Read and checked.** Reviewed the task diff from `d39b97f`, the section 5 requirements, the task design and earlier security handoffs. Traced legacy paths and crash recovery, SQLite schema and bound parameters, bundle validation and limits, image handling, private staging and publication, and UI errors and logs. The production Windows code passes a protected owner-only DACL to the initial exclusive create. No new dependencies or dependency lock changes, hard-coded credentials, or signature contents in logs were found. Added skips cover platform-specific capabilities and hard-link support. The suppressions are scoped to named rules, including fixed subprocess arguments, platform imports and test typing. The new CI log-length check adds coverage, and shortened test IDs preserve the cases.
+
+**Changed.** Created only this note and the handoff.
+
+**Ran.** Main venv and `QT_QPA_PLATFORM=offscreen`, `python -m pytest -q -ra -o cache_dir=/tmp/task016-pytest` passed with 856 passed and 19 skipped in 153.73 seconds, including the Ruff and mypy gate. Focused library suite passed with 73 passed and 2 Windows skips. A temporary-directory probe confirmed refusal of database symlink and hard-link targets and a symlink into the backup directory. A separate probe modeled case-insensitive lookup for an absent WAL name and confirmed that removing the conflicting export restores access with the database bytes preserved. `git apply --reverse --check` confirmed the saved developer patch is already present. `git diff --check` and `bash -n uninstall.sh` passed. `python -m pip wheel --no-deps --no-build-isolation --no-index` built the wheel from a clean source archive in a temporary directory.
+
+**Pending.** Native case-insensitive filesystem and Windows DACL verification, PyInstaller installer builds and smoke tests, and CI and Package results and screenshots remain for the orchestrator. This Linux review had no PyInstaller or pip-audit installation. The two open findings are recorded in the handoff.
