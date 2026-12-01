@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "task_id": "task-019",
+  "round": 3,
+  "role": "tester",
+  "verdict": "rejected",
+  "next_role": "developer",
+  "summary": "Round 3 table-edge budget refuses ordinary rectangle- or line-drawn tables with export.too_large.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_export_round3_probes.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/export/extract.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_export_security.py",
+      "action": "read"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "location": "pdf_signer/core/export/extract.py:81",
+      "description": "The _MAX_TABLE_CANDIDATES estimate (4 edges per path + 4 per re/qu) raises export.too_large for ordinary tables, so tables fail to export to cells. Fails: rect-per-cell 5x4, 10x5, 20x6; line-ruled 25x6. Reproduce: python -m pytest tests/test_export_round3_probes.py (4 failed, 1 passed). Fix: count real edges, or raise the limit with a measured time and memory check, or skip table detection for the page and keep its text. Keep the hostile-page bound and its test."
+    }
+  ]
+}
