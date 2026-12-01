@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "task_id": "task-017",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The audit splits preserve the security checks and native MuPDF errors after commit produce a saved-file warning.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-017.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/bake_audit.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/whiteout_coverage.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/fsutil.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/save.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/settings.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/library/storage.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/main_window.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/save_actions.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_bake_characterization.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_whiteout_stream_characterization.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_settings_characterization.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_fsutil_post_commit.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_save_after_commit_ui.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_save_failed_replace_ui.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_save_native_error_ui.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_library_private_group.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-017/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-017/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "low",
+      "location": "tests/test_library_private_group.py:60",
+      "description": "PY-PRJ-2. The existing Windows skip now executes after the test creates settings and SQLite state and snapshots the database. A setup failure can therefore fail this POSIX-only case on Windows before it skips. Restore the platform guard before setup or use the existing POSIX-only test marker. The two deferred imports preserve collection and all POSIX assertions remain."
+    },
+    {
+      "severity": "low",
+      "location": "docs/design/task-017.md:201",
+      "description": "The design is 222 lines by wc -l, exceeding the requested 200-line cap. Condense it while preserving the split, test mapping and risks."
+    }
+  ]
+}

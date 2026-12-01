@@ -4,6 +4,7 @@
   "round": 2,
   "max_rounds": 5,
   "stage": {
-    "working": "security"
-  }
+    "working": "architect"
+  },
+  "architect_job": "final_review"
 }
