@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "task-020",
+  "round": 2,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Full suite green (1067 passed); cache fix verified with two new tests and a mutation check.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_cache_extra_ui.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/text_selection.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/page_item.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/editing.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}
