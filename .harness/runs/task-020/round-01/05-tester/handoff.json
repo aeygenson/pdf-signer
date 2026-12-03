@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "task-020",
+  "round": 1,
+  "role": "tester",
+  "verdict": "approved",
+  "next_role": "security",
+  "summary": "Full suite green (1066 passed); added 13 extra edge-case tests, no defects found.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "tests/test_pagetext_extra.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_copy_extra_ui.py",
+      "action": "created"
+    },
+    {
+      "path": "docs/design/task-020.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Final
 
 import pymupdf
+from ci_screenshots_copy import capture_copy
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
@@ -178,6 +179,9 @@ def _capture_theme(
     validate_png(desktop, 600)
     _capture_library(window, out / f"library-{theme}.png")
     _capture_export(window, out / f"export-dialog-{theme}.png")
+    capture_copy(window, out, theme)
+    for name in ("text-selection", "area-tool"):
+        validate_png(out / f"{name}-{theme}.png", 600)
     validate_png(out / f"menu-{theme}.png", 200)
     main = validate_png(out / f"main-{theme}.png", 600)
     toolbar = validate_png(out / f"toolbar-{theme}.png", 200)

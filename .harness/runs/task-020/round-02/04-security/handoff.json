@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "task_id": "task-020",
+  "round": 2,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "The cache fix, Linux suite, quality gate and frozen smoke passed, with the documented native extraction stall risk remaining.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-020.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/acceptance.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/pagetext.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/area.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/text_selection.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/page_item.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/editing.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/area_render.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/area_tool.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_cache_extra_ui.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_text_select_ui.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_area_tool_ui.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-020/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-020/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/pagetext.py:206",
+      "description": "An initial eligible hover or press on a sufficiently dense PDF can stall the GUI. Inspect the dense-page test and the synchronous call chain to _read, where native extraction and full text materialization precede enforcement of the character limit. Short GUI latency and peak extraction memory require a bound before that work. This is the accepted round 1 residual availability risk. Round 2 eliminates the repeated extraction on ordinary successive presses of a cached page."
+    }
+  ]
+}

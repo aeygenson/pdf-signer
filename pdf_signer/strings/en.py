@@ -1,5 +1,7 @@
 """English translations for the application."""
 
+from .copy_en import STRINGS as _COPY
+
 STRINGS = {
     "export": "Export…",
     "export.title": "Export PDF",
@@ -292,3 +294,5 @@ STRINGS = {
     "scan.low_res": "The selected ink is low resolution and will be enlarged.",
     "scan.aspect": "The ink is too narrow to save at the required resolution. Adjust the selection.",
 }
+
+STRINGS.update(_COPY)

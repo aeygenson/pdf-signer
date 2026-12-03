@@ -19,6 +19,8 @@ image. Linux exercises the source installer in CI. These are the checks for sect
 | 10. Open Cyrillic DOCX and ODT and save a signed PDF | `tests/test_acceptance_office.py::test_writer_document_opens_and_saves_signed_pdf` checks live LibreOffice conversion, the signed name, PDF text and source hash. `tests/test_convert_libreoffice.py::test_real_writer_conversion_can_be_searched_and_signed` embeds a signature image. `tests/test_convert_ui_missing.py::test_missing_converter_shows_install_hint_without_launching_job` covers missing converters. | CI matrix | Word and Pages where installed. |
 | 11. Register the installed application | `tests/test_acceptance_install_linux.py::test_install_sh_registers_clean_profile` checks an isolated real install. `tests/test_packaging_metadata.py::test_macos_plist_lists_alternate_handlers` checks generated metadata. `tests/ci_smoke_built.py` exercises the built app and calls `tests/ci_installed.py` to check the Windows registry and installed macOS plist. | Linux CI and Windows/macOS Package. Metadata tests run across the CI matrix. | Menu and Open With entries, first launch, and native handoff. |
 | PDF export to Word, Excel, Writer and Calc (3.10) | `tests/test_export_extract.py` reads all four formats back. Export tests cover resource limits, cancellation, source identity and atomic writing. Screenshot CI captures the export dialog in light and dark. `tests/ci_smoke_built.py` exports DOCX and XLSX with the frozen app. | CI matrix and Windows/macOS Package | Check an edited PDF in Word, Excel, LibreOffice and Google Docs/Sheets. |
+| Text copy (3.1) | `tests/test_pagetext.py` and `tests/test_text_select_ui.py` cover mixed Latin and Cyrillic text, rotation, zoom, links, form and overlay priority, and whiteout masking. Screenshot CI captures the text selection in light and dark. | CI matrix | Paste text from a real PDF into a text editor. |
+| Area copy (3.3) | `tests/test_area.py` and `tests/test_area_tool_ui.py` verify PNG pixels, unsaved overlays, rotation, and the 25 MP and 12,000 px caps. Screenshot CI captures the area tool in light and dark. | CI matrix | Paste a region with an unsaved signature into an image editor. |
 
 To run the Linux installer check locally, set `CI=true` and run
 `python -m pytest -q tests/test_acceptance_install_linux.py --durations=1` as a regular user.
@@ -33,8 +35,16 @@ when two app instances write to the library at the same instant. Render timing a
 read-back complement the live checks in other viewers.
 If someone else changes the destination's Windows permissions during the seconds an export
 overwrites it, the new file gets the permissions captured at the start of the export.
+Copying text omits characters intersecting current whiteouts. An undo or other user action
+immediately before copying can change which whiteouts are active. A single MuPDF text extraction
+or render on a hostile page can still stall the viewer while the library call completes.
 
 ## Live checklist
+
+- Drag across lines in a real PDF, copy and paste into a text editor. Check the line breaks
+  and that a covered word is omitted. Repeat with Cmd+C on macOS.
+- Use Select area over an unsaved signature and paste into an image editor. Check the
+  signature, image orientation and paper colours on Linux, Windows and macOS.
 
 - Export an edited text PDF in all four formats. Open the results in Word, Excel and LibreOffice,
   then import them in Google Docs and Sheets. Check the approximate layout, signature and typed text

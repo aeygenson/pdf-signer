@@ -13,6 +13,7 @@ from PySide6.QtGui import QImage
 from .forms import FormDocument
 from .geometry import PageGeometry, Rect
 from .links import PageLink, read_links
+from .pagetext import PageText, read_page_text
 from .platform import HostOs, current_os
 from .render import render_page
 from .search import SearchHit, find_text
@@ -227,6 +228,10 @@ class PdfDocument:
         return render_page(
             self._document[self.source_index(index)], scale, dark=dark, clip=clip
         )
+
+    def page_text(self, index: int) -> PageText:
+        """Extract positioned text from a displayed page."""
+        return read_page_text(self._document[self.source_index(index)])
 
     def search(self, text: str) -> list[SearchHit]:
         """Find text on the currently displayed pages."""

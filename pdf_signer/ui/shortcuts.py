@@ -6,6 +6,7 @@ from PySide6.QtGui import QKeySequence
 
 _STANDARD: Final[dict[str, QKeySequence.StandardKey]] = {
     "open": QKeySequence.StandardKey.Open,
+    "copy": QKeySequence.StandardKey.Copy,
     "quit": QKeySequence.StandardKey.Quit,
     "save": QKeySequence.StandardKey.Save,
     "save.as": QKeySequence.StandardKey.SaveAs,

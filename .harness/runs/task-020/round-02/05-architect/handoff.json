@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "task_id": "task-020",
+  "round": 2,
+  "role": "architect",
+  "verdict": "approved",
+  "next_role": "human",
+  "summary": "Result matches the design; needs user acceptance and green CI/Package on three systems.",
+  "skills_used": [],
+  "files": [
+    {
+      "path": "docs/design/task-020.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/text_selection.py",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

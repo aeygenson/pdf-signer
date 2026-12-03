@@ -41,12 +41,15 @@ pdf_signer/
     document.py             PdfDocument wrapper around pymupdf.Document
     geometry.py             coordinate mapping (§3)
     search.py               text search -> list of (page, rects in PDF points)
+    pagetext.py, area.py     positioned text, whiteout filtering and area raster limits (task 20)
     links.py                PDF link hotspots in canonical coordinates and local destinations
     render.py               page -> QImage (needs QtGui only)
     export/                 PDF resource preflight and page extraction, neutral content, format writers
   ui/
     main_window.py          menus, toolbar (with free slot), status bar, dock layout
     page_view.py            continuous strip: QGraphicsView + lazy PageItem
+    text_selection.py       page text cache, caret selection and plain text clipboard
+    area_tool.py            page-local rectangle and composited PNG clipboard
     page_links.py           page link hit testing and desktop URL handoff
     thumbnails.py           collapsible thumbnails panel
     search_bar.py           Ctrl+F bar

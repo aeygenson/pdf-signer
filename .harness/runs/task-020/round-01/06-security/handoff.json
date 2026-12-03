@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "task_id": "task-020",
+  "round": 1,
+  "role": "security",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Security review found one nonblocking availability issue in synchronous text extraction.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-020.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/core/pagetext.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/text_selection.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/area_render.py",
+      "action": "read"
+    },
+    {
+      "path": "pdf_signer/ui/area_tool.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_pagetext_extra.py",
+      "action": "read"
+    },
+    {
+      "path": "tests/test_copy_extra_ui.py",
+      "action": "read"
+    },
+    {
+      "path": ".harness/runs/task-020/inbox/notes.md",
+      "action": "created"
+    },
+    {
+      "path": ".harness/runs/task-020/inbox/handoff.json",
+      "action": "created"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "location": "pdf_signer/core/pagetext.py:206",
+      "description": "A PDF author can make ordinary hover over a very dense page stall the viewer. PageItem hover calls TextSelection.over_text, which synchronously builds the native text page and materializes its complete text before MAX_CHARS is checked. A left click also clears the cached result and can repeat the work. The existing dense-page test allows 20 seconds and verifies the returned status, so it cannot establish a short GUI latency or bounded peak memory. The text limit should bound work and allocations before full materialization. The approved design already records that native MuPDF calls can stall, so this is an availability follow-up under the security verdict."
+    }
+  ]
+}

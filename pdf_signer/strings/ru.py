@@ -1,5 +1,7 @@
 """Russian translations for the application."""
 
+from .copy_ru import STRINGS as _COPY
+
 STRINGS = {
     "export": "Экспорт…",
     "export.title": "Экспорт PDF",
@@ -292,3 +294,5 @@ STRINGS = {
     "scan.low_res": "Разрешение выделенных чернил низкое. Изображение будет увеличено.",
     "scan.aspect": "Выделенные чернила слишком узкие для сохранения в нужном разрешении. Измените выделение.",
 }
+
+STRINGS.update(_COPY)
