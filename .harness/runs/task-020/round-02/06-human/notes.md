@@ -1,0 +1,1 @@
+Accepted by the orchestrator on the user's standing instruction: CI green on linux, windows and macos-arm (run 47143499762, macOS rerun after a runner-capacity cancel) and Package green on windows and macos-arm (run 47143499678) for 3a7bd92. The press-clears-cache issue is fixed; the native extraction stall on hostile pages stays an accepted residual risk.
