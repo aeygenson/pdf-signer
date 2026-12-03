@@ -10,6 +10,8 @@ from pdf_signer.core.overlay import OverlayModel
 from pdf_signer.i18n import tr
 from pdf_signer.library.store import Library
 
+from .area_tool import AreaTool
+from .copy_actions import CopyActions
 from .form_actions import FormActions
 from .form_layer import FormInteraction
 from .overlay_interaction import OverlayInteraction
@@ -17,6 +19,7 @@ from .page_actions import PageActions
 from .save_actions import SaveActions
 from .share_actions import Sharing
 from .signature_menu import SignatureMenu
+from .text_selection import TextSelection
 from .tools import Tools
 
 if TYPE_CHECKING:
@@ -40,6 +43,8 @@ class Editing(QObject):
             window.pages, OverlayModel(window), stack, self.tools, self.library
         )
         self.forms = window.pages.forms = FormInteraction(window, self._finish_overlay)
+        self.selection = window.pages.selection = TextSelection(window)
+        window.pages.area = AreaTool(window)
         self.form_actions = FormActions(window, self.saving)
         self.signature_menu = SignatureMenu(
             window, self.library, window.pages.editing_overlay.signatures
@@ -50,6 +55,7 @@ class Editing(QObject):
         ):
             action = window._action(key, handler, shortcuts)
             window.edit_menu.addAction(action)
+        self.copy_actions = CopyActions(window, self.selection)
         stack.cleanChanged.connect(self.refresh)
         stack.canUndoChanged.connect(self.refresh)
         stack.canRedoChanged.connect(self.refresh)
@@ -58,6 +64,11 @@ class Editing(QObject):
     def sync_selection(self) -> None:
         """Refresh the tools for the current overlay selection."""
         self.tools.sync_selection()
+        document = self.window.document
+        if document is not None and document.forms.has_fields():
+            self.selection.invalidate()
+        else:
+            self.selection.refresh()
 
     def history(self, action: Callable[[], None]) -> None:
         """Finish the current text edit before applying an undo or redo."""
@@ -78,6 +89,7 @@ class Editing(QObject):
         self.window.pages.editing_overlay.model.clear()
         self.window.pages.editing_overlay.images.decoded.clear()
         self.tools.clear_tool()
+        self.selection.clear()
         self.window.undo_stack.clear()
         self.window.undo_stack.setClean()
 
@@ -107,6 +119,7 @@ class Editing(QObject):
         """Refresh translated editing commands."""
         self.pages.retranslate()
         self.tools.retranslate()
+        self.copy_actions.retranslate()
         self.signature_menu.retranslate()
         self.form_actions.retranslate()
         self.refresh()

@@ -120,6 +120,14 @@ class OverlayGraphic(QGraphicsItem):
         _widget: QWidget | None = None,
     ) -> None:
         """Paint the item and its selection outline."""
+        self.draw(painter)
+        if self.selected and not self.editing:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#2878bd"), 0))
+            painter.drawRect(self.box)
+
+    def draw(self, painter: QPainter) -> None:
+        """Paint the item's content without selection controls."""
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.item.kind is Kind.WHITEOUT:
             painter.fillRect(self.box, Qt.GlobalColor.white)
@@ -131,10 +139,6 @@ class OverlayGraphic(QGraphicsItem):
                 self._paint_text(painter, color)
             else:
                 self._paint_mark(painter, color)
-        if self.selected and not self.editing:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor("#2878bd"), 0))
-            painter.drawRect(self.box)
 
     def _paint_image(self, painter: QPainter, image: QImage) -> None:
         device = painter.deviceTransform()

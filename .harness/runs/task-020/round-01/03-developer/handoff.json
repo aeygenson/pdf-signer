@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "task_id": "task-020",
+  "round": 1,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Implemented PDF text and area clipboard copying and verified the Linux suite and frozen-app smoke.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/acceptance.md",
+      "action": "modified"
+    },
+    {
+      "path": "docs/architecture.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/document.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/resources/icons/SOURCE.txt",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/en.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/strings/ru.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/editing.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/icons.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/overlay_items.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/page_item.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/page_view.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/shortcuts.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/tools.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/ci_screenshots.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_ci_screenshots.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/core/area.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/core/pagetext.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/copy.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/resources/icons/select-area.svg",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/strings/copy_en.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/strings/copy_ru.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/area_render.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/area_tool.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/copy_actions.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/page_input.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/page_zoom.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/selection_layer.py",
+      "action": "created"
+    },
+    {
+      "path": "pdf_signer/ui/text_selection.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/ci_screenshots_copy.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/copy_helpers.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/copy_sample.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_area.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_area_tool_ui.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_pagetext.py",
+      "action": "created"
+    },
+    {
+      "path": "tests/test_text_select_ui.py",
+      "action": "created"
+    },
+    {
+      "path": "docs/design.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-019.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/design/task-020.md",
+      "action": "read"
+    },
+    {
+      "path": "docs/python-guidelines.md",
+      "action": "read"
+    }
+  ],
+  "issues": []
+}

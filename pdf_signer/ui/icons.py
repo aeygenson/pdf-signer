@@ -33,6 +33,8 @@ ICON_FILES: Final[dict[str, str]] = {
     "tool.check": "check",
     "tool.cross": "x",
     "tool.whiteout": "eraser",
+    "tool.area": "select-area",
+    "copy": "copy",
     "library.manage": "contact",
     "signature": "signature",
     "undo": "undo-2",

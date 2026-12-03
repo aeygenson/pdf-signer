@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from pdf_signer.core.links import PageLink
 from pdf_signer.i18n import tr
 
+from .page_input import text_mode
 from .page_links import PageLinks
 
 if TYPE_CHECKING:
@@ -38,8 +39,17 @@ class PageItem(QGraphicsObject):
     def hoverMoveEvent(self, event: QGraphicsSceneHoverEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
         """Show link feedback under the pointer."""
         link = self.links.at(event.pos())
-        if link is None:
+        if self.view.overlay and self.view.overlay.tools.area:
             self.unsetCursor()
+            self.setToolTip("")
+        elif link is None:
+            self.unsetCursor()
+            if (
+                self.view.selection
+                and text_mode(self.view)
+                and self.view.selection.over_text(self, event.pos())
+            ):
+                self.setCursor(Qt.CursorShape.IBeamCursor)
             self.setToolTip("")
         else:
             self.setCursor(Qt.CursorShape.PointingHandCursor)

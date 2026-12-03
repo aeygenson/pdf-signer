@@ -4,12 +4,12 @@ from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import QEvent, QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
+    QContextMenuEvent,
     QKeyEvent,
     QMouseEvent,
     QPainter,
     QPalette,
     QResizeEvent,
-    QTransform,
     QWheelEvent,
 )
 from PySide6.QtWidgets import QGraphicsRectItem, QGraphicsScene, QGraphicsView
@@ -17,14 +17,17 @@ from PySide6.QtWidgets import QGraphicsRectItem, QGraphicsScene, QGraphicsView
 from pdf_signer.core.document import PdfDocument
 from pdf_signer.core.search import SearchHit
 
+from . import page_input, page_zoom
 from .page_item import PageItem
 from .page_visibility import nearby_pages, page_at_top
 from .render_queue import RenderQueue
 from .search_highlights import paint_search_hits
 
 if TYPE_CHECKING:
+    from .area_tool import AreaTool
     from .form_layer import FormInteraction
     from .overlay_interaction import OverlayInteraction
+    from .text_selection import TextSelection
 
 PAGE_LAYER = 0
 FORM_LAYER = 10
@@ -50,6 +53,8 @@ class PageView(QGraphicsView):
         self.document: PdfDocument | None = None
         self.overlay: OverlayInteraction | None = None
         self.forms: FormInteraction | None = None
+        self.selection: TextSelection | None = None
+        self.area: AreaTool | None = None
         self.pages: list[PageItem] = []
         self.bottoms: list[float] = []
         self.highlights: list[QGraphicsRectItem] = []
@@ -77,6 +82,8 @@ class PageView(QGraphicsView):
             self._background()
             if self.forms:
                 self.forms.restyle()
+            if self.selection:
+                self.selection.refresh()
 
     def viewportEvent(self, event: QEvent) -> bool:  # noqa: N802  # PY-NAME-6: Qt override.
         """Refresh cached rendering when the display scale changes."""
@@ -90,7 +97,11 @@ class PageView(QGraphicsView):
         """Rebuild the scene for the supplied document and page."""
         self.document = None
         self.renders.reset()
+        if self.area:
+            self.area.cancel()
         self.scene().clear()
+        if self.selection:
+            self.selection.forget()
         self.pages.clear()
         self.bottoms.clear()
         self.highlights.clear()
@@ -138,44 +149,46 @@ class PageView(QGraphicsView):
         return super().event(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
-        """Dispatch a press to the overlay controller or the page view."""
-        if self.overlay and self.overlay.press(event):
-            if self.forms:
-                self.forms.finish()
-        elif not self.forms or not self.forms.press(event):
+        """Dispatch the event or retain the graphics view's default handling."""
+        if page_input.route_press(self, event):
+            event.accept()
+        else:
             super().mousePressEvent(event)
-            return
-        event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
-        """Dispatch a pointer move to the overlay controller or page view."""
-        if self.overlay and self.overlay.move(event):
+        """Dispatch the event or retain the graphics view's default handling."""
+        if page_input.route_move(self, event):
             event.accept()
         else:
             super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
-        """Finish an overlay gesture or pass the release to the page view."""
-        if self.overlay and self.overlay.release(event):
+        """Dispatch the event or retain the graphics view's default handling."""
+        if page_input.route_release(self, event):
             event.accept()
         else:
             super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
-        """Offer a double click to the overlay text editor."""
-        if self.overlay and self.overlay.double_click(event):
+        """Dispatch the event or retain the graphics view's default handling."""
+        if page_input.route_double_click(self, event):
             event.accept()
         else:
             super().mouseDoubleClickEvent(event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
-        """Offer key presses to the editing controls."""
-        if (self.forms and self.forms.key(event)) or (
-            self.overlay and self.overlay.key(event)
-        ):
+        """Dispatch the event or retain the graphics view's default handling."""
+        if page_input.route_key(self, event):
             event.accept()
         else:
             super().keyPressEvent(event)
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
+        """Dispatch the event or retain the graphics view's default handling."""
+        if page_input.route_context(self, event):
+            event.accept()
+        else:
+            super().contextMenuEvent(event)
 
     def nearby_pages(self) -> list[int]:
         """Return the visible pages and adjacent render candidates."""
@@ -197,6 +210,8 @@ class PageView(QGraphicsView):
             self.renders.schedule()
             if self.forms:
                 self.forms.refresh()
+            if self.selection:
+                self.selection.refresh()
 
     def go_to(self, index: int, rect: QRectF | None = None) -> None:
         """Scroll to the page or center a page-local rectangle."""
@@ -216,50 +231,11 @@ class PageView(QGraphicsView):
 
     def fit(self, mode: str, anchor: QPoint | None = None) -> None:
         """Adjust zoom to the requested fitting mode."""
-        self.mode = mode
-        if not self.document or mode == "custom":
-            return
-        width = self.sceneRect().width()
-        view_width = self.maximumViewportSize().width()
-        factor = (view_width - 2) / width
-        if mode == "fit_page":
-            width, height = self.document.geometry(self.current_page).display_size
-            factor = min(
-                (view_width - 2) / (width + 24),
-                (self.viewport().height() - 2) / (height + 24),
-            )
-        self._set_zoom(
-            factor, anchor if anchor is not None else self.viewport().rect().center()
-        )
+        page_zoom.fit(self, mode, anchor)
 
     def zoom_by(self, factor: float, cursor: QPoint | None = None) -> None:
         """Scale the current zoom around a viewport point."""
-        if self.document:
-            self.mode = "custom"
-            self._set_zoom(
-                self.zoom * factor,
-                cursor if cursor is not None else self.viewport().rect().center(),
-            )
-
-    def _set_zoom(self, factor: float, cursor: QPoint) -> None:
-        old = self.mapToScene(cursor)
-        zoom = min(8.0, max(0.1, factor))
-        if 8.0 - zoom < 1e-9:
-            zoom = 8.0
-        if abs(zoom - self.zoom) < 1e-9:
-            return
-        self.zoom = zoom
-        self.zoom_delay.start()
-        self.renders.failed.clear()
-        self.setTransform(QTransform.fromScale(zoom, zoom))
-        delta = self.mapFromScene(old) - cursor
-        for bar, amount in (
-            (self.horizontalScrollBar(), delta.x()),
-            (self.verticalScrollBar(), delta.y()),
-        ):
-            bar.setValue(bar.value() + amount)
-        self.zoom_changed.emit(self.zoom)
-        self.viewport_changed()
+        page_zoom.zoom_by(self, factor, cursor)
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802  # PY-NAME-6: Qt override.
         """Keep the document fitted after a viewport resize."""

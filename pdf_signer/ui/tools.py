@@ -29,6 +29,7 @@ class Tools:
         """Create toolbar controls and connect their editing actions."""
         self.window = window
         self.kind: Kind | None = None
+        self.area = False
         self.signature_id: str | None = None
         self.default_size = DEFAULT_SIZE
         self.default_color = "black"
@@ -49,6 +50,11 @@ class Tools:
             self.group.addAction(action)
             self.actions[kind] = action
             window.toolbar.insertAction(window.tool_slot, action)
+        self.area_action = window._action(
+            "tool.area", self.activate_area, ("Ctrl+Shift+C",), checked=False
+        )
+        self.group.addAction(self.area_action)
+        window.toolbar.insertAction(window.tool_slot, self.area_action)
         window.toolbar.insertWidget(window.tool_slot, self.size)
         window.toolbar.insertWidget(window.tool_slot, self.color)
         self.size.valueChanged.connect(lambda value: self.apply_style("size", value))
@@ -59,10 +65,38 @@ class Tools:
     def activate(self, kind: Kind, *, checked: bool) -> None:
         """Activate or clear the indicated overlay tool."""
         self.clear_signature()
+        self._clear_area()
         if checked and not self.window.editing.finish_edits():
             self.clear_tool()
             return
         self.kind = kind if checked else None
+
+    def activate_area(self, checked: bool) -> None:  # noqa: FBT001  # PY-DEF-3: Qt action signal.
+        """Arm the one-shot area tool after committing edits."""
+        self.clear_signature()
+        self._clear_area()
+        self.kind = None
+        if not checked:
+            return
+        if not self.window.editing.finish_edits():
+            self.clear_tool()
+            return
+        self.area = True
+        self.window.editing.selection.clear()
+        view = self.window.pages
+        for index in view.nearby_pages():
+            if index >= 0:
+                view.pages[index].unsetCursor()
+        view.viewport().setCursor(Qt.CursorShape.CrossCursor)
+        view.setFocus()
+
+    def _clear_area(self) -> None:
+        if self.area:
+            view = self.window.pages
+            if view.area:
+                view.area.cancel()
+            view.viewport().unsetCursor()
+            self.area = False
 
     def clear_tool(self) -> None:
         """Clear the checked action and armed signature."""
@@ -70,6 +104,7 @@ class Tools:
             action.setChecked(False)
         self.kind = None
         self.clear_signature()
+        self._clear_area()
 
     def clear_signature(self) -> None:
         """Clear the pending signature and restore the viewer cursor."""
@@ -150,6 +185,9 @@ class Tools:
         description = tr("whiteout.description")
         whiteout.setToolTip(description)
         whiteout.setStatusTip(description)
+        area_description = tr("area.description")
+        self.area_action.setToolTip(area_description)
+        self.area_action.setStatusTip(area_description)
         self.size.setToolTip(tr("tool.size"))
         self.size.setAccessibleName(tr("tool.size"))
         self.color.setAccessibleName(tr("tool.color"))

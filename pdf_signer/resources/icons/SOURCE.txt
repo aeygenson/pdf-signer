@@ -39,3 +39,7 @@ undo-2.svg
 x.svg
 zoom-in.svg
 zoom-out.svg
+
+PDF Signer original artwork:
+copy.svg
+select-area.svg
