@@ -266,20 +266,20 @@ class TextSelection:
                 self.layers[index] = SelectionLayer(self.view.pages[index], rects)
 
     def clear(self) -> None:
-        """Clear the range and discard cached page text."""
+        """Clear the gesture and selection highlights."""
         if self.pressed_page is not None:
             self.pressed_page.pressed_link = None
         self.press_point = self.pressed_page = None
         self.anchor = self.focus = None
         self.dragging = False
         self.span_limited = False
-        self.cache.clear()
         self.refresh()
 
     def forget(self) -> None:
         """Drop references after the scene has destroyed the page items."""
         self.layers.clear()
         self.hinted.clear()
+        self.cache.clear()
         self.pressed_page = None
         self.clear()
 

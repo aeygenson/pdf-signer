@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from copy_helpers import (
@@ -18,7 +19,9 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QMessageBox
 from pytestqt.qtbot import QtBot
 
+from pdf_signer.core import document
 from pdf_signer.core.overlay import Kind, OverlayItem
+from pdf_signer.core.pagetext import read_page_text
 from pdf_signer.core.undo import AddItem
 from pdf_signer.i18n import set_language, tr, translator
 from pdf_signer.ui.copy_actions import build_context_menu
@@ -76,6 +79,19 @@ def test_double_click_palette_and_clear(
     qtbot.mouseClick(viewport, LEFT, pos=point(window, 100, 130))
     assert not selection.layers
     assert not menu.actions()[0].isEnabled()
+
+
+def test_two_presses_reuse_page_text(qtbot: QtBot, tmp_path: Path) -> None:
+    window = open_window(qtbot, sample(tmp_path / "cached.pdf"), 1)
+    viewport = window.pages.viewport()
+    selection = window.editing.selection
+    viewport_pos = point(window, 46, 47)
+    with patch.object(document, "read_page_text", wraps=read_page_text) as read:
+        for _ in range(2):
+            qtbot.mousePress(viewport, LEFT, pos=viewport_pos)
+            assert selection.anchor is not None
+            qtbot.mouseRelease(viewport, LEFT, pos=viewport_pos)
+        read.assert_called_once()
 
 
 def test_across_pages(qtbot: QtBot, tmp_path: Path) -> None:

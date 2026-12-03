@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "task_id": "task-020",
+  "round": 2,
+  "role": "developer",
+  "verdict": "approved",
+  "next_role": "architect",
+  "summary": "Repeated text presses reuse page extraction, and the Linux suite and frozen smoke passed.",
+  "skills_used": [
+    "python-guidelines"
+  ],
+  "files": [
+    {
+      "path": "docs/design/task-020.md",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/editing.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/page_item.py",
+      "action": "modified"
+    },
+    {
+      "path": "pdf_signer/ui/text_selection.py",
+      "action": "modified"
+    },
+    {
+      "path": "tests/test_text_select_ui.py",
+      "action": "modified"
+    }
+  ],
+  "issues": []
+}

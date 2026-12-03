@@ -90,6 +90,7 @@ class Editing(QObject):
         self.window.pages.editing_overlay.images.decoded.clear()
         self.tools.clear_tool()
         self.selection.clear()
+        self.selection.invalidate()
         self.window.undo_stack.clear()
         self.window.undo_stack.setClean()
 

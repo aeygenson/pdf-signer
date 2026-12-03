@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from pdf_signer.core.links import PageLink
 from pdf_signer.i18n import tr
 
+from .overlay_items import CornerHandle, OverlayGraphic
 from .page_input import text_mode
 from .page_links import PageLinks
 
@@ -47,6 +48,12 @@ class PageItem(QGraphicsObject):
             if (
                 self.view.selection
                 and text_mode(self.view)
+                and not any(
+                    isinstance(item, (OverlayGraphic, CornerHandle))
+                    for item in self.view.items(
+                        self.view.mapFromScene(event.scenePos())
+                    )
+                )
                 and self.view.selection.over_text(self, event.pos())
             ):
                 self.setCursor(Qt.CursorShape.IBeamCursor)

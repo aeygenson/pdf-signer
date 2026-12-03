@@ -168,10 +168,10 @@ Strings (ru and en, same keys and placeholders): `copy`, `tool.area`, `area.desc
 
 ## Extraction, cache and limits (hostile PDFs)
 
-- Extraction is lazy, one page, on the GUI thread, on first hover or press of that page; the result (also
-  `EMPTY`, `TOO_MUCH`, `FAILED`) is cached so a bad page is not parsed again on every mouse move. Cache: 8 pages
-  (LRU), dropped by `forget()` with the layout, by `clear()` and by `invalidate()`. Memory per page <= 100,000
-  chars * 16 bytes of boxes plus the text, about 2 MB; at most 8 pages.
+- The GUI thread lazily extracts one page on eligible hover or press. It caches all results (including
+  `EMPTY`, `TOO_MUCH`, `FAILED`) in an 8-page LRU, about 2 MB per page (100,000 chars * 16 bytes plus text).
+  `forget()` drops the cache with the layout, `invalidate()` after form changes, and `Editing.clear()` on close.
+  Clearing the selection keeps the cache. Hover over overlays or with an armed tool skips extraction.
 - `TOO_MUCH` (> 100,000 characters or > 20,000 lines): not selectable, message; the area tool still works.
 - Hit-testing is linear in lines (<= 20,000) and in characters of one line (<= 100,000) per mouse event.
 - Selection spans at most 10 pages; the copied text is at most 1,000,000 characters.
