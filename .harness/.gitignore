@@ -1,3 +1,10 @@
 runs/*/inbox/
 retros/*/inbox/
 agents/
+
+# Raw agent logs and patches stay on the local machine only:
+# they are large and contain local paths.
+runs/**/*.log
+runs/**/*.patch
+retros/**/*.log
+retros/**/*.patch
